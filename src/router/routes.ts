@@ -12,6 +12,14 @@ export const routes: IRoute[] = [
         path: ':scheme(https?:)/:rest(.*)',
         component: () => import('@/layouts/content/components/iframe-view.vue'),
       },
+      {
+        // 兜底路由挂在布局下,未匹配的路径在内容区渲染 404,保留侧边栏与头部
+        name: '404',
+        path: ':catchAll(.*)',
+        component: () =>
+          import('@/components/exception').then((m) => m.NotFound),
+        meta: { title: '页面不存在' },
+      },
     ],
   },
   {
@@ -37,10 +45,5 @@ export const routes: IRoute[] = [
     path: '/template/low-code/runtime',
     component: () => import('@/views/template/low-code/runtime/index.vue'),
     meta: { title: '低代码运行时' },
-  },
-  {
-    name: '404',
-    path: '/:catchAll(.*)',
-    component: () => import('@/components/exception').then((m) => m.NotFound),
   },
 ]
