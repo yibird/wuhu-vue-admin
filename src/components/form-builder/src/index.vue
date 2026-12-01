@@ -1,0 +1,123 @@
+<template>
+  <a-form ref="formRef" v-bind="formProps" :model="model">
+    <a-row v-if="grid" v-bind="grid">
+      <a-col v-for="item in items" :key="item.name" v-bind="item.grid">
+        <FormItem
+          :key="item.name"
+          :getValue="getItemValue"
+          :setValue="setItemValue"
+          :item="item"
+        />
+      </a-col>
+    </a-row>
+    <template v-else>
+      <FormItem
+        v-for="item in items"
+        :key="item.name"
+        :getValue="getItemValue"
+        :setValue="setItemValue"
+        :item="item"
+      />
+    </template>
+  </a-form>
+</template>
+
+<script setup lang="ts" generic="Values extends Record<string, any>">
+import { get, omit, set, cloneDeep } from 'es-toolkit/compat'
+import FormItem from './item.vue'
+import type {
+  FormBuilderComponent,
+  FormBuilderInstance,
+  FormBuilderItem,
+  FormBuilderProps,
+} from './types'
+import type { FormInstance } from 'antdv-next'
+
+const props = defineProps<FormBuilderProps>()
+const model = defineModel<Values>('model', {
+  required: true,
+})
+
+const formRef = ref<FormInstance<Values>>()
+const items = ref<FormBuilderItem[]>([])
+/**
+ * 除 items / model / grid 外的 FormProps,透传给 a-form
+ *
+ * grid 是 FormBuilder 自己的栅格配置(交给 a-row),a-form 不认识,
+ * 透传过去只会渲染成 `grid="[object Object]"` 这样的无用属性。
+ */
+const formProps = computed(() => omit(props, ['items', 'model', 'grid']))
+
+/**
+ * 表单项映射表
+ */
+const formItemMap = computed(() => {
+  return new Map(items.value.map((item) => [item.name, item]))
+})
+
+const getItemValue = (path: string) => {
+  return get(model.value, path)
+}
+const setItemValue = (path: string, value: unknown) => {
+  set(model.value, path, value)
+}
+
+/**
+ * 同步表单项配置
+ */
+watch(
+  () => props.items,
+  (value) => {
+    items.value = cloneDeep(value) ?? []
+  },
+  { immediate: true }
+)
+
+const getItem = (name: string) => formItemMap.value.get(name)
+
+defineExpose<FormBuilderInstance<Values>>({
+  /**
+   * 获取表单实例
+   */
+  getForm() {
+    return formRef.value
+  },
+
+  /**
+   * 获取表单项组件配置
+   */
+  getComponent(name: string) {
+    return getItem(name)?.component
+  },
+
+  /**
+   * 设置表单项组件配置
+   */
+  setComponent(name: string, component: FormBuilderComponent) {
+    const item = getItem(name)
+    if (item) {
+      item.component = component
+    }
+  },
+
+  /**
+   * 获取表单项组件属性
+   */
+  getComponentProps(name: string) {
+    return getItem(name)?.component?.props
+  },
+
+  /**
+   * 设置表单项组件属性
+   */
+  setComponentProps(name: string, props: Record<string, unknown> | null) {
+    const item = getItem(name)
+    if (item?.component) {
+      item.component.props = {
+        ...item.component.props,
+        ...props,
+      }
+    }
+  },
+})
+</script>

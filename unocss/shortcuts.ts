@@ -16,4 +16,8 @@ export const shortcuts = {
   'motion-interactive': 'transition-all duration-200 ease-out',
   'transition-colors': 'transition-colors duration-200 ease-out',
   'transition-opacity': 'transition-opacity duration-200 ease-out',
+
+  // 工具栏图标按钮
+  'toolbar-icon-button-sm':
+    'inline-flex h-24 w-24 shrink-0 cursor-pointer items-center justify-center rounded-4 border-0 bg-transparent p-0 text-secondary outline-none transition-colors duration-200 hover:(bg-hover text-main) focus-visible:(ring-2 ring-primary/24) disabled:(cursor-not-allowed text-disabled hover:bg-transparent)',
 }
