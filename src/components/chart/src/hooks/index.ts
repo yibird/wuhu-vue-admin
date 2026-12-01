@@ -1,10 +1,8 @@
-export { useBasicECharts } from './useBasicECharts'
-export { useECharts } from './useECharts'
-export {
-  getCssRgbVar,
-  getCssRgbVarAlpha,
-  useEChartsTheme,
-} from './useEChartsTheme'
+export { useChart } from './useChart'
+export { useChartOptions } from './useChartOptions'
+export { useChartTheme, getCssRgbVar, getCssRgbVarAlpha } from './useChartTheme'
+export { useEChartsTheme } from './useEChartsTheme'
+export type { ChartOptionBuilder } from './useChartOptions'
 export type {
   BaseEChartsOption,
   BaseEChartsTooltipOption,

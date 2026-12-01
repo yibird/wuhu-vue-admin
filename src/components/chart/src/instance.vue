@@ -1,32 +1,60 @@
 <template>
-  <VChart ref="chartRef" v-bind="$attrs" :autoresize="false" />
+  <VChart
+    ref="chartRef"
+    v-bind="$attrs"
+    :autoresize="false"
+    :loading="loading"
+    :loading-options="loadingOptions"
+    :manual-update="manualUpdate"
+  />
 </template>
 
 <script lang="ts" setup>
 import VChart from 'vue-echarts'
 import { useResizeObserver } from '@vueuse/core'
-import type { EChartsType } from 'echarts/core'
+import type { LoadingOptions } from 'vue-echarts'
+import type { ChartExpose } from './types'
 
 defineOptions({
   inheritAttrs: false,
 })
 
-interface ChartProps {
+interface ChartInstanceProps {
   /**
    * @desc 是否跟随容器尺寸变化自动重绘
    * @default true
    */
   autoresize?: boolean
+
+  /**
+   * @desc 是否显示加载态
+   * @default false
+   */
+  loading?: boolean
+
+  /**
+   * @desc 加载态样式
+   */
+  loadingOptions?: LoadingOptions
+
+  /**
+   * @desc 是否由调用方手动更新图表
+   * @default false
+   */
+  manualUpdate?: boolean
 }
 
-const props = withDefaults(defineProps<ChartProps>(), {
+const props = withDefaults(defineProps<ChartInstanceProps>(), {
   autoresize: true,
+  loading: false,
+  manualUpdate: false,
 })
 
-const chartRef = useTemplateRef<{
-  root?: HTMLElement
-  chart?: EChartsType
-}>('chartRef')
+const chartRef = useTemplateRef<
+  ChartExpose & {
+    root?: HTMLElement
+  }
+>('chartRef')
 
 /**
  * 容器尺寸稳定后再重绘
@@ -69,4 +97,20 @@ const resizeChart = (entries: ResizeObserverEntry[]) => {
 useResizeObserver(() => chartRef.value?.root, resizeChart)
 
 onBeforeUnmount(() => window.clearTimeout(resizeTimer))
+
+const setOption: ChartExpose['setOption'] = (option, opts) => {
+  chartRef.value?.setOption(option, opts)
+}
+
+const expose: ChartExpose = {
+  get chart() {
+    return chartRef.value?.chart
+  },
+  setOption,
+  resize: () => {
+    chartRef.value?.resize()
+  },
+}
+
+defineExpose(expose)
 </script>

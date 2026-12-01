@@ -171,6 +171,16 @@ export const componentsMenus: IMenu[] = [
             icon: 'i-lucide:file-search',
             path: '/component/file-preview',
           },
+          {
+            id: '335',
+            title: 'Chart',
+            type: 2,
+            rootId: '3',
+            parentId: '33',
+            level: '3-33-335',
+            icon: 'i-lucide:chart-line',
+            path: '/component/chart',
+          },
         ],
       },
       {

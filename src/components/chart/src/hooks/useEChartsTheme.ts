@@ -1,6 +1,8 @@
 import { createSharedComposable } from '@vueuse/core'
 import { THEME_MODE } from '@/constants'
 import { useTheme } from '@/theme'
+import { useChartTheme } from './useChartTheme'
+import type { ChartTheme } from '../types'
 
 export type EChartsPaletteKey =
   | 'primaryText'
@@ -39,146 +41,65 @@ export interface BaseEChartsOption {
   tooltip: BaseEChartsTooltipOption
 }
 
-const fallbackTheme: Record<EChartsTheme, Record<EChartsPaletteKey, string>> = {
-  [THEME_MODE.Light]: {
-    primaryText: '#21252c',
-    secondaryText: '#606773',
-    tertiaryText: '#89909d',
-    axisLine: 'rgba(148, 163, 184, 0.34)',
-    splitLine: 'rgba(148, 163, 184, 0.18)',
-    tooltipBg: 'rgba(255, 255, 255, 0.96)',
-    tooltipBorder: 'rgba(148, 163, 184, 0.22)',
-    tooltipText: '#21252c',
-  },
-  [THEME_MODE.Dark]: {
-    primaryText: '#ffffff',
-    secondaryText: '#adadad',
-    tertiaryText: '#7e7e7e',
-    axisLine: 'rgba(255, 255, 255, 0.28)',
-    splitLine: 'rgba(255, 255, 255, 0.16)',
-    tooltipBg: 'rgba(31, 31, 31, 0.96)',
-    tooltipBorder: '#424242',
-    tooltipText: '#ffffff',
-  },
+export { getCssRgbVar, getCssRgbVarAlpha } from './useChartTheme'
+
+function getPaletteColor(theme: ChartTheme, key: EChartsPaletteKey) {
+  switch (key) {
+    case 'primaryText':
+    case 'tooltipText':
+      return theme.text.main
+    case 'secondaryText':
+      return theme.text.secondary
+    case 'tertiaryText':
+      return theme.text.muted
+    case 'axisLine':
+      return theme.axisLine
+    case 'splitLine':
+      return theme.splitLine
+    case 'tooltipBg':
+      return theme.tooltip.backgroundColor
+    case 'tooltipBorder':
+      return theme.tooltip.borderColor
+  }
 }
 
-const lightPalette = [
-  '#1677ff',
-  '#14c9c9',
-  '#52c41a',
-  '#faad14',
-  '#f759ab',
-  '#722ed1',
-  '#fa541c',
-  '#2f54eb',
-] as const
-
-const darkPalette = [
-  '#69b1ff',
-  '#5cdbd3',
-  '#95de64',
-  '#ffd666',
-  '#ff85c0',
-  '#b37feb',
-  '#ff9c6e',
-  '#85a5ff',
-] as const
-
-function getRgbChannels(value: string) {
-  const channels = value
-    .replace(/\//g, ' ')
-    .split(/[\s,]+/)
-    .filter(Boolean)
-
-  const [red, green, blue] = channels
-  if (!red || !green || !blue) return null
-
-  return `${red}, ${green}, ${blue}`
-}
-
-function getCssVarValue(name: string) {
-  if (typeof window === 'undefined') return ''
-
-  return window
-    .getComputedStyle(document.documentElement)
-    .getPropertyValue(name)
-    .trim()
-}
-
-export function getCssRgbVar(name: string, fallback: string) {
-  const channels = getRgbChannels(getCssVarValue(name))
-  return channels ? `rgb(${channels})` : fallback
-}
-
-export function getCssRgbVarAlpha(
-  name: string,
-  alpha: number,
-  fallback: string
-) {
-  const channels = getRgbChannels(getCssVarValue(name))
-
-  return channels ? `rgba(${channels}, ${alpha})` : fallback
-}
-
+/**
+ * 旧版图表主题接口
+ *
+ * 保留给已经按 baseChartOption + getEChartsColor 组织的业务图表使用,
+ * 新代码优先使用 useChartTheme / useChartOptions。
+ */
 export const useEChartsTheme = createSharedComposable(() => {
-  const { themeMode, themeColor, font } = useTheme()
+  const { themeColor } = useTheme()
+  const { theme } = useChartTheme()
+
+  const colorPalette = computed(() => theme.value.palette)
   const EChartsTheme = computed<EChartsTheme>(() =>
-    themeMode.value === THEME_MODE.Dark ? THEME_MODE.Dark : THEME_MODE.Light
+    theme.value.isDark ? THEME_MODE.Dark : THEME_MODE.Light
   )
 
-  const colorPalette = computed(() => {
-    const primary = getCssRgbVar('--w-color-primary', lightPalette[0])
-    const palette =
-      EChartsTheme.value === THEME_MODE.Dark
-        ? [...darkPalette]
-        : [...lightPalette]
-    return [primary, ...palette.filter((item) => item !== primary)]
-  })
+  const baseChartOption = computed<BaseEChartsOption>(() => {
+    const current = theme.value
 
-  const getEChartsColor = (key: EChartsPaletteKey) => {
-    if (key === 'axisLine') {
-      return getCssRgbVarAlpha(
-        '--w-border-regular',
-        EChartsTheme.value === THEME_MODE.Dark ? 0.34 : 0.44,
-        fallbackTheme[EChartsTheme.value].axisLine
-      )
-    }
-
-    if (key === 'splitLine') {
-      return getCssRgbVarAlpha(
-        '--w-border-regular',
-        EChartsTheme.value === THEME_MODE.Dark ? 0.18 : 0.3,
-        fallbackTheme[EChartsTheme.value].splitLine
-      )
-    }
-
-    return fallbackTheme[EChartsTheme.value][key]
-  }
-
-  const baseChartOption = computed(() => {
     return {
       backgroundColor: 'transparent',
-      color: colorPalette.value,
-      darkMode: EChartsTheme.value === THEME_MODE.Dark,
+      color: current.palette,
+      darkMode: current.isDark,
       textStyle: {
-        color: getEChartsColor('secondaryText'),
-        fontFamily: font.value.stack,
-        fontWeight: font.value.weight,
+        color: current.text.secondary,
+        fontFamily: current.font.family,
+        fontWeight: current.font.weight,
       },
       tooltip: {
-        backgroundColor: getEChartsColor('tooltipBg'),
-        borderColor: getEChartsColor('tooltipBorder'),
-        borderWidth: 1,
+        ...current.tooltip,
         confine: true,
-        extraCssText:
-          'box-shadow: 0 12px 30px rgb(0 0 0 / 18%); border-radius: 8px;',
-        textStyle: {
-          color: getEChartsColor('tooltipText'),
-        },
         trigger: 'axis',
       },
-    } as BaseEChartsOption
+    }
   })
+
+  const getEChartsColor = (key: EChartsPaletteKey) =>
+    getPaletteColor(theme.value, key)
 
   return {
     baseChartOption,
