@@ -24,7 +24,19 @@
               ref="formInstance"
               :items="formItems"
               v-model:model="formModel"
-            />
+            >
+              <template #field-avatar="{ value, setValue }">
+                <a-input
+                  :value="String(value ?? '')"
+                  placeholder="插槽渲染:请输入头像地址"
+                  @update:value="setValue"
+                >
+                  <template #prefix>
+                    <Icon name="i-lucide:image" />
+                  </template>
+                </a-input>
+              </template>
+            </FormBuilder>
           </a-card>
           <pre style="margin: 0">{{ JSON.stringify(formModel, null, 2) }}</pre>
         </div>
@@ -50,16 +62,25 @@
 
 <script setup lang="ts">
 import {
+  defineFormBuilderItem,
   FormBuilder,
+  registerComponent,
   type FormBuilderItem,
   type FormBuilderInstance,
 } from '@/components/form-builder'
+import RatingInput from './components/rating-input.vue'
+
+registerComponent('rating', RatingInput)
 
 const formInstance = ref<FormBuilderInstance>()
-/** 演示字段:覆盖输入、选择、单选、日期、开关 */
+/**
+ * 演示字段
+ *
+ * defineFormBuilderItem 会保留 type 字面量,从而按控件类型校验 props。
+ */
 function createDefaultItems(): FormBuilderItem[] {
   return [
-    {
+    defineFormBuilderItem({
       name: 'name',
       label: '姓名',
       component: {
@@ -71,8 +92,8 @@ function createDefaultItems(): FormBuilderItem[] {
       },
       grid: { span: 8 },
       required: true,
-    },
-    {
+    }),
+    defineFormBuilderItem({
       name: 'department',
       label: '部门',
       grid: { span: 8 },
@@ -96,15 +117,14 @@ function createDefaultItems(): FormBuilderItem[] {
         },
       },
       required: true,
-    },
-    {
+    }),
+    defineFormBuilderItem({
       name: 'position',
       label: '职级',
       grid: { span: 8 },
       component: {
         type: 'radioGroup',
         props: {
-          placeholder: '请选择职级',
           class: 'w-full',
           options: [
             { label: 'P5', value: 'p5' },
@@ -112,8 +132,8 @@ function createDefaultItems(): FormBuilderItem[] {
           ],
         },
       },
-    },
-    {
+    }),
+    defineFormBuilderItem({
       name: 'hiredDate',
       label: '入职日期',
       grid: { span: 8 },
@@ -123,13 +143,70 @@ function createDefaultItems(): FormBuilderItem[] {
           placeholder: '请选择日期',
         },
       },
-    },
-    {
+    }),
+    defineFormBuilderItem({
       name: 'isEnabled',
       grid: { span: 8 },
       label: '是否启用',
       component: { type: 'switch', props: {} },
-    },
+    }),
+    defineFormBuilderItem({
+      name: 'age',
+      label: '年龄',
+      grid: { span: 8 },
+      component: {
+        type: 'inputNumber',
+        props: { class: 'w-full', max: 120, min: 0 },
+      },
+    }),
+    defineFormBuilderItem({
+      name: 'skills',
+      label: '技能',
+      grid: { span: 16 },
+      component: {
+        type: 'checkboxGroup',
+        props: {
+          options: [
+            { label: 'Vue', value: 'vue' },
+            { label: 'TypeScript', value: 'ts' },
+            { label: 'Node.js', value: 'node' },
+          ],
+        },
+      },
+    }),
+    defineFormBuilderItem({
+      name: 'period',
+      label: '有效期',
+      grid: { span: 8 },
+      component: { type: 'dateRange' },
+    }),
+    defineFormBuilderItem({
+      name: 'score',
+      grid: { span: 8 },
+      label: '服务评分',
+      component: { type: 'rating' },
+    }),
+    defineFormBuilderItem({
+      name: 'avatarUrl',
+      grid: { span: 16 },
+      label: '头像地址',
+      slot: 'avatar',
+      component: {
+        type: 'input',
+        props: {
+          placeholder: '请输入头像地址',
+        },
+      },
+    }),
+    defineFormBuilderItem({
+      name: 'remark',
+      label: '备注',
+      grid: { span: 24 },
+      component: {
+        type: 'textarea',
+        props: { placeholder: '请输入备注', rows: 3 },
+      },
+    }),
   ]
 }
 
@@ -140,5 +217,11 @@ const formModel = ref({
   position: '',
   hiredDate: '',
   isEnabled: true,
+  age: 18,
+  skills: [] as string[],
+  period: null,
+  score: 0,
+  avatarUrl: '',
+  remark: '',
 })
 </script>
