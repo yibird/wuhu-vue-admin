@@ -1,4 +1,3 @@
-import { useTitle } from '@vueuse/core'
 import type { RouterPlugin } from './types'
 import type { RouteLocationNormalized } from 'vue-router'
 import type { IRouteMeta } from '../types'
@@ -64,8 +63,8 @@ export function createTitlePlugin(
       onBeforeEach(to) {
         const pageTitle = getPageTitle(to)
         const title = getTitle(pageTitle)
-        if (title) {
-          useTitle(title)
+        if (title && typeof document !== 'undefined') {
+          document.title = title
         }
       },
     },

@@ -21,14 +21,13 @@ import {
   numberField,
   optionsField,
   selectField,
+  staticOptions,
   switchField,
   textField,
   textareaField,
-  staticOptions,
 } from './helpers'
 import type { ComponentDefinition } from '../schema/types'
 
-/** 轻量转发：把解析后的 props/事件直接透传给 antdv 组件 */
 function forward(name: string, component: Component) {
   return defineComponent({
     name,
@@ -44,12 +43,37 @@ const TextareaRenderer = forward('LcTextarea', TextArea)
 const InputNumberRenderer = forward('LcInputNumber', InputNumber)
 const SelectRenderer = forward('LcSelect', Select)
 const RadioGroupRenderer = forward('LcRadioGroup', RadioGroup)
-const CheckboxRenderer = forward('LcCheckbox', Checkbox)
+const CheckboxRenderer = defineComponent({
+  name: 'LcCheckbox',
+  inheritAttrs: false,
+  props: {
+    label: { type: String, default: '' },
+  },
+  setup(props, { attrs }) {
+    return () =>
+      h(Checkbox, attrs, {
+        default: () => props.label || undefined,
+      })
+  },
+})
 const CheckboxGroupRenderer = forward('LcCheckboxGroup', CheckboxGroup)
 const SwitchRenderer = forward('LcSwitch', Switch)
 const SliderRenderer = forward('LcSlider', Slider)
 const RateRenderer = forward('LcRate', Rate)
-const UploadRenderer = forward('LcUpload', Upload)
+const UploadRenderer = defineComponent({
+  name: 'LcUpload',
+  inheritAttrs: false,
+  setup(_, { attrs }) {
+    return () =>
+      h(Upload, attrs, {
+        default: () =>
+          h(Button, { type: 'default' }, () => [
+            h(Icon, { name: 'i-lucide:upload', size: 14, class: 'mr-6' }),
+            '选择文件',
+          ]),
+      })
+  },
+})
 
 const DatePickerRenderer = defineAsyncComponent(async () => {
   const module = await import('antdv-next')
@@ -75,12 +99,14 @@ const ButtonRenderer = defineComponent({
     disabled: { type: Boolean, default: false },
     htmlType: { type: String, default: 'button' },
   },
+  emits: ['click'],
   setup(props, { attrs, emit }) {
-    return () =>
-      h(
+    return () => {
+      const { onClick: _ignored, ...restAttrs } = attrs
+      return h(
         Button,
         {
-          ...attrs,
+          ...restAttrs,
           type: props.type as never,
           danger: props.danger,
           size: props.size as never,
@@ -96,7 +122,7 @@ const ButtonRenderer = defineComponent({
               ? h(Icon, {
                   key: 'icon',
                   name: props.icon,
-                  size: 15,
+                  size: 14,
                   class: 'mr-6',
                 })
               : null,
@@ -104,6 +130,7 @@ const ButtonRenderer = defineComponent({
           ],
         }
       )
+    }
   },
 })
 
@@ -114,7 +141,7 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     description: '单行文本输入',
     category: '基础控件',
     icon: 'i-lucide:text-cursor-input',
-    kind: 0,
+    kind: 'leaf',
     props: [
       nameField(),
       textField('placeholder', '占位提示'),
@@ -126,7 +153,7 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     ],
     events: [
       { name: 'change', label: '内容变化' },
-      { name: 'pressEnter', label: '回车' },
+      { name: 'pressEnter', label: '回车确认' },
       { name: 'focus', label: '聚焦' },
       { name: 'blur', label: '失焦' },
     ],
@@ -145,7 +172,7 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     description: '多行文本输入与备注',
     category: '基础控件',
     icon: 'i-lucide:align-left',
-    kind: 0,
+    kind: 'leaf',
     props: [
       nameField(),
       textField('placeholder', '占位提示'),
@@ -161,7 +188,7 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
       { name: 'blur', label: '失焦' },
     ],
     defaultProps: {
-      placeholder: '请输入内容',
+      placeholder: '请输入详细说明',
       value: '',
       rows: 4,
       allowClear: true,
@@ -175,8 +202,8 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     title: '数字输入',
     description: '金额、数量、比例输入',
     category: '基础控件',
-    icon: 'i-lucide:circle-dollar-sign',
-    kind: 0,
+    icon: 'i-lucide:hash',
+    kind: 'leaf',
     props: [
       nameField(),
       numberField('value', '默认值'),
@@ -193,9 +220,6 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
       { name: 'blur', label: '失焦' },
     ],
     defaultProps: {
-      value: undefined,
-      min: undefined,
-      max: undefined,
       step: 1,
       placeholder: '请输入数字',
     },
@@ -206,10 +230,10 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'Select',
     title: '下拉选择',
-    description: '枚举、状态、成员选择',
+    description: '枚举、状态与成员选择',
     category: '基础控件',
     icon: 'i-lucide:list-filter',
-    kind: 0,
+    kind: 'leaf',
     props: [
       nameField(),
       selectField('mode', '选择模式', [
@@ -232,7 +256,6 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
       mode: 'default',
       options: staticOptions(['待处理', '进行中', '已完成']),
       placeholder: '请选择',
-      value: undefined,
       allowClear: true,
       showSearch: false,
     },
@@ -245,8 +268,8 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     title: '单选组',
     description: '少量可见选项的单选',
     category: '基础控件',
-    icon: 'i-lucide:list-checks',
-    kind: 0,
+    icon: 'i-lucide:circle-dot',
+    kind: 'leaf',
     props: [
       nameField(),
       optionsField(),
@@ -260,7 +283,6 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     defaultProps: {
       optionType: 'default',
       options: staticOptions(['选项一', '选项二', '选项三']),
-      value: undefined,
     },
     defaultStyle: { ...controlStyle },
     model: { prop: 'value', event: 'update:value' },
@@ -272,7 +294,7 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     description: '单个布尔勾选',
     category: '基础控件',
     icon: 'i-lucide:square-check',
-    kind: 0,
+    kind: 'leaf',
     props: [
       nameField(),
       textField('label', '文案'),
@@ -290,8 +312,8 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     title: '多选组',
     description: '多选项批量勾选',
     category: '基础控件',
-    icon: 'i-lucide:list-plus',
-    kind: 0,
+    icon: 'i-lucide:list-checks',
+    kind: 'leaf',
     props: [nameField(), optionsField(), switchField('disabled', '禁用')],
     events: [{ name: 'change', label: '选中变化' }],
     defaultProps: {
@@ -308,12 +330,12 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     description: '布尔状态切换',
     category: '基础控件',
     icon: 'i-lucide:toggle-right',
-    kind: 0,
+    kind: 'leaf',
     props: [
       nameField(),
       switchField('checked', '默认开启'),
-      textField('checkedText', '开启文案'),
-      textField('uncheckedText', '关闭文案'),
+      textField('checkedChildren', '开启文案'),
+      textField('unCheckedChildren', '关闭文案'),
       switchField('disabled', '禁用'),
     ],
     events: [{ name: 'change', label: '状态变化' }],
@@ -328,7 +350,7 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     description: '数值区间滑动选择',
     category: '基础控件',
     icon: 'i-lucide:sliders-horizontal',
-    kind: 0,
+    kind: 'leaf',
     props: [
       nameField(),
       numberField('value', '默认值', { min: 0, max: 100 }),
@@ -349,7 +371,7 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     description: '星级评分输入',
     category: '基础控件',
     icon: 'i-lucide:star',
-    kind: 0,
+    kind: 'leaf',
     props: [
       nameField(),
       numberField('value', '默认分值', { min: 0, max: 10 }),
@@ -358,7 +380,7 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
       switchField('disabled', '禁用'),
     ],
     events: [{ name: 'change', label: '分值变化' }],
-    defaultProps: { value: 0, count: 5, allowHalf: false },
+    defaultProps: { value: 4, count: 5, allowHalf: false },
     defaultStyle: { width: 'auto' },
     model: { prop: 'value', event: 'update:value' },
     renderer: RateRenderer,
@@ -366,10 +388,10 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'DatePicker',
     title: '日期选择',
-    description: '日期/日期时间选择',
+    description: '日期/月份/年份选择',
     category: '基础控件',
     icon: 'i-lucide:calendar',
-    kind: 0,
+    kind: 'leaf',
     props: [
       nameField(),
       selectField('picker', '选择类型', [
@@ -390,7 +412,6 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
       showTime: false,
       placeholder: '请选择日期',
       valueFormat: 'YYYY-MM-DD',
-      value: undefined,
     },
     defaultStyle: { ...controlStyle },
     model: { prop: 'value', event: 'update:value' },
@@ -402,7 +423,7 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     description: '时间点选择',
     category: '基础控件',
     icon: 'i-lucide:clock',
-    kind: 0,
+    kind: 'leaf',
     props: [
       nameField(),
       textField('placeholder', '占位提示'),
@@ -413,7 +434,6 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     defaultProps: {
       placeholder: '请选择时间',
       valueFormat: 'HH:mm:ss',
-      value: undefined,
     },
     defaultStyle: { ...controlStyle },
     model: { prop: 'value', event: 'update:value' },
@@ -421,11 +441,11 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
   },
   {
     type: 'Upload',
-    title: '上传',
-    description: '文件上传',
+    title: '文件上传',
+    description: '附件与图片上传',
     category: '基础控件',
     icon: 'i-lucide:upload-cloud',
-    kind: 0,
+    kind: 'leaf',
     props: [
       nameField(),
       textField('action', '上传地址'),
@@ -444,7 +464,7 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
       { name: 'remove', label: '移除文件' },
     ],
     defaultProps: {
-      action: 'https://run.mocky.io/v3/9d059bf9-4660-45f2-925d-ce80ad6c4d15',
+      action: '',
       listType: 'text',
       multiple: false,
       maxCount: 3,
@@ -457,13 +477,18 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'Button',
     title: '按钮',
-    description: '触发操作与事件',
+    description: '触发动作、工作流或表单提交',
     category: '基础控件',
     icon: 'i-lucide:mouse-pointer-click',
-    kind: 0,
+    kind: 'leaf',
     props: [
       textField('text', '按钮文案'),
-      iconFieldCompat(),
+      {
+        key: 'icon',
+        label: '图标',
+        type: 'icon',
+        placeholder: 'i-lucide:plus',
+      },
       selectField('type', '按钮类型', [
         { label: '默认', value: 'default' },
         { label: '主要', value: 'primary' },
@@ -500,12 +525,3 @@ export const controlMaterialDefinitions: ComponentDefinition[] = [
     renderer: ButtonRenderer,
   },
 ]
-
-function iconFieldCompat() {
-  return {
-    key: 'icon',
-    label: '图标',
-    type: 'icon' as const,
-    placeholder: 'i-lucide:plus',
-  }
-}

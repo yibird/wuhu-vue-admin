@@ -45,11 +45,11 @@ export interface TabListProps {
 export interface TabItemEmits {
   (e: 'change', tab: ITab, index: number): void
   (e: 'close', tab: ITab, index: number): void
-  (e: 'refresh'): void
-  (e: 'closeCurrent'): void
-  (e: 'closeLeft'): void
-  (e: 'closeRight'): void
-  (e: 'closeOther'): void
+  (e: 'refresh', tab: ITab): void
+  (e: 'closeCurrent', tab: ITab): void
+  (e: 'closeLeft', tab: ITab): void
+  (e: 'closeRight', tab: ITab): void
+  (e: 'closeOther', tab: ITab): void
   (e: 'closeAll'): void
   (e: 'collect', index: number): void
   (e: 'togglePin', tab: ITab, pin: boolean): void

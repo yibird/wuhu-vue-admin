@@ -1,80 +1,84 @@
 <template>
-  <div class="h-full min-h-0 flex flex-col overflow-x-hidden overflow-hidden">
-    <div class="shrink-0 px-12 pt-12">
-      <a-input v-model:value="keyword" placeholder="搜索组件" allow-clear>
+  <div class="h-full min-h-0 flex flex-col overflow-hidden">
+    <div class="shrink-0 p-10 pb-6">
+      <a-input
+        v-model:value="keyword"
+        placeholder="搜索组件名称或类型…"
+        allow-clear
+      >
         <template #prefix>
-          <Icon name="i-lucide:search" :size="14" class="text-muted" />
+          <Icon name="i-lucide:search" :size="13" class="text-muted" />
         </template>
       </a-input>
     </div>
 
     <div class="min-h-0 flex-1 w-full">
       <Scrollbar class="h-full">
-        <div class="min-w-0 grid gap-10 p-12">
+        <div class="min-w-0 grid gap-10 p-10 pt-4">
           <section
             v-for="group in filteredGroups"
             :key="group.category"
             class="grid gap-6"
           >
             <button
-              class="flex-between-center w-full cursor-pointer border-0 bg-transparent px-4 py-6 text-sm text-secondary"
+              class="lc-palette-heading"
               type="button"
               @click="toggleCategory(group.category)"
             >
-              <span class="font-600">{{ group.category }}</span>
+              <span class="flex-y-center gap-6">
+                <span class="font-600">{{ group.category }}</span>
+                <span class="text-11px text-muted">{{
+                  group.items.length
+                }}</span>
+              </span>
               <Icon
                 :name="
                   collapsed.has(group.category)
                     ? 'i-lucide:chevron-right'
                     : 'i-lucide:chevron-down'
                 "
-                :size="16"
-                class="transition-transform duration-200"
+                :size="14"
               />
             </button>
+
             <div
-              class="lc-palette-group"
-              :class="{ 'is-collapsed': collapsed.has(group.category) }"
+              v-show="!collapsed.has(group.category)"
+              class="grid grid-cols-2 gap-6"
             >
-              <div
-                class="lc-palette-group__inner"
-                :inert="collapsed.has(group.category)"
+              <button
+                v-for="item in group.items"
+                :key="item.definition.type"
+                class="lc-palette-item"
+                type="button"
+                draggable="true"
+                :title="item.definition.description || item.definition.title"
+                @click="designer.addNode(item.definition.type)"
+                @dragstart="startPaletteDrag(item.definition.type, $event)"
+                @dragend="endPaletteDrag"
               >
-                <div class="grid grid-cols-2 gap-6">
-                  <button
-                    v-for="item in group.items"
-                    :key="item.definition.type"
-                    class="lc-palette-item"
-                    type="button"
-                    :draggable="true"
-                    :title="item.definition.description"
-                    @click="addToCanvas(item.definition.type)"
-                    @dragstart="onDragStart(item.definition.type, $event)"
-                    @dragend="endPaletteDrag"
-                  >
-                    <span class="lc-palette-item__icon">
-                      <Icon
-                        :name="item.definition.icon ?? 'i-lucide:box'"
-                        :size="16"
-                      />
-                    </span>
-                    <span class="lc-palette-item__title">{{
-                      item.definition.title
-                    }}</span>
-                    <span
-                      v-if="item.definition.kind === 2"
-                      class="lc-palette-item__badge"
-                      >物料</span
-                    >
-                  </button>
-                </div>
-              </div>
+                <span class="lc-palette-item__icon">
+                  <Icon
+                    :name="item.definition.icon ?? 'i-lucide:box'"
+                    :size="15"
+                  />
+                </span>
+                <span class="lc-palette-item__title">
+                  {{ item.definition.title }}
+                </span>
+                <span
+                  v-if="item.bundle"
+                  class="lc-palette-item__dot"
+                  :class="`is-${item.state.value.status}`"
+                  :title="statusTip(item.state.value.status)"
+                />
+              </button>
             </div>
           </section>
+
           <a-empty
             v-if="!filteredGroups.length"
             :image="Empty.PRESENTED_IMAGE_SIMPLE"
-            description="未找到组件"
+            description="未找到匹配物料"
           />
         </div>
       </Scrollbar>
@@ -84,11 +88,11 @@
 
 <script setup lang="ts">
 import { Empty } from 'antdv-next'
-import { computed, ref } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { Icon, Scrollbar } from '@/components'
 import { MATERIAL_CATEGORY_ORDER } from '../../core/materials'
 import { componentRegistry, registryVersion } from '../../core/registry'
-import type { RegisteredComponent } from '../../core/registry'
+import type { MaterialStatus, RegisteredComponent } from '../../core/registry'
 import {
   endPaletteDrag,
   startPaletteDrag,
@@ -96,37 +100,38 @@ import {
 } from '../../hooks'
 
 const designer = useDesignerContext()
-const keyword = ref('')
-const collapsed = ref(new Set<string>())
+const keyword = shallowRef('')
+const collapsed = shallowRef(new Set<string>())
+
+function categoryRank(category: string): number {
+  const idx = MATERIAL_CATEGORY_ORDER.indexOf(category)
+  return idx >= 0 ? idx : MATERIAL_CATEGORY_ORDER.length
+}
 
 const groups = computed(() => {
   registryVersion.value
-  const groupMap = new Map<string, RegisteredComponent[]>()
+  const map = new Map<string, RegisteredComponent[]>()
   for (const item of componentRegistry.list()) {
-    const list = groupMap.get(item.definition.category) ?? []
+    const list = map.get(item.definition.category) ?? []
     list.push(item)
-    groupMap.set(item.definition.category, list)
+    map.set(item.definition.category, list)
   }
-  return [...groupMap.entries()]
+  return [...map.entries()]
     .map(([category, items]) => ({ category, items }))
-    .sort(
-      (a, b) =>
-        MATERIAL_CATEGORY_ORDER.indexOf(a.category) -
-        MATERIAL_CATEGORY_ORDER.indexOf(b.category)
-    )
+    .sort((a, b) => categoryRank(a.category) - categoryRank(b.category))
 })
 
 const filteredGroups = computed(() => {
-  const text = keyword.value.trim().toLowerCase()
-  if (!text) return groups.value
+  const q = keyword.value.trim().toLowerCase()
+  if (!q) return groups.value
   return groups.value
     .map((group) => ({
       category: group.category,
       items: group.items.filter(
         (item) =>
-          item.definition.title.toLowerCase().includes(text) ||
-          item.definition.type.toLowerCase().includes(text) ||
-          item.definition.description?.toLowerCase().includes(text)
+          item.definition.title.toLowerCase().includes(q) ||
+          item.definition.type.toLowerCase().includes(q) ||
+          item.definition.description?.toLowerCase().includes(q)
       ),
     }))
     .filter((group) => group.items.length > 0)
@@ -139,37 +144,50 @@ function toggleCategory(category: string) {
   collapsed.value = next
 }
 
-function onDragStart(type: string, event: DragEvent) {
-  startPaletteDrag(type, event)
-}
-
-function addToCanvas(type: string) {
-  designer.addNode(type)
+function statusTip(status: MaterialStatus) {
+  if (status === 'ready') return '远程物料已就绪'
+  if (status === 'loading') return '加载中'
+  if (status === 'error') return '加载失败'
+  return '远程物料（拖入画布后按需加载）'
 }
 </script>
 
 <style scoped lang="less">
+.lc-palette-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 4px 2px;
+  font-size: 12px;
+  color: rgb(var(--w-text-secondary));
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+
+  &:hover {
+    color: rgb(var(--w-text-main));
+  }
+}
+
 .lc-palette-item {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: flex-start;
-  padding: 10px;
-  overflow: hidden;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 7px 8px;
   cursor: grab;
   background: rgb(var(--w-bg-container));
-  border: 1px solid rgb(var(--w-border-regular));
-  border-radius: 8px;
+  border: 1px solid rgb(var(--w-border-secondary));
+  border-radius: 7px;
   transition:
-    border-color 100ms ease,
-    box-shadow 100ms ease,
-    transform 100ms ease;
+    border-color 140ms ease,
+    background-color 140ms ease;
 
   &:hover {
-    border-color: rgb(var(--w-color-primary) / 50%);
-    box-shadow: var(--w-shadow-overlay);
-    transform: translateY(-1px);
+    background: rgb(var(--w-color-primary) / 4%);
+    border-color: rgb(var(--w-color-primary) / 45%);
   }
 
   &:active {
@@ -179,17 +197,17 @@ function addToCanvas(type: string) {
 
 .lc-palette-item__icon {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   color: rgb(var(--w-color-primary));
   background: rgb(var(--w-color-primary) / 8%);
-  border-radius: 6px;
+  border-radius: 5px;
 }
 
 .lc-palette-item__title {
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 12px;
@@ -197,36 +215,28 @@ function addToCanvas(type: string) {
   white-space: nowrap;
 }
 
-.lc-palette-item__badge {
+.lc-palette-item__dot {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  padding: 0 4px;
-  font-size: 10px;
-  line-height: 14px;
-  color: rgb(var(--w-color-warning));
-  background: rgb(var(--w-color-warning) / 12%);
-  border-radius: 3px;
-}
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
 
-/* 控件分组展开/收起过渡 */
-.lc-palette-group {
-  display: grid;
-  grid-template-rows: 1fr;
-  opacity: 1;
-  transition:
-    grid-template-rows 200ms var(--w-motion-ease),
-    opacity 200ms var(--w-motion-ease);
-
-  &.is-collapsed {
-    grid-template-rows: 0fr;
-    pointer-events: none;
-    opacity: 0;
+  &.is-idle {
+    background: rgb(var(--w-text-muted));
   }
-}
 
-.lc-palette-group__inner {
-  min-height: 0;
-  overflow: hidden;
+  &.is-loading {
+    background: rgb(var(--w-color-warning));
+  }
+
+  &.is-ready {
+    background: rgb(var(--w-color-success));
+  }
+
+  &.is-error {
+    background: rgb(var(--w-color-error));
+  }
 }
 </style>

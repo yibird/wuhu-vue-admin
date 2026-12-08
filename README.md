@@ -53,7 +53,7 @@ Development mode includes local mock endpoints for authentication, users, and ro
 | Core           | Vue 3, TypeScript, Pinia, Vue Router, Vue I18n, VueUse    |
 | UI and styling | Antdv Next, UnoCSS, Less, Lucide icons, OverlayScrollbars |
 | Visualization  | ECharts, Vue Flow, Frappe Gantt                           |
-| Editing        | Tiptap, CodeMirror, Cropper.js, DOMPurify                 |
+| Editing        | Tiptap, CodeMirror, Cropper.js, neosanitize               |
 | Interaction    | Motion Vue, dnd-kit, Swapy, Viselect, TanStack Virtual    |
 | Tooling        | Vite 8, pnpm 10, Oxlint, Oxfmt, Stylelint                 |
 

@@ -37,7 +37,7 @@
       :collapsed="sider.collapsed"
       :width="sider.width"
       :collapsed-width="0"
-      :theme="siderTheme"
+      :theme="themeMode"
       data-testid="layout-sider"
       @update:collapsed="setCollapsed"
     >
@@ -47,7 +47,7 @@
       >
         <Search />
       </div>
-      <Menu :items="activeRootMenuChildren" :theme="siderTheme" />
+      <Menu :items="activeRootMenuChildren" :theme="themeMode" />
     </a-layout-sider>
   </div>
 </template>
@@ -55,7 +55,6 @@
 import { firstLeafPath } from '@zhouchengfeng/okay'
 import { useAppStore, usePermissionStore } from '@/store'
 import { useTabs } from '@/hooks'
-import { THEME_MODE } from '@/constants'
 import { useTheme } from '@/theme'
 import { useMenu } from '@/layouts/hooks'
 import { Menu, Logo, Search } from './components'
@@ -69,17 +68,29 @@ const { activeRootMenuChildren } = useMenu()
 const { themeMode } = useTheme()
 
 const rootId = computed(() => currentTab.value?.rootId)
-const siderTheme = computed(() =>
-  themeMode.value === THEME_MODE.Dark ? THEME_MODE.Dark : THEME_MODE.Light
-)
+
+function findFirstVisibleMenu(list: IMenu[]): IMenu | undefined {
+  for (const item of list) {
+    if (item.type === 2) return item
+    if (item.type === 1 && item.children?.length) {
+      const found = findFirstVisibleMenu(item.children)
+      if (found) return found
+    }
+  }
+  return undefined
+}
 
 const onClickMenu = (item: IMenu) => {
   if (sider.value.collapsed) {
     setCollapsed(false)
   }
-  const nodes = firstLeafPath(item.children ?? [])
-  const node = nodes.at(-1)
-  if (!node) return
+  const node =
+    findFirstVisibleMenu(item.children ?? []) ??
+    firstLeafPath(item.children ?? []).at(-1)
+  if (!node) {
+    if (item.path) openTab(item.id)
+    return
+  }
   openTab(node.id)
 }
 </script>

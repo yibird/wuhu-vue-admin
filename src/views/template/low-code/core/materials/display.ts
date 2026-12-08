@@ -36,13 +36,13 @@ function forward(name: string, component: Component) {
   })
 }
 
-/** 文本类组件：text prop 渲染进默认插槽 */
 function textForward(name: string, component: Component) {
   return defineComponent({
     name,
     inheritAttrs: false,
     props: {
       text: { type: [String, Number], default: '' },
+      type: { type: String, default: undefined },
       level: { type: [Number, String], default: undefined },
       ellipsis: { type: [Boolean, Object], default: false },
       ellipsisRows: { type: Number, default: undefined },
@@ -50,7 +50,14 @@ function textForward(name: string, component: Component) {
     setup(props, { attrs }) {
       return () => {
         const extra: Record<string, unknown> = {}
-        if (props.level !== undefined) extra.level = props.level
+        if (
+          props.type &&
+          props.type !== 'default' &&
+          props.type !== 'regular'
+        ) {
+          extra.type = props.type
+        }
+        if (props.level !== undefined) extra.level = Number(props.level)
         if (props.ellipsis) {
           extra.ellipsis = props.ellipsisRows
             ? { rows: props.ellipsisRows }
@@ -68,7 +75,6 @@ function textForward(name: string, component: Component) {
   })
 }
 
-/** 内容型组件：text prop 渲染进默认插槽（如 Tag） */
 function slotTextForward(name: string, component: Component) {
   return defineComponent({
     name,
@@ -77,7 +83,7 @@ function slotTextForward(name: string, component: Component) {
     setup(props, { attrs }) {
       return () =>
         h(component, attrs, {
-          default: () => props.text,
+          default: () => props.text || undefined,
         })
     },
   })
@@ -99,14 +105,13 @@ const AvatarRenderer = defineComponent({
 
 const TagRenderer = slotTextForward('LcTag', Tag)
 const BadgeRenderer = forward('LcBadge', Badge)
-
 const TextRenderer = textForward('LcText', TypographyText)
 const TitleRenderer = textForward('LcTitle', TypographyTitle)
 const ParagraphRenderer = textForward('LcParagraph', TypographyParagraph)
 const AlertRenderer = forward('LcAlert', Alert)
 const ProgressRenderer = forward('LcProgress', Progress)
 const StatisticRenderer = forward('LcStatistic', Statistic)
-const DividerRenderer = forward('LcDivider', Divider)
+const DividerRenderer = slotTextForward('LcDivider', Divider)
 const EmptyRenderer = forward('LcEmpty', Empty)
 
 const TableRenderer = defineAsyncComponent(async () => {
@@ -121,7 +126,7 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
     description: '行内文本展示',
     category: '展示',
     icon: 'i-lucide:type',
-    kind: 0,
+    kind: 'leaf',
     props: [
       textareaField('text', '文本内容'),
       selectField('type', '语义类型', [
@@ -144,10 +149,10 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'Title',
     title: '标题',
-    description: '分级标题',
+    description: '分级页面与区块标题',
     category: '展示',
     icon: 'i-lucide:heading',
-    kind: 0,
+    kind: 'leaf',
     props: [
       textareaField('text', '标题内容'),
       numberField('level', '标题级别', { min: 1, max: 5, defaultValue: 3 }),
@@ -160,17 +165,17 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'Paragraph',
     title: '段落',
-    description: '多行文本段落',
+    description: '多行描述文本段落',
     category: '展示',
     icon: 'i-lucide:pilcrow',
-    kind: 0,
+    kind: 'leaf',
     props: [
       textareaField('text', '段落内容'),
       switchField('ellipsis', '超出省略'),
       numberField('ellipsisRows', '省略行数', { min: 1, max: 10 }),
     ],
     events: [],
-    defaultProps: { text: '这是一段描述文本。', ellipsis: false },
+    defaultProps: { text: '这是一段简洁清晰的说明文本。', ellipsis: false },
     defaultStyle: { width: '100%' },
     renderer: ParagraphRenderer,
   },
@@ -180,21 +185,20 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
     description: '图片展示与预览',
     category: '展示',
     icon: 'i-lucide:image',
-    kind: 0,
+    kind: 'leaf',
     props: [
       textField('src', '图片地址'),
       textField('alt', '替代文本'),
       numberField('width', '宽度', { min: 0 }),
       numberField('height', '高度', { min: 0 }),
       switchField('preview', '允许预览'),
-      switchField('fallback', '加载失败占位'),
     ],
     events: [],
     defaultProps: {
-      src: 'https://picsum.photos/seed/wuhu/640/360',
-      alt: '图片',
+      src: '/logo.svg',
+      alt: '示例图片',
+      width: 120,
       preview: true,
-      fallback: false,
     },
     defaultStyle: { width: 'auto' },
     renderer: ImageRenderer,
@@ -202,10 +206,10 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'Avatar',
     title: '头像',
-    description: '用户/图标头像',
+    description: '用户或品牌头像',
     category: '展示',
     icon: 'i-lucide:circle-user',
-    kind: 0,
+    kind: 'leaf',
     props: [
       textField('src', '头像地址'),
       textField('text', '文字头像'),
@@ -226,7 +230,7 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
     description: '状态与分类标签',
     category: '展示',
     icon: 'i-lucide:tag',
-    kind: 0,
+    kind: 'leaf',
     props: [
       textField('text', '标签内容'),
       selectField('color', '颜色', [
@@ -246,10 +250,10 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'Badge',
     title: '徽标',
-    description: '数量与状态徽标',
+    description: '状态点与数量徽标',
     category: '展示',
     icon: 'i-lucide:badge',
-    kind: 0,
+    kind: 'leaf',
     props: [
       textField('text', '展示文本'),
       numberField('count', '数量', { min: 0 }),
@@ -264,17 +268,17 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
       colorField('color', '颜色'),
     ],
     events: [],
-    defaultProps: { text: '内容', count: 5, status: '' },
+    defaultProps: { text: '运行正常', status: 'success' },
     defaultStyle: { width: 'auto' },
     renderer: BadgeRenderer,
   },
   {
     type: 'Alert',
-    title: '提示',
-    description: '信息提示条',
+    title: '提示条',
+    description: '信息、成功、警告与错误横幅提示',
     category: '展示',
     icon: 'i-lucide:message-square-warning',
-    kind: 0,
+    kind: 'leaf',
     props: [
       textField('message', '提示内容'),
       textField('description', '详细描述'),
@@ -303,15 +307,15 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'Progress',
     title: '进度条',
-    description: '进度与完成度',
+    description: '进度与任务完成度',
     category: '展示',
     icon: 'i-lucide:loader-circle',
-    kind: 0,
+    kind: 'leaf',
     props: [
       numberField('percent', '进度百分比', {
         min: 0,
         max: 100,
-        defaultValue: 60,
+        defaultValue: 68,
       }),
       selectField('type', '类型', [
         { label: '线形', value: 'line' },
@@ -328,17 +332,17 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
       numberField('strokeWidth', '线宽', { min: 1, max: 30 }),
     ],
     events: [],
-    defaultProps: { percent: 60, type: 'line', status: 'normal' },
+    defaultProps: { percent: 68, type: 'line', status: 'normal' },
     defaultStyle: { width: '100%' },
     renderer: ProgressRenderer,
   },
   {
     type: 'Statistic',
     title: '统计数值',
-    description: '指标卡数值展示',
+    description: '核心 KPI 指标卡数值展示',
     category: '展示',
     icon: 'i-lucide:sigma',
-    kind: 0,
+    kind: 'leaf',
     props: [
       textField('title', '标题'),
       textField('value', '数值'),
@@ -354,10 +358,10 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'Divider',
     title: '分割线',
-    description: '内容区分割',
+    description: '水平或垂直内容分割线',
     category: '展示',
     icon: 'i-lucide:minus',
-    kind: 0,
+    kind: 'leaf',
     props: [
       selectField('orientation', '方向', [
         { label: '水平', value: 'horizontal' },
@@ -383,10 +387,10 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'Empty',
     title: '空状态',
-    description: '无数据占位',
+    description: '无数据占位展示',
     category: '展示',
     icon: 'i-lucide:package-open',
-    kind: 0,
+    kind: 'leaf',
     props: [textField('description', '描述文案')],
     events: [],
     defaultProps: { description: '暂无数据' },
@@ -395,15 +399,15 @@ export const displayMaterialDefinitions: ComponentDefinition[] = [
   },
   {
     type: 'Table',
-    title: '表格',
-    description: '数据表格，支持列配置与分页',
+    title: '数据表格',
+    description: '结构化列表数据展示，支持列配置与动态数据源绑定',
     category: '数据展示',
     icon: 'i-lucide:table',
-    kind: 0,
+    kind: 'leaf',
     props: [
       columnsField(),
       jsonField('dataSource', '数据源', {
-        description: '静态数组，或使用表达式绑定查询结果',
+        description: '静态 JSON 数组，或点击 fx 绑定 queries.<id>.data',
       }),
       textField('rowKey', '行键', { defaultValue: 'id' }),
       selectField('size', '尺寸', [

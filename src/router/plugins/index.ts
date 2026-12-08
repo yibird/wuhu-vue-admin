@@ -10,43 +10,49 @@ export function setupRouterPlugins(
   router: Router,
   plugins: RouterPlugin[] = []
 ) {
-  const removeBeforeEach = router.beforeEach(async (to, from) => {
-    for (const plugin of plugins) {
-      if (plugin.hooks.onBeforeEach) {
-        const result = await plugin.hooks.onBeforeEach(to, from)
-        if (result === false) {
-          return false
-        }
-      }
-    }
-  })
+  const beforeEachPlugins = plugins.filter((p) => p.hooks.onBeforeEach)
+  const beforeResolvePlugins = plugins.filter((p) => p.hooks.onBeforeResolve)
+  const afterEachPlugins = plugins.filter((p) => p.hooks.onAfterEach)
 
-  // beforeResolve hook
-  const removeBeforeResolve = router.beforeResolve(async (to, from) => {
-    for (const plugin of plugins) {
-      if (plugin.hooks.onBeforeResolve) {
-        const result = await plugin.hooks.onBeforeResolve(to, from)
-        if (result === false) {
-          return false
+  const removeBeforeEach = beforeEachPlugins.length
+    ? router.beforeEach((to, from) => {
+        for (const plugin of beforeEachPlugins) {
+          const result = plugin.hooks.onBeforeEach!(to, from)
+          if (result === false) return false
+          if (
+            result &&
+            typeof (result as Promise<unknown>).then === 'function'
+          ) {
+            return (result as Promise<boolean | void>).then((resolved) =>
+              resolved === false ? false : undefined
+            )
+          }
         }
-      }
-    }
-  })
+      })
+    : undefined
 
-  // afterEach hook
-  const removeAfterEach = router.afterEach((to, from) => {
-    for (const plugin of plugins) {
-      if (plugin.hooks.onAfterEach) {
-        plugin.hooks.onAfterEach(to, from)
-      }
-    }
-  })
+  const removeBeforeResolve = beforeResolvePlugins.length
+    ? router.beforeResolve(async (to, from) => {
+        for (const plugin of beforeResolvePlugins) {
+          const result = await plugin.hooks.onBeforeResolve!(to, from)
+          if (result === false) return false
+        }
+      })
+    : undefined
+
+  const removeAfterEach = afterEachPlugins.length
+    ? router.afterEach((to, from) => {
+        for (const plugin of afterEachPlugins) {
+          plugin.hooks.onAfterEach!(to, from)
+        }
+      })
+    : undefined
 
   return {
     dispose() {
-      removeBeforeEach()
-      removeBeforeResolve()
-      removeAfterEach()
+      removeBeforeEach?.()
+      removeBeforeResolve?.()
+      removeAfterEach?.()
       for (const plugin of plugins) {
         plugin.onDispose?.()
       }

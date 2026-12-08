@@ -1,33 +1,31 @@
-/**
- * 低代码应用 Schema 类型定义。
- *
- * Schema 是整个平台的唯一事实来源（Single Source of Truth）：
- * 设计器编辑 Schema，Runtime 解析 Schema，AI/导入导出同样围绕 Schema 工作。
- * 本文件只包含类型与常量（仅 type-only 引用 vue 的 Component 类型）。
- */
 import type { Component } from 'vue'
 
-/** 表达式：统一的动态值描述（受控沙箱内求值） */
+/**
+ * 表达式源码（受控 AST 沙箱内求值）
+ */
 export type Expression = string
 
 /**
- * 组件种类：
- * - 0 普通组件：叶节点，例如 Button / Input
- * - 1 容器组件：可通过 children 嵌套其它组件，例如 Flex / Grid / Form
- * - 2 物料组件：来自物料中心的远程组件
+ * 物料分类角色
+ * - `leaf`: 普通叶节点组件（如 Button / Input）
+ * - `container`: 容器组件（如 Flex / Grid / Card / Form）
+ * - `remote`: 远程/在线注册物料
  */
-export type ComponentKind = 0 | 1 | 2
+export type MaterialKind = 'leaf' | 'container' | 'remote'
 
-export const COMPONENT_KIND = {
-  normal: 0,
-  container: 1,
-  material: 2,
-} as const satisfies Record<string, ComponentKind>
-
-/** 布局模式：决定画布拖拽行为与运行时排布方式 */
+/**
+ * 布局模式
+ */
 export type LayoutMode = 'block' | 'flex' | 'grid' | 'free'
 
+/**
+ * 交叉轴对齐方式
+ */
 export type AlignItems = 'start' | 'center' | 'end' | 'stretch'
+
+/**
+ * 主轴对齐方式
+ */
 export type JustifyContent =
   | 'start'
   | 'center'
@@ -36,112 +34,259 @@ export type JustifyContent =
   | 'around'
   | 'evenly'
 
-/** 响应式断点（设计器设备与运行时视口共用） */
+/**
+ * 响应式断点（PC 为基础样式，tablet / mobile 在其上覆写）
+ */
 export type Breakpoint = 'tablet' | 'mobile'
 
-/** 组件样式（设计器只产出描述，渲染层统一转换为 CSS 变量/内联样式） */
+/**
+ * 节点样式描述（与渲染框架解耦）
+ */
 export interface StyleSchema {
-  // 尺寸
+  /**
+   * 宽度
+   */
   width?: string | number
+  /**
+   * 高度
+   */
   height?: string | number
+  /**
+   * 最小宽度
+   */
   minWidth?: string | number
+  /**
+   * 最大宽度
+   */
   maxWidth?: string | number
+  /**
+   * 最小高度
+   */
   minHeight?: string | number
+  /**
+   * 最大高度
+   */
   maxHeight?: string | number
-  // 间距
+  /**
+   * 内边距
+   */
   padding?: string
+  /**
+   * 外边距
+   */
   margin?: string
+  /**
+   * 子元素间距（px）
+   */
   gap?: number
-  // 自由布局定位
+  /**
+   * 定位方式
+   */
   position?: 'static' | 'relative' | 'absolute'
+  /**
+   * 自由布局 X 坐标
+   */
   left?: number
+  /**
+   * 自由布局 Y 坐标
+   */
   top?: number
+  /**
+   * 层级
+   */
   zIndex?: number
-  // 容器布局
+  /**
+   * 容器布局模式
+   */
   layout?: LayoutMode
+  /**
+   * Flex 主轴方向
+   */
   direction?: 'row' | 'column'
+  /**
+   * 交叉轴对齐
+   */
   align?: AlignItems
+  /**
+   * 主轴对齐
+   */
   justify?: JustifyContent
+  /**
+   * Flex 是否允许换行
+   */
   wrap?: boolean
+  /**
+   * Grid 列数
+   */
   columns?: number
+  /**
+   * 在父级 Grid 中的跨列数
+   */
   span?: number
-  // 外观
+  /**
+   * 背景色或渐变
+   */
   background?: string
+  /**
+   * 文字颜色
+   */
   color?: string
+  /**
+   * 字号（px）
+   */
   fontSize?: number
+  /**
+   * 字重
+   */
   fontWeight?: number | 'normal' | 'bold'
+  /**
+   * 文本对齐
+   */
   textAlign?: 'left' | 'center' | 'right'
+  /**
+   * 边框宽度（px）
+   */
   borderWidth?: number
+  /**
+   * 边框样式
+   */
   borderStyle?: 'solid' | 'dashed' | 'dotted'
+  /**
+   * 边框颜色
+   */
   borderColor?: string
+  /**
+   * 圆角（px）
+   */
   borderRadius?: number
+  /**
+   * 盒阴影
+   */
   shadow?: string
+  /**
+   * 不透明度（0-1）
+   */
   opacity?: number
+  /**
+   * 溢出处理
+   */
   overflow?: 'visible' | 'hidden' | 'auto'
+  /**
+   * 自定义样式类名
+   */
   className?: string
-  /** 断点样式覆盖：PC 为基础样式，平板/移动端在其基础上覆盖 */
+  /**
+   * 断点样式覆写
+   */
   responsive?: Partial<Record<Breakpoint, Omit<StyleSchema, 'responsive'>>>
 }
 
-/** 事件：声明组件事件触发哪些 Action（按顺序执行） */
+/**
+ * 组件事件绑定
+ */
 export interface EventSchema {
+  /**
+   * 事件名（如 click / change / finish）
+   */
   name: string
+  /**
+   * 依次执行的 Action ID 列表
+   */
   actions: string[]
-  /** 运行时拦截开关：false 时设计器不派发（例如预览态禁用） */
+  /**
+   * 是否启用该事件绑定
+   *
+   * @default true
+   */
   enabled?: boolean
 }
 
 /**
- * 组件实例 Schema。
- * 只描述实例（配置/绑定/事件/层级），不描述组件实现；
- * 组件能力、属性、事件由 ComponentDefinition 提供。
+ * 节点动态条件控制
+ */
+export interface NodeConditionSchema {
+  /**
+   * 显示条件表达式
+   */
+  visible?: Expression
+  /**
+   * 禁用条件表达式
+   */
+  disabled?: Expression
+}
+
+/**
+ * 节点设计态元信息（不影响运行时渲染语义）
+ */
+export interface NodeMetaSchema {
+  /**
+   * 设计器内是否锁定
+   */
+  locked?: boolean
+  /**
+   * 设计器内是否隐藏
+   */
+  hidden?: boolean
+  /**
+   * 物料版本标记
+   */
+  materialVersion?: string
+}
+
+/**
+ * 树形组件节点 Schema（序列化与外部交换的唯一标准格式）
  */
 export interface ComponentSchema {
-  /** 唯一节点 ID */
+  /**
+   * 唯一节点 ID
+   */
   id: string
-  /** 组件种类，见 ComponentKind */
-  __type: ComponentKind
-  /** 组件类型（对应 ComponentRegistry 中的 type） */
+  /**
+   * 物料类型标识（对应 ComponentRegistry）
+   */
   type: string
-  /** 设计器内显示名称，未设置时使用定义的 title */
+  /**
+   * 自定义节点名称
+   */
   name?: string
-  /** 静态配置 */
+  /**
+   * 静态属性配置
+   */
   props?: Record<string, unknown>
-  /** 动态表达式绑定：propName -> Expression */
+  /**
+   * 动态表达式绑定（propName -> Expression）
+   */
   bindings?: Record<string, Expression>
-  /** 子组件 */
-  children?: ComponentSchema[]
-  /** 事件绑定 */
-  events?: EventSchema[]
-  /** 显示条件表达式 */
-  visible?: Expression
-  /** 禁用条件表达式 */
-  disabled?: Expression
-  /** 样式 */
+  /**
+   * 样式描述
+   */
   style?: StyleSchema
-  /** 设计器锁定（不允许在画布上选择/拖动） */
-  locked?: boolean
-  /** 设计器隐藏 */
-  hidden?: boolean
+  /**
+   * 事件绑定列表
+   */
+  events?: EventSchema[]
+  /**
+   * 条件渲染与禁用表达式
+   */
+  condition?: NodeConditionSchema
+  /**
+   * 设计态元信息
+   */
+  meta?: NodeMetaSchema
+  /**
+   * 子节点列表
+   */
+  children?: ComponentSchema[]
 }
 
-/** 数据源 */
-export interface DataSourceSchema {
-  id: string
-  name: string
-  type: 'static' | 'rest'
-  config: {
-    url?: string
-    method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
-    headers?: Record<string, string>
-    /** 静态数据源的值（支持 ValueSchema） */
-    value?: ValueSchema
-    /** 请求超时（ms） */
-    timeout?: number
-  }
-}
+/**
+ * 内存归一化节点记录（不含 children 数组，父子关系由 DocumentStore 维护）
+ */
+export type FlatNodeRecord = Omit<ComponentSchema, 'children'>
 
-/** 静态值或表达式 */
+/**
+ * 静态值或表达式值包装
+ */
 export type ValueSchema =
   | {
       type: 'value'
@@ -152,40 +297,110 @@ export type ValueSchema =
       value: Expression
     }
 
-/** 查询：数据源 + 参数 + 结果转换 */
-export interface QuerySchema {
+/**
+ * 数据源配置
+ */
+export interface DataSourceSchema {
+  /**
+   * 唯一标识
+   */
   id: string
+  /**
+   * 数据源名称
+   */
   name: string
+  /**
+   * 数据源类型
+   */
+  type: 'static' | 'rest'
+  /**
+   * 连接或静态数据配置
+   */
+  config: {
+    url?: string
+    method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
+    headers?: Record<string, string>
+    value?: ValueSchema
+    timeout?: number
+  }
+}
+
+/**
+ * 查询配置
+ */
+export interface QuerySchema {
+  /**
+   * 查询 ID（表达式中通过 queries.<id> 访问）
+   */
+  id: string
+  /**
+   * 查询名称
+   */
+  name: string
+  /**
+   * 关联的数据源 ID
+   */
   dataSourceId: string
-  /** 查询参数 */
+  /**
+   * 查询参数
+   */
   params?: Record<string, ValueSchema>
-  /** 结果转换表达式，可通过 queries.<id> 引用结果或用 `_` 指向当前结果 */
+  /**
+   * 结果转换表达式（可用 `_` 引用原始结果）
+   */
   transform?: Expression
-  /** 触发时机：手动 / 页面加载 / 轮询 */
+  /**
+   * 触发方式
+   *
+   * @default 'manual'
+   */
   trigger?: 'manual' | 'pageLoad'
-  /** 轮询间隔（ms），设置后 trigger 视为 interval */
+  /**
+   * 轮询间隔（ms）
+   */
   interval?: number
-  /** 查询失败时是否抛出中断（默认 false，仅记录错误） */
+  /**
+   * 失败时是否中断抛出
+   *
+   * @default false
+   */
   strict?: boolean
 }
 
-/** Action 实例：最小可执行行为单元 */
+/**
+ * 动作实例
+ */
 export interface ActionSchema {
+  /**
+   * 动作 ID
+   */
   id: string
+  /**
+   * 动作名称
+   */
   name?: string
-  /** Action 类型，由 ActionRegistry 提供实现 */
+  /**
+   * 动作类型（对应 ActionRegistry）
+   */
   type: string
-  /** 参数，值支持静态值或表达式 */
+  /**
+   * 动作参数
+   */
   params?: Record<string, ValueSchema>
 }
 
-/** Workflow 步骤 */
+/**
+ * 工作流：执行动作步骤
+ */
 export interface ActionStepSchema {
   id: string
   type: 'action'
   action: string
 }
 
+/**
+ * 工作流：条件分支步骤
+ */
 export interface ConditionStepSchema {
   id: string
   type: 'condition'
@@ -194,12 +409,18 @@ export interface ConditionStepSchema {
   else?: WorkflowStepSchema[]
 }
 
+/**
+ * 工作流：并行执行步骤
+ */
 export interface ParallelStepSchema {
   id: string
   type: 'parallel'
   steps: WorkflowStepSchema[]
 }
 
+/**
+ * 工作流：循环执行步骤
+ */
 export interface LoopStepSchema {
   id: string
   type: 'loop'
@@ -214,16 +435,21 @@ export type WorkflowStepSchema =
   | ParallelStepSchema
   | LoopStepSchema
 
-/** 通用步骤包装：错误处理 */
 export type WorkflowStep = WorkflowStepSchema & {
   onError?: WorkflowStepSchema[]
 }
 
+/**
+ * 工作流触发器
+ */
 export interface TriggerSchema {
   type: 'manual' | 'pageLoad' | 'componentEvent' | 'schedule' | 'webhook'
   config?: Record<string, unknown>
 }
 
+/**
+ * 工作流配置
+ */
 export interface WorkflowSchema {
   id: string
   name: string
@@ -232,18 +458,21 @@ export interface WorkflowSchema {
   steps: WorkflowStep[]
 }
 
-/** 应用变量 */
+/**
+ * 应用或页面级变量
+ */
 export interface VariableSchema {
   id: string
   name: string
   type: 'string' | 'number' | 'boolean' | 'json'
   initial?: ValueSchema
-  /** 作用域：应用级 / 页面级 */
   scope: 'app' | 'page'
   description?: string
 }
 
-/** 主题 */
+/**
+ * 应用主题配置
+ */
 export interface ThemeSchema {
   primaryColor?: string
   borderRadius?: number
@@ -252,34 +481,47 @@ export interface ThemeSchema {
   mode?: 'light' | 'dark'
 }
 
-/** 权限：资源 + 操作 */
+/**
+ * 权限资源操作项
+ */
 export interface PermissionResourceSchema {
   resource: string
   actions: string[]
 }
 
+/**
+ * 权限角色定义
+ */
 export interface PermissionRoleSchema {
   id: string
   name: string
   permissions: PermissionResourceSchema[]
 }
 
+/**
+ * 权限配置
+ */
 export interface PermissionSchema {
   roles: PermissionRoleSchema[]
-  /** 页面权限：pageId -> 允许的角色 id 列表（空表示不限制） */
+  /**
+   * 页面权限：pageId -> 允许的角色 ID 列表
+   */
   pages?: Record<string, string[]>
 }
 
-/** 页面 */
+/**
+ * 页面 Schema
+ */
 export interface PageSchema {
   id: string
   name: string
   path: string
-  /** 页面组件树 */
   components: ComponentSchema[]
 }
 
-/** 应用配置 */
+/**
+ * 应用基础信息
+ */
 export interface AppSchema {
   id: string
   name: string
@@ -287,9 +529,23 @@ export interface AppSchema {
   version: string
 }
 
-/** Application Schema：平台唯一事实来源 */
+/**
+ * 远程物料依赖声明（随应用 Schema 持久化，确保运行时可自动恢复远程物料）
+ */
+export interface MaterialRefSchema {
+  type: string
+  name: string
+  version: string
+  bundle: BundleSchema
+}
+
+/**
+ * 应用完整 Schema（v3.0.0）
+ */
 export interface ApplicationSchema {
-  /** Schema 版本，用于迁移 */
+  /**
+   * Schema 协议版本号
+   */
   version: string
   app: AppSchema
   pages: PageSchema[]
@@ -300,20 +556,63 @@ export interface ApplicationSchema {
   variables: VariableSchema[]
   theme?: ThemeSchema
   permissions?: PermissionSchema
+  /**
+   * 应用引用到的远程物料清单
+   */
+  materials?: MaterialSchema[]
 }
 
-/** 物料 Bundle：DB 只保存引用信息，不保存 Bundle 本身 */
+/**
+ * 远程物料加载格式
+ * - `esm`: 标准 ES Module URL（支持 default 或命名导出）
+ * - `global`: 全局脚本（通过 window.__WUHU_LOW_CODE__.register 或 window[globalName] 注册）
+ * - `inline`: 在线代码物料（源码直接编译为 Blob ESM 模块，离线可用）
+ */
+export type BundleFormat = 'esm' | 'global' | 'inline'
+
+/**
+ * 物料 Bundle 描述
+ */
 export interface BundleSchema {
+  /**
+   * 远程脚本地址（inline 格式下可为空或标识名）
+   */
   url: string
-  format: 'esm' | 'global'
+  /**
+   * 加载格式
+   */
+  format: BundleFormat
+  /**
+   * 物料版本
+   */
   version: string
-  /** 子资源完整性校验（如 sha384-xxx） */
+  /**
+   * Global/UMD 模式下挂载在 window 上的变量名（可选）
+   */
+  globalName?: string
+  /**
+   * 在线代码物料的 JS/ESM 源码（仅 inline 格式使用）
+   */
+  code?: string
+  /**
+   * 子资源完整性校验（标准 SRI Base64，如 sha384-...）
+   */
   integrity?: string
-  /** 需要额外加载的样式资源 */
+  /**
+   * 伴随加载的外部样式 URL 列表
+   */
   styles?: string[]
+  /**
+   * 加载超时时间（ms）
+   *
+   * @default 15000
+   */
+  timeout?: number
 }
 
-/** 物料注册信息 */
+/**
+ * 物料注册信息（可序列化持久化）
+ */
 export interface MaterialSchema {
   id: string
   type: string
@@ -326,7 +625,9 @@ export interface MaterialSchema {
   bundle: BundleSchema
 }
 
-/** 属性字段类型（属性面板据此生成编辑器） */
+/**
+ * 属性面板字段编辑器类型
+ */
 export type PropFieldType =
   | 'text'
   | 'textarea'
@@ -347,6 +648,9 @@ export interface PropFieldOption {
   value: string | number | boolean
 }
 
+/**
+ * 属性字段定义
+ */
 export interface PropField {
   key: string
   label: string
@@ -357,55 +661,64 @@ export interface PropField {
   min?: number
   max?: number
   step?: number
-  /** 默认值（用于新增时补齐） */
   defaultValue?: unknown
-  /** 分组，属性面板按分组折叠展示 */
   group?: string
-  /** 数值/文本输入后缀 */
   suffix?: string
-  /** 是否支持表达式绑定，默认 true */
+  /**
+   * 是否允许绑定表达式
+   *
+   * @default true
+   */
   bindable?: boolean
 }
 
+/**
+ * 事件定义
+ */
 export interface EventField {
   name: string
   label: string
   description?: string
 }
 
-/** 组件定义：组件能力/属性/事件元数据（与组件实现解耦） */
+/**
+ * 组件物料定义（能力元数据与组件实现）
+ */
 export interface ComponentDefinition {
   type: string
   title: string
   description?: string
   category: string
   icon?: string
-  kind: ComponentKind
+  kind: MaterialKind
   version?: string
-  /** 容器是否可容纳子组件 */
+  /**
+   * 是否允许拖入子节点
+   */
   acceptsChildren?: boolean
-  /** 容器允许的子组件类型（为空表示不限制） */
+  /**
+   * 允许的子组件类型白名单（为空表示不限制）
+   */
   allowedChildren?: string[]
-  /** 是否允许在画布上调整尺寸 */
+  /**
+   * 是否允许在画布上拖拽调整尺寸
+   */
   resizable?: boolean
   props: PropField[]
   events: EventField[]
   defaultProps: Record<string, unknown>
   defaultStyle?: StyleSchema
-  /** 默认子节点（拖入时初始化） */
   defaultChildren?: ComponentSchema[] | (() => ComponentSchema[])
-  /** 默认插槽名，容器组件渲染 children 时使用 */
   slot?: string
   /**
-   * 模型绑定声明：控件在 Form 内按字段名自动双向绑定
-   * 例如 { prop: 'value', event: 'update:value' }
+   * 表单模型双向绑定协议
    */
   model?: { prop: string; event: string }
-  /** 运行时提示（属性面板显示） */
   tips?: string[]
   /**
-   * 内置组件实现。仅内置物料使用，序列化物料信息时必须剥离，
-   * 远程组件实现由 BundleSchema 描述。
+   * 内置组件实现（序列化时剥离）
    */
   renderer?: Component
 }
+
+export const SCHEMA_VERSION = '3.0.0'

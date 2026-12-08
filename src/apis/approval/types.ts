@@ -129,6 +129,15 @@ export interface CreateApprovalDefinitionReq {
    * @desc 负责人名称
    */
   ownerName?: string
+  /**
+   * @desc 是否在本次保存时自动写入版本历史（发布前落盘可传 false 避免重复记录）
+   * @default true
+   */
+  recordVersion?: boolean
+  /**
+   * @desc 本次保存的版本说明
+   */
+  versionRemark?: string
 }
 
 export interface UpdateApprovalDefinitionReq extends Partial<CreateApprovalDefinitionReq> {
@@ -136,6 +145,71 @@ export interface UpdateApprovalDefinitionReq extends Partial<CreateApprovalDefin
    * @desc 审批流 id
    */
   id: string
+}
+
+/**
+ * 审批流版本快照类型
+ */
+export type ApprovalDefinitionVersionKind = 'draft' | 'published'
+
+/**
+ * 审批流版本历史记录
+ */
+export interface ApprovalDefinitionVersion {
+  /**
+   * @desc 版本记录唯一 id
+   */
+  id: string
+  /**
+   * @desc 版本号（草稿为 v1/v2...，发布为语义版本号）
+   */
+  version: string
+  /**
+   * @desc 版本类型（草稿保存 / 正式发布）
+   */
+  kind: ApprovalDefinitionVersionKind
+  /**
+   * @desc 版本变更说明
+   */
+  remark?: string
+  /**
+   * @desc 所属分类 id
+   */
+  categoryId: string
+  /**
+   * @desc 操作人名称
+   */
+  operatorName: string
+  /**
+   * @desc 保存时间（ISO 字符串）
+   */
+  savedAt: string
+  /**
+   * @desc 审批流完整 Schema 快照
+   */
+  schema: ApprovalWorkflowSchema
+}
+
+/**
+ * 发布审批流请求参数
+ */
+export interface PublishApprovalDefinitionReq {
+  /**
+   * @desc 审批流 id
+   */
+  id: string
+  /**
+   * @desc 发布版本号
+   */
+  version?: string
+  /**
+   * @desc 本次发布说明
+   */
+  remark?: string
+  /**
+   * @desc 发布操作人名称
+   */
+  operatorName?: string
 }
 
 export interface ApprovalCategoryResp extends BaseModel {

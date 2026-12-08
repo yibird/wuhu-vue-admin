@@ -2,7 +2,7 @@
   <div
     class="h-full min-h-0 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden"
   >
-    <div class="flex shrink-0 gap-4 p-8">
+    <div class="flex shrink-0 gap-4 border-0 b-b-1-secondary bg-container p-8">
       <button
         v-for="item in tabs"
         :key="item.key"
@@ -12,16 +12,17 @@
         @click="activeTab = item.key"
       >
         <Icon :name="item.icon" :size="14" />
-        {{ item.label }}
+        <span>{{ item.label }}</span>
       </button>
     </div>
+
     <PalettePanel v-show="activeTab === 'palette'" class="min-h-0" />
     <OutlineTree v-show="activeTab === 'outline'" class="min-h-0" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { shallowRef } from 'vue'
 import { Icon } from '@/components/icon'
 import OutlineTree from './outline-tree.vue'
 import PalettePanel from './palette-panel.vue'
@@ -29,11 +30,11 @@ import PalettePanel from './palette-panel.vue'
 type SidebarTab = 'palette' | 'outline'
 
 const tabs: { key: SidebarTab; label: string; icon: string }[] = [
-  { key: 'palette', label: '组件', icon: 'i-lucide:blocks' },
-  { key: 'outline', label: '组件树', icon: 'i-lucide:list-tree' },
+  { key: 'palette', label: '物料库', icon: 'i-lucide:blocks' },
+  { key: 'outline', label: '大纲树', icon: 'i-lucide:list-tree' },
 ]
 
-const activeTab = ref<SidebarTab>('palette')
+const activeTab = shallowRef<SidebarTab>('palette')
 </script>
 
 <style scoped lang="less">
@@ -43,22 +44,27 @@ const activeTab = ref<SidebarTab>('palette')
   gap: 6px;
   align-items: center;
   justify-content: center;
-  padding: 7px 8px;
-  font-size: 12px;
+  height: 34px;
+  font-size: 13px;
+  font-weight: 500;
   color: rgb(var(--w-text-secondary));
   cursor: pointer;
-  background: rgb(var(--w-bg-secondary));
+  background: transparent;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 6px;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 
   &:hover {
-    color: rgb(var(--w-color-primary));
+    color: rgb(var(--w-text-main));
+    background: rgb(var(--w-bg-hover));
   }
 
   &.is-active {
     color: rgb(var(--w-color-primary));
     background: rgb(var(--w-color-primary) / 8%);
-    border-color: rgb(var(--w-color-primary) / 30%);
+    border-color: rgb(var(--w-color-primary) / 22%);
   }
 }
 </style>

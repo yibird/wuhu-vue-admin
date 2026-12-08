@@ -1,6 +1,7 @@
 <template>
   <Skeleton :loading="loading">
     <Card
+      class="page-enter page-enter--3"
       title="系统信息"
       icon="i-lucide:info"
       description="实例、系统与网络基础信息"

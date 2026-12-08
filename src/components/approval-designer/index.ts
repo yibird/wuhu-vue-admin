@@ -13,8 +13,11 @@ export {
   approvalPalette,
   createApprovalNode,
   createDefaultApprovalExtensions,
+  createDefaultApprovalFormSchema,
   createEmptyApprovalSchema,
   createNodeConfig,
+  FORM_SCHEMA_URI,
+  FORM_SCHEMA_VERSION,
 } from './src/data'
 export { APPROVAL_WORKFLOW_SELECTORS } from './src/constants'
 export { collectNodes } from './src/utils/node-tree'
@@ -28,6 +31,7 @@ export type {
   ApprovalDataPermission,
   ApprovalExceptionPolicy,
   ApprovalFormFieldType,
+  ApprovalFormSchema,
   ApprovalGlobalTimeoutSettings,
   ApprovalInitiationRules,
   ApprovalNotificationSettings,
@@ -57,4 +61,17 @@ export type {
   ConditionOperator,
   EmptyApproverStrategy,
   FieldPermissionMode,
+  FormFieldState,
+  FormFieldValidation,
+  FormGridSpan,
+  FormLayoutConfig,
+  FormLinkageAction,
+  FormLinkageCondition,
+  FormLinkageEffect,
+  FormLinkageOperator,
+  FormLinkageRule,
+  FormNodeLayout,
+  FormNodeSchema,
+  FormOptionItem,
+  FormValidationPreset,
 } from './src/types'

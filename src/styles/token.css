@@ -80,8 +80,13 @@
 
   /* ===================================== 骨架屏 */
 
-  --skullet-base: rgb(var(--w-bg-active));
-  --skullet-highlight: rgb(var(--w-bg-hover));
+  --skullet-base: rgb(15 23 42 / 6.5%);
+  --skullet-highlight: rgb(255 255 255 / 78%);
+  --skullet-radius: 6px;
+  --skullet-animation: shimmer;
+  --skullet-speed: fast;
+  --skullet-text-top: cap-height;
+  --skullet-text-bottom: baseline;
 
   /* ===================================== 边框颜色 */
 
@@ -178,6 +183,11 @@
   --w-bg-selected: 23 37 84; /* #172554 */
   --w-bg-disabled: 31 31 31; /* #1F1F1F */
   --w-bg-fill: 31 31 31; /* #1F1F1F */
+
+  /* ===================================== 骨架屏 */
+
+  --skullet-base: rgb(255 255 255 / 7.5%);
+  --skullet-highlight: rgb(255 255 255 / 16%);
 
   /* ===================================== 边框颜色 */
 

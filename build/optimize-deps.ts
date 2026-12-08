@@ -13,12 +13,6 @@ export function createOptimizeDeps(): DepOptimizationConfig {
       'dayjs',
       'echarts',
       'vue-echarts',
-      '@vue-flow/core',
-      '@vue-flow/background',
-      '@vue-flow/controls',
-      '@vue-flow/minimap',
-      '@univerjs/presets',
-      '@univerjs/preset-sheets-core',
     ],
   }
 }

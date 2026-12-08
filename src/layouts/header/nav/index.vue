@@ -6,20 +6,24 @@
     <Collapsed />
     <Breadcrumb />
   </div>
-  <Menu v-else />
+  <div v-else class="flex min-w-0 flex-1 items-center overflow-hidden">
+    <Collapsed v-if="isMixMode" class="sm:hidden" />
+    <Menu />
+  </div>
 </template>
 <script lang="ts" setup>
-import { useAppStore } from '@/store'
+import { appStore } from '@/store'
 import { MENU_MODE } from '@/constants'
-import type { MenuMode as MenuModeValue } from '@/constants'
 import Collapsed from './collapsed.vue'
 import Breadcrumb from './breadcrumb.vue'
 import Menu from './menu.vue'
 
-const { app } = useAppStore()
+const store = appStore()
 
-const show = computed(() => {
-  const modes: MenuModeValue[] = [MENU_MODE.Vertical, MENU_MODE.Split]
-  return modes.includes(app.value.menuMode)
-})
+const show = computed(
+  () =>
+    store.app.menuMode === MENU_MODE.Vertical ||
+    store.app.menuMode === MENU_MODE.Split
+)
+const isMixMode = computed(() => store.app.menuMode === MENU_MODE.Mix)
 </script>

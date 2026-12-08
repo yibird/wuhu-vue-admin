@@ -1,9 +1,11 @@
-import { useI18n } from 'vue-i18n'
+import { computed, watch } from 'vue'
+import { createSharedComposable } from '@vueuse/core'
 import { ConfigProvider } from 'antdv-next'
 import zhCN from 'antdv-next/locale/zh_CN'
 import enGB from 'antdv-next/locale/en_GB'
-import { useAppStore } from '@/store'
+import { appStore } from '@/store'
 import { LOCALE, type Locale } from '@/constants'
+import { i18n } from './setup'
 
 import type { Locale as AntdvLocale } from 'antdv-next/dist/locale'
 
@@ -22,7 +24,7 @@ const UPDATE_NOTICE_LOCALES: Record<Locale, string> = {
   [LOCALE.EN]: 'en_US',
 }
 
-export function setUpdateNoticeLocale(locale: Locale) {
+function setUpdateNoticeLocale(locale: Locale) {
   window.pluginWebUpdateNotice_?.setLocale(
     UPDATE_NOTICE_LOCALES[locale] ?? UPDATE_NOTICE_LOCALES[LOCALE.ZH_CN]
   )
@@ -34,34 +36,32 @@ export function setUpdateNoticeLocale(locale: Locale) {
  * @param locale 当前语言
  */
 function setDocumentLang(locale: Locale) {
-  document.documentElement.lang = langs[locale] ?? langs[LOCALE.ZH_CN]
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = langs[locale] ?? langs[LOCALE.ZH_CN]
+  }
 }
 
-export function useLocale() {
-  const { locale: i18nLocale } = useI18n()
-  const { app } = useAppStore()
-  const appLocale = computed(() => app.value.locale)
-
-  const locale = computed(() => {
-    return locales[appLocale.value as Locale] ?? locales[LOCALE.ZH_CN]
+export const useLocale = createSharedComposable(() => {
+  const store = appStore()
+  const appLocale = computed<Locale>(() => {
+    const current = store.app.locale as Locale
+    return current in locales ? current : LOCALE.ZH_CN
   })
+
+  const locale = computed(() => locales[appLocale.value])
 
   const changeLocale = (newLocale: Locale) => {
-    app.value.locale = newLocale
-    i18nLocale.value = newLocale
-    setDocumentLang(newLocale)
+    if (store.app.locale === newLocale) return
+    store.app.locale = newLocale
   }
 
-  onMounted(() => {
-    i18nLocale.value = appLocale.value
-    setDocumentLang(appLocale.value)
-  })
-
-  watch(appLocale, setUpdateNoticeLocale, { immediate: true })
   watch(
-    () => locale.value,
-    (locale) => {
-      ConfigProvider.config({ locale })
+    appLocale,
+    (nextLocale) => {
+      i18n.global.locale.value = nextLocale
+      setDocumentLang(nextLocale)
+      setUpdateNoticeLocale(nextLocale)
+      ConfigProvider.config({ locale: locales[nextLocale] })
     },
     { flush: 'sync', immediate: true }
   )
@@ -71,4 +71,4 @@ export function useLocale() {
     appLocale,
     changeLocale,
   }
-}
+})

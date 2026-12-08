@@ -1,4 +1,4 @@
-import createDOMPurify from 'dompurify'
+import { Sanitizer } from 'neosanitize'
 
 /**
  * 允许保留的标签
@@ -53,7 +53,7 @@ const ALLOWED_TAGS = [
  * data-type / data-checked 承载任务列表语义,colwidth / colspan / rowspan 承载表格语义,
  * 都是 TipTap 自己的输出,不能丢。
  */
-const ALLOWED_ATTR = [
+const ALLOWED_ATTRS = new Set([
   'href',
   'target',
   'rel',
@@ -71,7 +71,7 @@ const ALLOWED_ATTR = [
   'colwidth',
   'data-type',
   'data-checked',
-]
+])
 
 /**
  * 允许保留的 CSS 属性
@@ -90,12 +90,18 @@ const ALLOWED_STYLE_PROPERTIES = new Set([
   'text-decoration',
 ])
 
-const purifier = createDOMPurify()
+const ALLOWED_URL_PROTOCOL_RE = /^(?:https?|mailto|tel|ftp|ftps):/i
+const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i
+const RASTER_DATA_IMAGE_RE = /^data:image\/(?!svg)/i
 
-purifier.addHook('uponSanitizeAttribute', (_node, data) => {
-  if (data.attrName !== 'style') return
-  data.attrValue = filterStyleProperties(data.attrValue)
-})
+function isAllowedUrl(attrName: string, value: string) {
+  let start = 0
+  while (start < value.length && value.charCodeAt(start) <= 32) start++
+  const normalized = value.slice(start).replace(/\s+/g, '')
+  if (!normalized || !URL_SCHEME_RE.test(normalized)) return true
+  if (ALLOWED_URL_PROTOCOL_RE.test(normalized)) return true
+  return attrName === 'src' && RASTER_DATA_IMAGE_RE.test(normalized)
+}
 
 function filterStyleProperties(style: string) {
   return style
@@ -109,6 +115,24 @@ function filterStyleProperties(style: string) {
     .join('; ')
 }
 
+const sanitizer = Sanitizer.builder()
+  .allow(ALLOWED_TAGS, '*')
+  .transformAttribute(({ name, value }) => {
+    if (!ALLOWED_ATTRS.has(name) && !name.startsWith('data-')) return null
+
+    if (name === 'style') {
+      const filtered = filterStyleProperties(value)
+      return filtered || null
+    }
+
+    if ((name === 'href' || name === 'src') && !isAllowedUrl(name, value)) {
+      return null
+    }
+
+    return undefined
+  })
+  .build()
+
 /**
  * 清洗外部 HTML
  *
@@ -121,10 +145,5 @@ function filterStyleProperties(style: string) {
  */
 export function sanitizeEditorHtml(html: string) {
   if (typeof html !== 'string' || !html) return ''
-  return purifier.sanitize(html, {
-    ALLOWED_ATTR,
-    ALLOWED_TAGS,
-    ALLOW_DATA_ATTR: true,
-    ALLOW_UNKNOWN_PROTOCOLS: false,
-  })
+  return sanitizer.sanitize(html)
 }

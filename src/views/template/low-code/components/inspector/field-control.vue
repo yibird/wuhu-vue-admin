@@ -1,39 +1,36 @@
 <template>
-  <div class="grid gap-6">
+  <div class="grid gap-5">
     <div class="flex-between-center gap-6">
-      <span class="inline-flex-y-center gap-6 text-base text-secondary">
-        {{ field.label }}
+      <span class="inline-flex-y-center gap-4 text-xs text-secondary">
+        <span>{{ field.label }}</span>
         <a-tooltip v-if="field.description" :title="field.description">
           <Icon name="i-lucide:help-circle" :size="12" class="text-muted" />
         </a-tooltip>
       </span>
       <button
         v-if="bindable"
-        class="reset-button inline-flex items-center justify-center rounded-4 px-4 py-1 text-xs transition"
-        :class="
-          isBound
-            ? 'text-primary bg-primary/8'
-            : 'text-muted hover:text-primary'
-        "
+        class="lc-fx-btn"
+        :class="{ 'is-bound': isBound }"
         type="button"
-        title="绑定表达式"
+        title="切换表达式绑定 (fx)"
         @click="toggleBinding"
       >
-        <Icon name="i-lucide:variable" :size="12" />
+        fx
       </button>
     </div>
 
     <div v-if="isBound" class="grid gap-4">
       <a-input
         :value="binding"
-        placeholder="表达式，例如 variables.username"
+        class="font-mono text-12px"
+        placeholder="例如 queries.users.data 或 variables.count"
         @change="onBindingChange"
       />
-      <div v-if="bindingError" class="text-xs text-error">
+      <div v-if="bindingError" class="text-11px text-error">
         {{ bindingError }}
       </div>
-      <div v-else class="text-xs text-muted">
-        可用：variables / queries / user / page / app / functions
+      <div v-else class="text-10px text-muted">
+        作用域：variables / queries / user / page / app / functions
       </div>
     </div>
 
@@ -67,7 +64,7 @@
       <a-switch
         v-else-if="field.type === 'switch'"
         class="w-fit justify-self-start"
-        :checked="!!value"
+        :checked="Boolean(value)"
         @change="onBooleanChange"
       />
 
@@ -86,12 +83,12 @@
         :options="field.options"
         option-type="button"
         button-style="solid"
-        @change="commit($event)"
+        @change="onRadioChange"
       />
 
       <a-slider
         v-else-if="field.type === 'slider'"
-        :value="numberValue"
+        :value="numberValue ?? 0"
         :min="field.min ?? 0"
         :max="field.max ?? 100"
         :step="field.step ?? 1"
@@ -100,7 +97,7 @@
 
       <div v-else-if="field.type === 'color'" class="flex-y-center gap-6">
         <input
-          class="size-26 shrink-0 cursor-pointer rounded-4 b-1-secondary bg-transparent p-0"
+          class="size-32 shrink-0 cursor-pointer rounded-6 b-1-secondary bg-transparent p-0"
           type="color"
           :value="colorValue"
           @input="onColorInput"
@@ -114,9 +111,9 @@
 
       <div v-else-if="field.type === 'icon'" class="flex-y-center gap-6">
         <span
-          class="size-26 inline-flex shrink-0 items-center justify-center rounded-4 bg-secondary text-primary"
+          class="size-32 inline-flex shrink-0 items-center justify-center rounded-6 bg-secondary text-primary"
         >
-          <Icon :name="stringValue || 'i-lucide:box'" :size="15" />
+          <Icon :name="stringValue || 'i-lucide:box'" :size="16" />
         </span>
         <a-input
           :value="stringValue"
@@ -150,29 +147,29 @@
         @update:model-value="commit($event)"
       />
 
-      <div v-else class="text-xs text-muted">
-        暂不支持的字段类型：{{ field.type }}
+      <div v-else class="text-11px text-muted">
+        暂不支持字段类型：{{ field.type }}
       </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { Icon } from '@/components/icon'
 import { validateExpression } from '../../core/expression'
 import { useDesignerContext } from '../../hooks'
 import JsonFieldEditor from './json-field-editor.vue'
 import OptionListEditor from './option-list-editor.vue'
-import type { ComponentSchema, PropField } from '../../core/schema/types'
+import type { FlatNodeRecord, PropField } from '../../core/schema/types'
 
 const props = defineProps<{
-  node: ComponentSchema
+  node: FlatNodeRecord
   field: PropField
 }>()
 
 const designer = useDesignerContext()
-const bindingError = ref('')
+const bindingError = shallowRef('')
 
 const bindable = computed(() => props.field.bindable !== false)
 const binding = computed(() => props.node.bindings?.[props.field.key])
@@ -196,7 +193,7 @@ function commit(next: unknown, mergeKey?: string) {
     props.node.id,
     { props: { [props.field.key]: next } },
     {
-      label: `修改${props.field.label}`,
+      label: `修改 ${props.field.label}`,
       mergeKey: mergeKey ?? `prop:${props.node.id}:${props.field.key}`,
     }
   )
@@ -206,12 +203,25 @@ function onTextInput(event: Event) {
   commit((event.target as HTMLInputElement).value)
 }
 
-function onNumberChange(next: number | null) {
-  commit(next === null ? undefined : next)
+function onNumberChange(next: number | string | null) {
+  if (next === null || next === '') {
+    commit(undefined)
+    return
+  }
+  const num = Number(next)
+  commit(Number.isFinite(num) ? num : undefined)
 }
 
 function onBooleanChange(next: unknown) {
   commit(Boolean(next))
+}
+
+function onRadioChange(event: unknown) {
+  const extracted =
+    event && typeof event === 'object' && 'target' in event
+      ? (event as { target: { value: unknown } }).target.value
+      : event
+  commit(extracted)
 }
 
 function onColorInput(event: Event) {
@@ -230,8 +240,39 @@ function toggleBinding() {
 
 function onBindingChange(event: Event) {
   const expression = (event.target as HTMLInputElement).value
-  const result = validateExpression(expression)
-  bindingError.value = result.valid ? '' : (result.error ?? '表达式无效')
+  if (expression.trim()) {
+    const result = validateExpression(expression)
+    bindingError.value = result.valid ? '' : (result.error ?? '表达式无效')
+  } else {
+    bindingError.value = ''
+  }
   designer.setBinding(props.node.id, props.field.key, expression)
 }
 </script>
+
+<style scoped lang="less">
+.lc-fx-btn {
+  padding: 0 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  color: rgb(var(--w-text-muted));
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid rgb(var(--w-border-secondary));
+  border-radius: 4px;
+  transition: all 140ms ease;
+
+  &:hover {
+    color: rgb(var(--w-color-primary));
+    border-color: rgb(var(--w-color-primary) / 40%);
+  }
+
+  &.is-bound {
+    color: rgb(var(--w-color-primary));
+    background: rgb(var(--w-color-primary) / 10%);
+    border-color: rgb(var(--w-color-primary) / 40%);
+  }
+}
+</style>

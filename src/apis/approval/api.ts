@@ -7,6 +7,8 @@ export type {
   ApprovalDefinitionQuery,
   ApprovalDefinitionResp,
   ApprovalDefinitionState,
+  ApprovalDefinitionVersion,
+  ApprovalDefinitionVersionKind,
   ApprovalInstanceQuery,
   ApprovalInstanceResp,
   ApprovalInstanceStatus,
@@ -15,6 +17,7 @@ export type {
   ApprovalMonitorSummary,
   CreateApprovalCategoryReq,
   CreateApprovalDefinitionReq,
+  PublishApprovalDefinitionReq,
   UpdateApprovalCategoryReq,
   UpdateApprovalDefinitionReq,
 } from './types'
@@ -23,10 +26,12 @@ import type { ApiResult } from '#/http'
 import type {
   ApprovalCategoryResp,
   ApprovalDefinitionResp,
+  ApprovalDefinitionVersion,
   ApprovalInstanceResp,
   ApprovalMonitorSummary,
   CreateApprovalCategoryReq,
   CreateApprovalDefinitionReq,
+  PublishApprovalDefinitionReq,
   UpdateApprovalCategoryReq,
   UpdateApprovalDefinitionReq,
 } from './types'
@@ -45,14 +50,32 @@ export const {
 >('/approval/definition')
 
 /**
- * 发布审批流
+ * 获取审批流版本历史列表（按时间倒序）
  * @param id 审批流 id
+ * @returns 版本历史列表
+ */
+export function getApprovalDefinitionVersionsApi(id: string) {
+  return apiRequest<ApiResult<ApprovalDefinitionVersion[]>>(
+    '/approval/definition/getVersions',
+    {
+      method: HTTP_METHOD.Get,
+      searchParams: { id },
+    }
+  )
+}
+
+/**
+ * 发布审批流
+ * @param params 审批流 id 或发布配置参数
  * @returns 审批流 id
  */
-export function publishApprovalDefinitionApi(id: string) {
+export function publishApprovalDefinitionApi(
+  params: string | PublishApprovalDefinitionReq
+) {
+  const payload = typeof params === 'string' ? { id: params } : params
   return apiRequest<ApiResult<string>>('/approval/definition/publish', {
     method: HTTP_METHOD.Post,
-    json: { id },
+    json: payload,
   })
 }
 

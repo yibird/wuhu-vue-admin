@@ -9,18 +9,47 @@
 </template>
 <script lang="ts" setup>
 import { computed, h, ref, watch } from 'vue'
-import { useAppStore, usePermissionStore } from '@/store'
+import { permissionStore, useAppStore, usePermissionStore } from '@/store'
 import { MENU_MODE } from '@/constants'
 import { renderIcon, renderMenus } from '@/utils'
 import { useTabs } from '@/hooks'
 import { useMenu } from '@/layouts/hooks'
 import type { MenuProps } from 'antdv-next'
+import type { IMenu } from '#/config'
 
 const { app } = useAppStore()
 const { menus } = usePermissionStore()
+const permission = permissionStore()
 const { openTab, currentTab } = useTabs()
 const { activeRootMenuId, setPreviewRootMenuId } = useMenu()
 const selectedKeys = ref<string[]>([])
+
+const visibleMenuKeys = computed(() => {
+  const keys = new Set<string>()
+  const collect = (list: IMenu[]) => {
+    for (const item of list) {
+      if ([1, 2].includes(item.type)) keys.add(item.id)
+      if (item.children?.length) collect(item.children)
+    }
+  }
+  collect(menus.value)
+  return keys
+})
+
+function resolveHorizontalActiveKey() {
+  const current = currentTab.value
+  if (!current) return undefined
+  const menu =
+    (current.menuId
+      ? Reflect.get(permission.menuCache.idMap, current.menuId)
+      : undefined) ?? Reflect.get(permission.menuCache.pathMap, current.path)
+  const level = menu?.level ?? current.level
+  const routeKeys = [
+    current.menuId,
+    ...(level?.split('-').reverse() ?? []),
+  ].filter((key): key is string => Boolean(key))
+  return routeKeys.find((key) => visibleMenuKeys.value.has(key))
+}
 
 const options = computed(() => {
   const items =
@@ -54,6 +83,11 @@ const onClick: MenuProps['onClick'] = ({ key }) => {
   }
 
   if (app.value.menuMode === MENU_MODE.Mix) {
+    const target = menus.value.find((item) => item.id === key)
+    if (target && (!target.children || target.children.length === 0)) {
+      openTab(key)
+      return
+    }
     setPreviewRootMenuId(key)
   }
 }
@@ -63,7 +97,8 @@ watch(
   ([val, mode]) => {
     if (!val) return
     if (mode === MENU_MODE.Horizontal) {
-      selectedKeys.value = val.menuId ? [val.menuId] : []
+      const key = resolveHorizontalActiveKey()
+      selectedKeys.value = key ? [key] : []
     }
 
     if (mode === MENU_MODE.Mix) {

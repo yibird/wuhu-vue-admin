@@ -4,41 +4,44 @@
     :footer="null"
     :width="'min(1440px, 94vw)'"
     :styles="{ body: { padding: 0 } }"
-    title="运行预览"
+    title="实时运行预览"
     @cancel="emits('close')"
   >
-    <div class="flex-y-center gap-10 border-0 b-b-1-secondary px-16 py-12">
+    <div class="flex-y-center gap-10 border-0 b-b-1-secondary px-14 py-10">
       <span class="text-xs text-muted">
-        使用真实 Runtime 解析 Schema，Mock 数据与表达式均按运行时执行
+        使用真实 Runtime
+        引擎渲染，所有交互事件、表单绑定、查询与远程物料均实时生效
       </span>
 
       <div class="ml-auto flex-y-center gap-8">
         <a-select
           :value="designer.activePageId.value"
-          class="w-140px"
+          class="w-136px"
           :options="pageOptions"
           @change="designer.setActivePage(String($event))"
         />
         <a-select
           :value="String(designer.previewUser.role)"
-          class="w-130px"
+          class="w-124px"
           :options="roleOptions"
           @change="onRoleChange"
         />
         <a-select
           :value="designer.previewDevice.value"
-          class="w-140px"
+          class="w-136px"
           :options="deviceOptions"
           @change="designer.setDevice($event as never)"
         />
         <a-button @click="refresh">
-          <Icon name="i-lucide:refresh-cw" :size="13" class="mr-4" />
+          <template #icon
+            ><Icon name="i-lucide:refresh-cw" :size="12"
+          /></template>
           刷新数据
         </a-button>
       </div>
     </div>
 
-    <div class="max-h-[76vh] min-h-[320px] overflow-auto bg-page p-20">
+    <div class="max-h-[76vh] min-h-[360px] overflow-auto bg-page p-20">
       <div
         v-if="!allowed"
         class="mx-auto flex max-w-520px flex-col items-center gap-10 rounded-10 b-1-secondary bg-container p-40"
@@ -46,20 +49,18 @@
         <Icon name="i-lucide:shield-x" :size="32" class="text-error" />
         <div class="text-sm text-main font-600">当前角色无权访问该页面</div>
         <div class="text-xs text-secondary">
-          可在「数据与逻辑 → 权限」中配置页面权限
+          可在「数据与逻辑 → 权限」中配置角色访问范围
         </div>
       </div>
-      <a-config-provider
-        v-else
-        :theme="{ token: { colorPrimary: themeColor, fontSize: 15 } }"
-      >
+
+      <a-config-provider v-else :theme="antdTheme">
         <div
-          class="mx-auto overflow-hidden rounded-10 b-1-secondary bg-container shadow-lg"
+          class="mx-auto overflow-hidden rounded-10 b-1-secondary bg-container shadow-card"
           :style="deviceStyle"
         >
           <SchemaRenderer
             :runtime="designer.runtime"
-            :components="designer.activePage.value.components"
+            :components="previewComponents"
           />
         </div>
       </a-config-provider>
@@ -74,13 +75,19 @@ import { SchemaRenderer } from './runtime'
 import { useDesignerContext } from '../hooks'
 import { DEVICE_PRESETS } from '../types'
 
-defineProps<{ open: boolean }>()
+const props = defineProps<{ open: boolean }>()
 const emits = defineEmits<{ close: [] }>()
 
 const designer = useDesignerContext()
 
+const previewComponents = computed(() => {
+  if (!props.open) return []
+  designer.activeDoc.value.structureVersion.value
+  return designer.activeDoc.value.toTree()
+})
+
 const pageOptions = computed(() =>
-  designer.schema.pages.map((page) => ({
+  designer.pagesMeta.value.map((page) => ({
     label: page.name,
     value: page.id,
     disabled: !designer.runtime.canAccessPage(page.id),
@@ -88,13 +95,13 @@ const pageOptions = computed(() =>
 )
 
 const roleOptions = computed(() => {
-  const roles = designer.schema.permissions?.roles ?? []
+  const roles = designer.permissions.value.roles ?? []
   const options = roles.map((role) => ({
     label: role.name,
     value: role.id,
   }))
   if (!options.some((item) => item.value === 'admin')) {
-    options.unshift({ label: '管理员（全部权限）', value: 'admin' })
+    options.unshift({ label: '管理员', value: 'admin' })
   }
   return options
 })
@@ -113,16 +120,24 @@ const allowed = computed(() =>
   designer.runtime.canAccessPage(designer.activePageId.value)
 )
 
-const themeColor = computed(() => {
-  const color = designer.schema.theme?.primaryColor
-  return /^#[0-9a-fA-F]{6}$/.test(color ?? '') ? (color as string) : '#1677ff'
+const antdTheme = computed(() => {
+  const color = designer.theme.value.primaryColor
+  const radius = designer.theme.value.borderRadius
+  return {
+    token: {
+      ...(color && /^#[0-9a-fA-F]{6}$/.test(color)
+        ? { colorPrimary: color }
+        : {}),
+      ...(typeof radius === 'number' ? { borderRadius: radius } : {}),
+    },
+  }
 })
 
 const deviceStyle = computed(() => {
   const size = designer.deviceSize.value
   return {
     width: `${size.width}px`,
-    minHeight: `${Math.min(size.height, 900)}px`,
+    minHeight: `${Math.min(size.height, 860)}px`,
   }
 })
 

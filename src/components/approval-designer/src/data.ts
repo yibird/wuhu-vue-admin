@@ -2,6 +2,7 @@ import type {
   ApprovalAssigneeConfig,
   ApprovalFieldPermission,
   ApprovalFormField,
+  ApprovalFormSchema,
   ApprovalNode,
   ApprovalNodeConfig,
   ApprovalNodeType,
@@ -11,16 +12,135 @@ import type {
   ApprovalWorkflowSchema,
 } from './types'
 
-/** 内置审批表单字段 */
+/** 表单 Schema 协议标识 */
+export const FORM_SCHEMA_URI = 'https://wuhu.dev/schemas/approval-form/v2.json'
+
+/** 表单 Schema 版本号（仅支持该版本） */
+export const FORM_SCHEMA_VERSION = '2.0.0'
+
+/** 内置审批表单字段（与 createDefaultApprovalFormSchema 保持一致） */
 export const approvalFormFields: ApprovalFormField[] = [
   { key: 'applicant', label: '申请人', type: 'user', required: true },
   { key: 'department', label: '所在部门', type: 'department', required: true },
   { key: 'amount', label: '报销金额', type: 'money', required: true },
   { key: 'leaveDays', label: '请假天数', type: 'number', required: false },
-  { key: 'assetType', label: '资产类型', type: 'select', required: false },
-  { key: 'reason', label: '申请事由', type: 'text', required: true },
-  { key: 'attachment', label: '附件', type: 'text', required: false },
+  {
+    key: 'assetType',
+    label: '资产类型',
+    type: 'select',
+    required: false,
+    options: ['办公设备', 'IT 资产', '其他'],
+  },
+  { key: 'reason', label: '申请事由', type: 'textarea', required: true },
+  { key: 'attachment', label: '附件', type: 'uploadFile', required: false },
 ]
+
+/**
+ * 创建内置审批表单 Schema
+ */
+export function createDefaultApprovalFormSchema(): ApprovalFormSchema {
+  return {
+    $schema: FORM_SCHEMA_URI,
+    version: FORM_SCHEMA_VERSION,
+    config: {
+      layout: 'horizontal',
+      labelWidth: 104,
+      labelAlign: 'right',
+      size: 'middle',
+      gutter: 16,
+      colon: true,
+      submitText: '提交审批',
+    },
+    fields: [
+      {
+        id: 'node_applicant',
+        name: 'applicant',
+        type: 'user',
+        label: '申请人',
+        layout: { span: 12 },
+        componentProps: { placeholder: '请选择人员', allowClear: true },
+        validation: { required: true },
+      },
+      {
+        id: 'node_department',
+        name: 'department',
+        type: 'department',
+        label: '所在部门',
+        layout: { span: 12 },
+        componentProps: { placeholder: '请选择部门', allowClear: true },
+        validation: { required: true },
+      },
+      {
+        id: 'node_amount',
+        name: 'amount',
+        type: 'money',
+        label: '报销金额',
+        layout: { span: 12 },
+        componentProps: {
+          placeholder: '请输入金额',
+          currency: '¥',
+          precision: 2,
+          step: 100,
+        },
+        validation: { required: true, min: 0 },
+      },
+      {
+        id: 'node_leave_days',
+        name: 'leaveDays',
+        type: 'number',
+        label: '请假天数',
+        layout: { span: 12 },
+        componentProps: { placeholder: '请输入天数', step: 1, precision: 0 },
+        validation: { required: false, min: 0 },
+      },
+      {
+        id: 'node_asset_type',
+        name: 'assetType',
+        type: 'select',
+        label: '资产类型',
+        layout: { span: 12 },
+        componentProps: {
+          placeholder: '请选择',
+          allowClear: true,
+          options: [
+            { label: '办公设备', value: 'office' },
+            { label: 'IT 资产', value: 'it' },
+            { label: '其他', value: 'other' },
+          ],
+        },
+        validation: { required: false },
+      },
+      {
+        id: 'node_reason',
+        name: 'reason',
+        type: 'textarea',
+        label: '申请事由',
+        layout: { span: 24 },
+        componentProps: {
+          placeholder: '请输入详细说明',
+          allowClear: true,
+          rows: 3,
+          showCount: true,
+        },
+        validation: { required: true },
+      },
+      {
+        id: 'node_attachment',
+        name: 'attachment',
+        type: 'uploadFile',
+        label: '附件',
+        layout: { span: 24 },
+        componentProps: {
+          accept: '.pdf,.doc,.docx,.xls,.xlsx,.zip',
+          maxCount: 5,
+          maxSizeMB: 20,
+        },
+        validation: { required: false },
+      },
+    ],
+    rules: [],
+  }
+}
 
 const defaultFieldPermissions: ApprovalFieldPermission[] =
   approvalFormFields.map((field) => ({
@@ -243,6 +363,7 @@ export function createEmptyApprovalSchema(): ApprovalWorkflowSchema {
       adminUsers: [],
     },
     formFields: approvalFormFields,
+    formSchema: createDefaultApprovalFormSchema(),
     extensions: createDefaultApprovalExtensions(),
     nodes: [
       {

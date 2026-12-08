@@ -2,65 +2,60 @@
   <a-modal
     :open="open"
     title="发布应用"
-    :width="560"
+    :width="540"
     :footer="null"
     :destroy-on-hidden="true"
     @cancel="emits('close')"
   >
-    <div class="grid gap-16">
-      <section class="grid gap-8">
-        <div class="text-sm text-main font-600">版本号</div>
-        <div class="flex-y-center gap-8">
+    <div class="grid gap-14 py-4">
+      <section class="grid gap-6">
+        <div class="text-xs text-main font-600">版本号</div>
+        <div class="flex-y-center gap-6">
           <a-input v-model:value="version" placeholder="1.0.0" />
           <a-button @click="bump('patch')">补丁 +1</a-button>
           <a-button @click="bump('minor')">小版本 +1</a-button>
           <a-button @click="bump('major')">大版本 +1</a-button>
         </div>
-        <div class="text-xs text-muted">
-          发布后应用版本号会同步更新，便于下次自增
-        </div>
       </section>
 
-      <label class="grid gap-8">
-        <span class="text-sm text-main font-600">发布说明</span>
+      <label class="grid gap-6">
+        <span class="text-xs text-main font-600">发布说明</span>
         <a-textarea
           v-model:value="note"
           :rows="3"
-          placeholder="本次更新内容（可选），会记录在版本历史中"
+          placeholder="记录本次变更摘要（可选）"
         />
       </label>
 
       <div class="flex-between-center">
-        <span class="inline-flex-y-center gap-8 text-sm text-secondary">
+        <span class="inline-flex-y-center gap-6 text-xs text-secondary">
           设为当前线上版本
           <a-tooltip title="运行时页面默认加载当前线上版本">
-            <Icon name="i-lucide:help-circle" :size="13" class="text-muted" />
+            <Icon name="i-lucide:help-circle" :size="12" class="text-muted" />
           </a-tooltip>
         </span>
         <a-switch v-model:checked="setCurrent" />
       </div>
 
-      <div class="rounded-8 bg-secondary p-10 text-xs text-muted">
-        发布记录会保留完整 Schema
-        快照，可在「版本管理」中切换当前线上版本、将历史版本载入设计器或下载导出。
-      </div>
-
-      <div v-if="published" class="grid gap-8 rounded-8 b-1-success/40 p-10">
-        <div class="inline-flex-y-center gap-6 text-sm text-success font-600">
+      <div
+        v-if="published"
+        class="grid gap-8 rounded-8 b-1-success/35 bg-success/5 p-10"
+      >
+        <div class="inline-flex-y-center gap-6 text-xs text-success font-600">
           <Icon name="i-lucide:circle-check" :size="15" />
-          已发布 v{{ published.version }}
+          已发布 v{{ published.version }}（含远程物料快照）
         </div>
         <div class="flex-y-center gap-6">
           <a-input :value="link" readonly />
           <a-button @click="copyLink">复制链接</a-button>
-          <a-button @click="openLink">打开</a-button>
+          <a-button type="primary" @click="openLink"> 打开运行 </a-button>
         </div>
       </div>
 
       <div v-else class="flex justify-end gap-8">
         <a-button @click="emits('close')">取消</a-button>
         <a-button type="primary" @click="submit">
-          <Icon name="i-lucide:rocket" :size="14" class="mr-4" />
+          <template #icon><Icon name="i-lucide:rocket" :size="13" /></template>
           确认发布
         </a-button>
       </div>
@@ -70,7 +65,7 @@
 
 <script setup lang="ts">
 import { message } from 'antdv-next'
-import { computed, ref, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { Icon } from '@/components/icon'
 import { useDesignerContext } from '../hooks'
 import type { PublishedVersion } from '../hooks'
@@ -79,14 +74,14 @@ const props = defineProps<{ open: boolean }>()
 const emits = defineEmits<{ close: [] }>()
 
 const designer = useDesignerContext()
-const version = ref('1.0.1')
-const note = ref('')
-const setCurrent = ref(true)
-const published = ref<PublishedVersion | undefined>(undefined)
+const version = shallowRef('1.0.1')
+const note = shallowRef('')
+const setCurrent = shallowRef(true)
+const published = shallowRef<PublishedVersion | undefined>(undefined)
 
 const link = computed(() => {
   const params = new URLSearchParams({
-    app: designer.schema.app.id,
+    app: designer.app.value.id,
     version: published.value?.version ?? version.value,
   })
   return `${window.location.origin}/template/low-code/runtime?${params.toString()}`
@@ -122,7 +117,7 @@ watch(
     note.value = ''
     setCurrent.value = true
     const base =
-      designer.versions.value[0]?.version ?? designer.schema.app.version
+      designer.versions.value[0]?.version ?? designer.app.value.version
     version.value = base
     bump('patch')
   }
@@ -139,7 +134,7 @@ function submit() {
     note: note.value,
     setCurrent: setCurrent.value,
   })
-  message.success(`发布成功 v${next}`)
+  message.success(`已发布 v${next}`)
 }
 
 async function copyLink() {

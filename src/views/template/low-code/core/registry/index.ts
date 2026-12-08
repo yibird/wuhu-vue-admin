@@ -1,12 +1,17 @@
 export {
   bundleLoader,
+  BundleLoader,
   installMaterialRuntimeBridge,
   provideMaterialVueApi,
 } from './bundle-loader'
+export type { LoadBundleOptions, MaterialRuntimeBridge } from './bundle-loader'
 export {
-  ComponentRegistry,
   componentRegistry,
+  ComponentRegistry,
   registryVersion,
 } from './registry'
-export type { MaterialRuntimeBridge } from './bundle-loader'
-export type { RegisteredComponent } from './types'
+export type {
+  MaterialLoadState,
+  MaterialStatus,
+  RegisteredComponent,
+} from './types'

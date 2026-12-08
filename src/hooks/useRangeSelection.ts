@@ -1,7 +1,7 @@
 import { useEventListener } from '@vueuse/core'
 import {
   computed,
-  onBeforeUnmount,
+  onScopeDispose,
   shallowRef,
   toValue,
   watch,
@@ -496,23 +496,37 @@ export function useRangeSelection<T = HTMLElement>(
   )
 
   useEventListener(() => getContainer(), 'pointerdown', handlePointerDown)
-  useEventListener(window, 'pointermove', handlePointerMove, {
-    capture: true,
-  })
-  useEventListener(window, 'pointerup', finishSelection, { capture: true })
-  useEventListener(window, 'pointercancel', cancelSelection, { capture: true })
 
-  if (options.observeScroll) {
-    useEventListener(() => getContainer(), 'scroll', handleScroll, {
-      passive: true,
-    })
-    useEventListener(window, 'scroll', handleScroll, {
+  // 仅在框选进行中挂载全局 window 捕获监听，空闲时零常驻事件开销且兼容 SSR
+  watch(session, (active, _prev, onCleanup) => {
+    if (!active || typeof window === 'undefined') return
+    const moveOpts: AddEventListenerOptions = { capture: true }
+    const scrollOpts: AddEventListenerOptions = {
       capture: true,
       passive: true,
-    })
-  }
+    }
+    window.addEventListener('pointermove', handlePointerMove, moveOpts)
+    window.addEventListener('pointerup', finishSelection, moveOpts)
+    window.addEventListener('pointercancel', cancelSelection, moveOpts)
 
-  onBeforeUnmount(() => {
+    const container = options.observeScroll ? getContainer() : null
+    if (options.observeScroll) {
+      container?.addEventListener('scroll', handleScroll, { passive: true })
+      window.addEventListener('scroll', handleScroll, scrollOpts)
+    }
+
+    onCleanup(() => {
+      window.removeEventListener('pointermove', handlePointerMove, moveOpts)
+      window.removeEventListener('pointerup', finishSelection, moveOpts)
+      window.removeEventListener('pointercancel', cancelSelection, moveOpts)
+      if (options.observeScroll) {
+        container?.removeEventListener('scroll', handleScroll)
+        window.removeEventListener('scroll', handleScroll, scrollOpts)
+      }
+    })
+  })
+
+  onScopeDispose(() => {
     cancelSelection()
   })
 

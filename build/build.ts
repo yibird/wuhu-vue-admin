@@ -45,10 +45,8 @@ const chunkGroups: readonly ChunkGroup[] = [
     packagePrefixes: ['@codemirror/'],
   },
 
-  {
-    name: 'workflow',
-    packagePrefixes: ['@vue-flow/'],
-  },
+  // @xyflow/vue follows the workflow designer route's dynamic import boundary.
+  // Grouping it manually pulls shared @vueuse/core helpers into the entry chunk.
 
   {
     name: 'calendar',

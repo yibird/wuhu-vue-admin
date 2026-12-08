@@ -3,7 +3,6 @@
     <button
       type="button"
       class="w-layout-toolbar-item max-sm:hidden"
-      data-motion="expand"
       @click="toggle"
     >
       <Icon

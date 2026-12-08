@@ -1,114 +1,114 @@
 <template>
-  <div class="grid gap-18">
-    <section class="grid gap-12">
-      <div class="text-base text-main font-600">应用设置</div>
+  <div class="grid gap-16">
+    <section class="grid gap-10">
+      <div class="text-12px text-muted font-600">应用信息与主题</div>
       <label class="lc-setting-row">
         <span>应用名称</span>
         <a-input
-          :value="designer.schema.app.name"
-          @change="updateApp('name', $event)"
+          :value="designer.app.value.name"
+          @change="onAppInput('name', $event)"
         />
       </label>
       <label class="lc-setting-row">
         <span>应用版本</span>
         <a-input
-          :value="designer.schema.app.version"
-          @change="updateApp('version', $event)"
+          :value="designer.app.value.version"
+          @change="onAppInput('version', $event)"
         />
       </label>
       <label class="lc-setting-row">
         <span>主题色</span>
         <span class="flex-y-center gap-6">
           <input
-            class="size-24 shrink-0 cursor-pointer rounded-4 b-1-secondary bg-transparent p-0"
+            class="size-32 shrink-0 cursor-pointer rounded-6 b-1-secondary bg-transparent p-0"
             type="color"
             :value="themeColor"
-            @input="updateTheme('primaryColor', $event)"
+            @input="onThemeColorInput"
           />
           <a-input
-            :value="designer.schema.theme?.primaryColor ?? ''"
-            @change="updateTheme('primaryColor', $event)"
+            :value="designer.theme.value.primaryColor ?? ''"
+            @change="onThemeColorInput"
           />
         </span>
       </label>
       <label class="lc-setting-row">
-        <span>圆角</span>
+        <span>组件圆角</span>
         <a-input-number
-          :value="designer.schema.theme?.borderRadius"
+          :value="designer.theme.value.borderRadius"
           :min="0"
           :max="24"
           class="w-full"
-          @change="updateTheme('borderRadius', $event)"
+          @change="onBorderRadiusChange"
         />
       </label>
     </section>
 
-    <section class="grid gap-12">
-      <div class="text-base text-main font-600">当前页面</div>
+    <section class="grid gap-10 border-0 b-t-1-secondary pt-12">
+      <div class="text-12px text-muted font-600">当前页面</div>
       <label class="lc-setting-row">
         <span>页面名称</span>
         <a-input
-          :value="designer.activePage.value.name"
-          @change="updatePage('name', $event)"
+          :value="designer.activePageMeta.value.name"
+          @change="onPageInput('name', $event)"
         />
       </label>
       <label class="lc-setting-row">
         <span>页面路径</span>
         <a-input
-          :value="designer.activePage.value.path"
-          @change="updatePage('path', $event)"
+          :value="designer.activePageMeta.value.path"
+          @change="onPageInput('path', $event)"
         />
       </label>
-      <div class="grid grid-cols-3 gap-6">
+
+      <div class="grid grid-cols-3 gap-6 pt-2">
         <div class="lc-stat-card">
-          <span class="lc-stat-card__value">{{ nodeCount }}</span>
-          <span class="lc-stat-card__label">组件</span>
+          <span class="lc-stat-card__value">{{
+            designer.activeDoc.value.size
+          }}</span>
+          <span class="lc-stat-card__label">组件节点</span>
         </div>
         <div class="lc-stat-card">
           <span class="lc-stat-card__value">{{
-            designer.schema.pages.length
+            designer.pagesMeta.value.length
           }}</span>
-          <span class="lc-stat-card__label">页面</span>
+          <span class="lc-stat-card__label">页面数</span>
         </div>
         <div class="lc-stat-card">
           <span class="lc-stat-card__value">{{
-            designer.schema.queries.length
+            designer.queries.value.length
           }}</span>
-          <span class="lc-stat-card__label">查询</span>
+          <span class="lc-stat-card__label">查询数</span>
         </div>
       </div>
     </section>
 
-    <section class="grid gap-12">
+    <section class="grid gap-8 border-0 b-t-1-secondary pt-12">
       <div class="flex-between-center">
-        <span class="text-base text-main font-600">页面管理</span>
+        <span class="text-12px text-muted font-600">页面管理</span>
         <a-button type="text" @click="addPageOpen = true">
-          <Icon name="i-lucide:plus" :size="13" />
+          <template #icon><Icon name="i-lucide:plus" :size="14" /></template>
           新增
         </a-button>
       </div>
+
       <div class="grid gap-4">
         <div
-          v-for="page in designer.schema.pages"
+          v-for="page in designer.pagesMeta.value"
           :key="page.id"
-          class="flex-between-center rounded-6 border-1 px-8 py-6 text-xs transition"
-          :class="
-            page.id === designer.activePageId.value
-              ? 'border-primary/40 bg-primary/6 text-primary'
-              : 'border-regular bg-container text-regular'
-          "
+          class="lc-page-item"
+          :class="{ 'is-active': page.id === designer.activePageId.value }"
         >
           <button
-            class="reset-button min-w-0 flex-1 truncate text-left"
+            class="min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left text-xs text-inherit cursor-pointer"
             type="button"
             @click="designer.setActivePage(page.id)"
           >
-            {{ page.name }}
-            <span class="ml-4 text-xs text-muted">{{ page.path }}</span>
+            <span class="font-500">{{ page.name }}</span>
+            <span class="ml-4 text-11px text-muted">{{ page.path }}</span>
           </button>
           <button
-            v-if="designer.schema.pages.length > 1"
-            class="reset-button shrink-0 text-muted hover:text-error"
+            v-if="designer.pagesMeta.value.length > 1"
+            class="toolbar-icon-button-sm"
             type="button"
             title="删除页面"
             @click="designer.removePage(page.id)"
@@ -119,15 +119,20 @@
       </div>
     </section>
 
-    <a-modal v-model:open="addPageOpen" title="新增页面" @ok="confirmAddPage">
-      <div class="grid gap-10">
+    <a-modal
+      v-model:open="addPageOpen"
+      title="新增页面"
+      :width="420"
+      @ok="confirmAddPage"
+    >
+      <div class="grid gap-10 py-4">
         <label class="grid gap-4">
-          <span class="text-sm text-secondary">页面名称</span>
-          <a-input v-model:value="newPageName" />
+          <span class="text-xs text-secondary">页面名称</span>
+          <a-input v-model:value="newPageName" placeholder="例如：订单详情" />
         </label>
         <label class="grid gap-4">
-          <span class="text-sm text-secondary">页面路径</span>
-          <a-input v-model:value="newPagePath" />
+          <span class="text-xs text-secondary">页面路径</span>
+          <a-input v-model:value="newPagePath" placeholder="/orders/detail" />
         </label>
       </div>
     </a-modal>
@@ -135,66 +140,41 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { Icon } from '@/components/icon'
 import { useDesignerContext } from '../../hooks'
 
 const designer = useDesignerContext()
-const addPageOpen = ref(false)
-const newPageName = ref('')
-const newPagePath = ref('/')
+const addPageOpen = shallowRef(false)
+const newPageName = shallowRef('')
+const newPagePath = shallowRef('/page-2')
 
 const themeColor = computed(() => {
-  const color = designer.schema.theme?.primaryColor ?? ''
+  const color = designer.theme.value.primaryColor ?? ''
   return /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#1677ff'
 })
 
-const nodeCount = computed(() => {
-  let count = 0
-  designer.activeIndex.value.walk(() => {
-    count += 1
+function onAppInput(key: 'name' | 'version', event: Event) {
+  designer.updateApp({ [key]: (event.target as HTMLInputElement).value })
+}
+
+function onThemeColorInput(event: Event) {
+  designer.updateTheme({
+    primaryColor: (event.target as HTMLInputElement).value,
   })
-  return count
-})
-
-function updateApp(key: 'name' | 'version', event: Event) {
-  const value = (event.target as HTMLInputElement).value
-  designer.editSection(
-    'app',
-    '修改应用信息',
-    (app) => {
-      app[key] = value
-    },
-    `app-${key}`
-  )
 }
 
-function updateTheme(key: 'primaryColor' | 'borderRadius', event: Event) {
-  const raw = (event.target as HTMLInputElement).value
-  designer.editSection(
-    'theme',
-    '修改主题',
-    (theme) => {
-      if (!theme) return
-      if (key === 'borderRadius') theme.borderRadius = Number(raw)
-      else theme.primaryColor = raw
-    },
-    `theme-${key}`
-  )
+function onBorderRadiusChange(value: number | string | null) {
+  const num = Number(value)
+  designer.updateTheme({
+    borderRadius: value === null || !Number.isFinite(num) ? undefined : num,
+  })
 }
 
-function updatePage(key: 'name' | 'path', event: Event) {
-  const value = (event.target as HTMLInputElement).value
-  const pageId = designer.activePageId.value
-  designer.editSection(
-    'pages',
-    '修改页面信息',
-    (pages) => {
-      const page = pages.find((item) => item.id === pageId)
-      if (page) page[key] = value
-    },
-    `page-${key}`
-  )
+function onPageInput(key: 'name' | 'path', event: Event) {
+  designer.updatePageMeta(designer.activePageId.value, {
+    [key]: (event.target as HTMLInputElement).value,
+  })
 }
 
 function confirmAddPage() {
@@ -204,21 +184,21 @@ function confirmAddPage() {
   designer.addPage(name, path)
   addPageOpen.value = false
   newPageName.value = ''
-  newPagePath.value = '/'
+  newPagePath.value = `/page-${designer.pagesMeta.value.length + 1}`
 }
 </script>
 
 <style scoped lang="less">
 .lc-setting-row {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
 
   & > span:first-child {
     flex: none;
-    width: 84px;
-    font-size: 14px;
+    width: 68px;
+    font-size: 13px;
     color: rgb(var(--w-text-secondary));
   }
 
@@ -230,21 +210,40 @@ function confirmAddPage() {
 
 .lc-stat-card {
   display: grid;
-  gap: 4px;
-  padding: 10px;
+  gap: 2px;
+  padding: 8px 6px;
   text-align: center;
   background: rgb(var(--w-bg-secondary));
+  border: 1px solid rgb(var(--w-border-secondary));
   border-radius: 6px;
 
   &__value {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 600;
     color: rgb(var(--w-text-main));
   }
 
   &__label {
-    font-size: 12px;
+    font-size: 11px;
     color: rgb(var(--w-text-muted));
+  }
+}
+
+.lc-page-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  color: rgb(var(--w-text-regular));
+  background: rgb(var(--w-bg-container));
+  border: 1px solid rgb(var(--w-border-secondary));
+  border-radius: 6px;
+
+  &.is-active {
+    color: rgb(var(--w-color-primary));
+    background: rgb(var(--w-color-primary) / 6%);
+    border-color: rgb(var(--w-color-primary) / 35%);
   }
 }
 </style>

@@ -20,23 +20,10 @@
           class="grid w-full grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_400px]"
         >
           <main class="min-w-0 flex flex-col gap-12">
-            <Overview
-              class="page-enter page-enter--2"
-              :items="overviewItems"
-              :loading="loading"
-            />
-            <Status
-              class="page-enter page-enter--3"
-              :items="statusItems"
-              :loading="loading"
-            />
-            <SysMonitor
-              class="page-enter page-enter--4"
-              :data="monitorData"
-              :loading="loading"
-            />
+            <Overview :items="overviewItems" :loading="loading" />
+            <Status :items="statusItems" :loading="loading" />
+            <SysMonitor :data="monitorData" :loading="loading" />
             <ServiceHealth
-              class="page-enter page-enter--5"
               :items="serviceItems"
               :loading="loading"
               @action="handleServiceAction"
@@ -46,20 +33,17 @@
           <aside class="min-w-0 flex flex-col gap-12">
             <AlertCenter
               v-model:active-severity="activeSeverity"
-              class="page-enter page-enter--2"
               :items="unresolvedAlerts"
               :loading="loading"
               @resolve="resolveAlert"
             />
             <SysInfo
-              class="page-enter page-enter--3"
               :items="sysInfoItems"
               :loading="loading"
               @copy="copySysInfo"
               @copy-all="copyAllSysInfo"
             />
             <RecommendApp
-              class="page-enter page-enter--4"
               :items="appItems"
               :loading="loading"
               @install="installApp"

@@ -10,14 +10,14 @@ import App from './app.vue'
 import './styles'
 
 ;(async function bootstrap() {
-  const app = createApp(App).use(pinia)
-  await setupRouter(app)
-  app
+  const app = createApp(App)
+    .use(pinia)
     .use(i18n)
     .use(globalComponents)
     .use(globalDirectives)
     .use(plugins)
-    .mount('#app')
+  setupRouter(app)
+  app.mount('#app')
   await router.isReady()
   hideAppLoading()
 })()

@@ -1,106 +1,120 @@
 <template>
   <header
-    class="flex-y-center gap-12 shrink-0 border-0 b-b-1-secondary bg-container px-14 py-10"
+    class="flex-y-center shrink-0 gap-10 border-0 b-b-1-secondary bg-container px-12 py-8"
   >
-    <div class="flex-y-center gap-10">
+    <!-- 品牌与应用信息 -->
+    <div class="flex-y-center min-w-0 gap-8">
       <span
-        class="size-32 flex-center rounded-8 bg-primary text-white shadow-lg shadow-primary/35"
+        class="size-28 flex-center shrink-0 rounded-7 bg-primary text-white"
       >
-        <Icon name="i-lucide:blocks" :size="17" />
+        <Icon name="i-lucide:blocks" :size="15" />
       </span>
       <div class="min-w-0">
         <div class="flex-y-center gap-6">
-          <span class="truncate text-sm text-main font-700">
-            {{ designer.schema.app.name }}
+          <span class="truncate text-13px text-main font-600">
+            {{ designer.app.value.name }}
           </span>
           <span
-            class="rounded-4 b-1-primary/25 bg-primary/8 px-4 text-10px text-primary"
+            class="rounded-4 bg-primary/8 px-5 py-1 text-10px text-primary font-500"
           >
-            Schema Driven
+            v{{ designer.app.value.version }}
           </span>
         </div>
-        <div class="mt-1 text-11px text-muted">
-          {{ designer.activePage.value.name }} ·
-          {{ designer.activePage.value.path }}
-        </div>
       </div>
-    </div>
 
-    <div class="mx-auto flex-y-center gap-10">
+      <span class="mx-2 h-16px w-1px bg-border-secondary" />
+
       <a-select
-        v-if="designer.schema.pages.length > 1"
         :value="designer.activePageId.value"
-        class="w-140px"
+        class="w-150px"
         :options="pageOptions"
         @change="designer.setActivePage(String($event))"
       />
     </div>
 
-    <div class="flex-y-center gap-4">
-      <a-tooltip :title="`撤销${designer.history.undoDepth ? '' : '（无）'}`">
+    <!-- 中间：撤销 / 重做 / 核心抽屉入口 -->
+    <div class="mx-auto flex-y-center gap-4">
+      <a-tooltip :title="undoTip">
         <button
           class="lc-header-btn"
           type="button"
           :disabled="!designer.canUndo.value"
-          @click="designer.history.undo()"
+          @click="designer.undo()"
         >
           <Icon name="i-lucide:undo-2" :size="15" />
         </button>
       </a-tooltip>
-      <a-tooltip title="重做">
+      <a-tooltip :title="redoTip">
         <button
           class="lc-header-btn"
           type="button"
           :disabled="!designer.canRedo.value"
-          @click="designer.history.redo()"
+          @click="designer.redo()"
         >
           <Icon name="i-lucide:redo-2" :size="15" />
         </button>
       </a-tooltip>
 
-      <span class="mx-4 h-16px w-1px bg-border-regular" />
+      <span class="mx-4 h-16px w-1px bg-border-secondary" />
 
-      <a-tooltip title="AI 生成页面（自然语言描述即可生成 Schema）">
-        <a-button @click="emits('open-ai')">
-          <template #icon>
-            <Icon name="i-lucide:sparkles" :size="14" />
-          </template>
-          AI 生成
-        </a-button>
-      </a-tooltip>
       <a-tooltip title="变量 / 数据源 / 查询 / 动作 / 工作流 / 权限">
-        <button class="lc-header-btn" type="button" @click="emits('open-data')">
-          <Icon name="i-lucide:database" :size="15" />
+        <button
+          class="lc-header-pill"
+          type="button"
+          @click="emits('open-data')"
+        >
+          <Icon name="i-lucide:database" :size="14" />
+          <span>数据与逻辑</span>
         </button>
       </a-tooltip>
-      <a-tooltip title="物料中心">
+
+      <a-tooltip title="在线注册远程物料、在线代码物料与加载诊断">
         <button
-          class="lc-header-btn"
+          class="lc-header-pill"
           type="button"
           @click="emits('open-materials')"
         >
-          <Icon name="i-lucide:package" :size="15" />
+          <Icon name="i-lucide:package-plus" :size="14" />
+          <span>物料中心</span>
+          <span v-if="remoteCount" class="lc-header-pill__badge">
+            {{ remoteCount }}
+          </span>
         </button>
       </a-tooltip>
-      <a-tooltip title="查看源码">
+
+      <a-tooltip title="查看与编辑完整 Schema v3 JSON">
         <button
-          class="lc-header-btn"
+          class="lc-header-pill"
           type="button"
           @click="emits('open-source')"
         >
-          <Icon name="i-lucide:code-xml" :size="15" />
+          <Icon name="i-lucide:code-xml" :size="14" />
+          <span>Schema</span>
         </button>
       </a-tooltip>
 
-      <span class="mx-4 h-16px w-1px bg-border-regular" />
+      <a-tooltip title="使用自然语言生成低代码 Schema">
+        <button
+          class="lc-header-pill is-ai"
+          type="button"
+          @click="emits('open-ai')"
+        >
+          <Icon name="i-lucide:sparkles" :size="14" />
+          <span>AI 生成</span>
+        </button>
+      </a-tooltip>
+    </div>
 
+    <!-- 右侧：保存 / 版本 / 预览 / 分享 / 发布 -->
+    <div class="flex-y-center gap-6">
       <a-tooltip :title="saveTip">
         <button class="lc-header-btn" type="button" @click="saveDraft">
           <Icon name="i-lucide:save" :size="15" />
           <span v-if="designer.dirty.value" class="lc-header-btn__dot" />
         </button>
       </a-tooltip>
-      <a-tooltip title="版本管理（发布历史 / 切换线上版本）">
+
+      <a-tooltip title="版本历史与回滚">
         <button
           class="lc-header-btn"
           type="button"
@@ -110,18 +124,32 @@
         </button>
       </a-tooltip>
 
-      <span class="mx-4 h-16px w-1px bg-border-regular" />
+      <a-tooltip title="重置为默认示例">
+        <button class="lc-header-btn" type="button" @click="confirmReset">
+          <Icon name="i-lucide:rotate-ccw" :size="14" />
+        </button>
+      </a-tooltip>
+
+      <span class="mx-2 h-16px w-1px bg-border-secondary" />
 
       <a-button @click="emits('open-preview')">
-        <Icon name="i-lucide:play" :size="13" class="mr-4" />
+        <template #icon>
+          <Icon name="i-lucide:play" :size="14" />
+        </template>
         预览
       </a-button>
+
       <a-button @click="share">
-        <Icon name="i-lucide:share-2" :size="13" class="mr-4" />
+        <template #icon>
+          <Icon name="i-lucide:share-2" :size="14" />
+        </template>
         分享
       </a-button>
+
       <a-button type="primary" @click="emits('open-publish')">
-        <Icon name="i-lucide:rocket" :size="13" class="mr-4" />
+        <template #icon>
+          <Icon name="i-lucide:rocket" :size="14" />
+        </template>
         发布
       </a-button>
     </div>
@@ -129,9 +157,10 @@
 </template>
 
 <script setup lang="ts">
-import { message } from 'antdv-next'
+import { Modal, message } from 'antdv-next'
 import { computed } from 'vue'
 import { Icon } from '@/components/icon'
+import { componentRegistry, registryVersion } from '../core/registry'
 import { useDesignerContext } from '../hooks'
 
 const emits = defineEmits<{
@@ -147,38 +176,67 @@ const emits = defineEmits<{
 const designer = useDesignerContext()
 
 const pageOptions = computed(() =>
-  designer.schema.pages.map((page) => ({
-    label: page.name,
+  designer.pagesMeta.value.map((page) => ({
+    label: `${page.name} (${page.path})`,
     value: page.id,
   }))
 )
 
+const remoteCount = computed(() => {
+  registryVersion.value
+  return componentRegistry.listRemoteMaterials().length
+})
+
+const undoTip = computed(() => {
+  const label = designer.history.lastUndoLabel
+  return label ? `撤销：${label} (Ctrl+Z)` : '暂无可撤销操作'
+})
+
+const redoTip = computed(() => {
+  const label = designer.history.lastRedoLabel
+  return label ? `重做：${label} (Ctrl+Shift+Z)` : '暂无可重做操作'
+})
+
 const saveTip = computed(() => {
-  if (designer.dirty.value) return '有未保存的更改，保存到草稿'
+  if (designer.dirty.value) return '有未保存更改，点击保存草稿 (Ctrl+S)'
   if (designer.lastSavedAt.value) {
-    return `已保存到草稿 ${new Date(designer.lastSavedAt.value).toLocaleTimeString()}`
+    return `已自动保存 ${new Date(designer.lastSavedAt.value).toLocaleTimeString()}`
   }
-  return '保存到草稿'
+  return '保存草稿 (Ctrl+S)'
 })
 
 function saveDraft() {
   if (designer.saveDraftNow()) {
-    message.success('已保存到草稿')
+    message.success('已保存到本地草稿')
   } else {
     message.error('保存失败，请检查浏览器存储空间')
   }
 }
 
+function confirmReset() {
+  Modal.confirm({
+    title: '重置为默认示例应用？',
+    content: '当前未发布的草稿修改将被清空，已发布的版本历史保留不受影响。',
+    okText: '确认重置',
+    okType: 'danger',
+    cancelText: '取消',
+    onOk: () => {
+      designer.resetApplication()
+      message.success('已恢复默认示例')
+    },
+  })
+}
+
 async function share() {
   if (!designer.currentVersion.value) {
     message.warning('尚未发布版本，请先发布后再分享')
-    emits('open-versions')
+    emits('open-publish')
     return
   }
-  const params = new URLSearchParams({ app: designer.schema.app.id })
+  const params = new URLSearchParams({ app: designer.app.value.id })
   const link = `${window.location.origin}/template/low-code/runtime?${params.toString()}`
   await navigator.clipboard.writeText(link)
-  message.success('运行时链接已复制（默认加载当前线上版本）')
+  message.success('运行时访问链接已复制')
 }
 </script>
 
@@ -188,13 +246,16 @@ async function share() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   color: rgb(var(--w-text-secondary));
   cursor: pointer;
   background: transparent;
   border: 0;
   border-radius: 6px;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 
   &:hover:not(:disabled) {
     color: rgb(var(--w-color-primary));
@@ -211,10 +272,53 @@ async function share() {
   position: absolute;
   top: 4px;
   right: 4px;
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   background: rgb(var(--w-color-warning));
   border: 1px solid rgb(var(--w-bg-container));
   border-radius: 50%;
+}
+
+.lc-header-pill {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgb(var(--w-text-regular));
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+
+  &:hover {
+    color: rgb(var(--w-color-primary));
+    background: rgb(var(--w-bg-hover));
+  }
+
+  &.is-ai {
+    color: rgb(var(--w-color-primary));
+    background: rgb(var(--w-color-primary) / 8%);
+    border-color: rgb(var(--w-color-primary) / 22%);
+
+    &:hover {
+      background: rgb(var(--w-color-primary) / 14%);
+    }
+  }
+}
+
+.lc-header-pill__badge {
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 15px;
+  color: rgb(var(--w-color-primary));
+  background: rgb(var(--w-color-primary) / 12%);
+  border-radius: 999px;
 }
 </style>

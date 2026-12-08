@@ -207,7 +207,7 @@ watch(model, (value) => {
   if (!currentEditor) return
 
   // 编辑器自身回写的值已经是当前内容,先比对再清洗:
-  // 否则每次输入都要跑一遍 DOMPurify 与 getHTML 序列化,还可能因序列化差异重置光标
+  // 否则每次输入都要跑一遍 HTML 清洗与 getHTML 序列化,还可能因序列化差异重置光标
   if (value === currentEditor.getHTML()) return
 
   // 回填的 HTML 可能来自接口,先清洗再交给编辑器

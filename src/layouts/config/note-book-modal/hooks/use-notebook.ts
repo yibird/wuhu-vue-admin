@@ -1,4 +1,5 @@
-import { computed, shallowRef } from 'vue'
+import { computed, onScopeDispose, shallowRef } from 'vue'
+import { debounce } from 'es-toolkit'
 import dayjs from 'dayjs'
 import { createNotebookStorage } from '../storage'
 
@@ -66,9 +67,22 @@ export function useNotebook(
     return `${notes.value.length} 条笔记 · ${pinnedCount} 条置顶`
   })
 
-  function persist(items: NoteItem[]) {
-    notes.value = items
+  const flushWrite = debounce((items: NoteItem[]) => {
     storage.write(items)
+  }, 300)
+
+  onScopeDispose(() => {
+    flushWrite.flush()
+  })
+
+  function persist(items: NoteItem[], immediate = false) {
+    notes.value = items
+    if (immediate) {
+      flushWrite.cancel()
+      storage.write(items)
+      return
+    }
+    flushWrite(items)
   }
 
   function updateNote(id: string, patch: Partial<NoteItem>) {
@@ -88,7 +102,7 @@ export function useNotebook(
       pinned: false,
       updatedAt: dayjs().format('YYYY-MM-DD HH:mm:ss'),
     }
-    persist([note, ...notes.value])
+    persist([note, ...notes.value], true)
     activeId.value = note.id
   }
 
@@ -97,11 +111,22 @@ export function useNotebook(
   }
 
   function togglePin(note: NoteItem) {
-    updateNote(note.id, { pinned: !note.pinned })
+    const updatedAt = dayjs().format('YYYY-MM-DD HH:mm:ss')
+    persist(
+      notes.value.map((item) =>
+        item.id === note.id
+          ? { ...item, pinned: !note.pinned, updatedAt }
+          : item
+      ),
+      true
+    )
   }
 
   function deleteNote(note: NoteItem) {
-    persist(notes.value.filter((item) => item.id !== note.id))
+    persist(
+      notes.value.filter((item) => item.id !== note.id),
+      true
+    )
     activeId.value = filteredNotes.value[0]?.id ?? notes.value[0]?.id ?? ''
   }
 

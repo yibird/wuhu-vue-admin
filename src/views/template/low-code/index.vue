@@ -1,5 +1,5 @@
 <template>
-  <View class="absolute overflow-hidden bg-page">
+  <View :full="true" :padding="0" class="overflow-hidden bg-page">
     <div class="h-full min-h-0 flex flex-col">
       <DesignerHeader
         @open-ai="openAi"
@@ -12,22 +12,22 @@
       />
 
       <div
-        class="min-h-0 flex-1 overflow-hidden py-8"
+        class="min-h-0 flex-1 overflow-hidden p-8"
         :class="
           fullscreen
             ? 'grid grid-cols-1'
-            : 'grid grid-cols-[280px_minmax(0,1fr)_320px] gap-8'
+            : 'grid grid-cols-[260px_minmax(0,1fr)_316px] gap-8'
         "
       >
         <aside
           v-show="!fullscreen"
-          class="min-h-0 overflow-hidden rounded-8 b-1-secondary bg-container shadow-lg"
+          class="min-h-0 overflow-hidden rounded-8 b-1-secondary bg-container"
         >
           <SidebarPanel />
         </aside>
 
         <CanvasStage
-          class="min-h-0 rounded-8 b-1-secondary bg-container shadow-lg"
+          class="min-h-0 rounded-8 b-1-secondary bg-container"
           :space-pressed="spacePressed"
           :fullscreen="fullscreen"
           @toggle-fullscreen="fullscreen = !fullscreen"
@@ -36,7 +36,7 @@
 
         <aside
           v-show="!fullscreen"
-          class="min-h-0 overflow-hidden rounded-8 b-1-secondary bg-container shadow-lg"
+          class="min-h-0 overflow-hidden rounded-8 b-1-secondary bg-container"
         >
           <InspectorPanel v-model:mode="inspectorMode" />
         </aside>
@@ -56,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import {
   CanvasStage,
   DataDrawer,
@@ -77,14 +77,14 @@ setupLowCodePlatform()
 const designer = useDesigner()
 provideDesigner(designer)
 
-const fullscreen = ref(false)
-const inspectorMode = ref<'settings' | 'ai'>('settings')
-const dataOpen = ref(false)
-const materialsOpen = ref(false)
-const sourceOpen = ref(false)
-const previewOpen = ref(false)
-const versionOpen = ref(false)
-const publishOpen = ref(false)
+const fullscreen = shallowRef(false)
+const inspectorMode = shallowRef<'settings' | 'ai'>('settings')
+const dataOpen = shallowRef(false)
+const materialsOpen = shallowRef(false)
+const sourceOpen = shallowRef(false)
+const previewOpen = shallowRef(false)
+const versionOpen = shallowRef(false)
+const publishOpen = shallowRef(false)
 
 const overlayOpen = computed(
   () =>
@@ -96,7 +96,6 @@ const overlayOpen = computed(
     publishOpen.value
 )
 
-/** 打开右侧检查器的 AI 生成面板 */
 function openAi() {
   fullscreen.value = false
   inspectorMode.value = 'ai'

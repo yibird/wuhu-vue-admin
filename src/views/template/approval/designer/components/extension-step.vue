@@ -391,7 +391,6 @@
 
 <script setup lang="ts">
 import { Icon } from '@/components/icon'
-import { createDefaultApprovalExtensions } from '@/components/approval-designer'
 import type {
   ApprovalAutomationAction,
   ApprovalAutomationTrigger,
@@ -419,9 +418,7 @@ const emits = defineEmits<{
 
 const permissionRole = shallowRef<ApprovalPermissionRole>('applicant')
 
-const extensions = computed(
-  () => props.schema.extensions ?? createDefaultApprovalExtensions()
-)
+const extensions = computed(() => props.schema.extensions)
 
 const permissionFields = computed(() =>
   props.schema.formFields.filter((field) => field.type !== 'divider')

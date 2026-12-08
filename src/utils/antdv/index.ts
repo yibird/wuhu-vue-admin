@@ -71,16 +71,39 @@ export function renderMenus<T extends object>(
  * @returns 选项列表
  */
 export function menusToOptions(menus: IMenu[] = []) {
-  return renderMenus(
-    menus,
-    (item) => ({
-      key: item.id,
-      label: item.title,
-      title: item.title,
-      disabled: item.disabled,
-      icon: renderIcon(item.icon),
-    }),
-    // 目录(type 1)与菜单(type 2)参与选项渲染,子页面(type 3)与权限按钮(type 4)不展示
-    (item) => [1, 2].includes(item.type)
-  )
+  const result: RenderedMenuNode<{
+    key: string
+    label: string
+    title: string
+    disabled?: boolean
+    icon: ReturnType<typeof renderIcon>
+  }>[] = []
+
+  for (const item of menus) {
+    if (item.type === 1) {
+      const children = item.children?.length
+        ? menusToOptions(item.children)
+        : undefined
+      // 过滤无可见子项的空目录，避免渲染成可点击叶子节点并因 path 为空崩溃
+      if (!children || children.length === 0) continue
+      result.push({
+        key: item.id,
+        label: item.title,
+        title: item.title,
+        disabled: item.disabled,
+        icon: renderIcon(item.icon),
+        children,
+      })
+    } else if (item.type === 2) {
+      result.push({
+        key: item.id,
+        label: item.title,
+        title: item.title,
+        disabled: item.disabled,
+        icon: renderIcon(item.icon),
+      })
+    }
+  }
+
+  return result
 }

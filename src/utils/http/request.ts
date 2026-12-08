@@ -27,7 +27,12 @@ export function apiRequest<T>(
   url: Input,
   options?: ApiRequestOptions
 ): Promise<T> {
-  const { responseType = 'json', ...requestOptions } = options ?? {}
+  const {
+    responseType = 'json',
+    dedupe: _dedupe,
+    dedupeKey: _dedupeKey,
+    ...requestOptions
+  } = options ?? {}
   return dedupeRequest(getRequestDedupKey(url, options), async () => {
     const response = await kyInstance(url, requestOptions)
     return parseApiResponse<T>(response, responseType)

@@ -1,6 +1,7 @@
 <template>
   <Skeleton :loading="loading">
     <Card
+      class="page-enter page-enter--2"
       title="资源概览"
       icon="i-lucide:gauge"
       description="核心资源、任务与应用概况"

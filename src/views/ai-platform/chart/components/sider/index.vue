@@ -1,60 +1,59 @@
 <template>
   <aside
     ref="siderRef"
-    class="relative h-full min-h-0 shrink-0 flex flex-col overflow-hidden border-0 b-r-1-regular bg-container transition-[width,min-width,max-height] duration-200 ease-[var(--w-motion-ease-enter)] will-change-[width] max-xl:(h-auto max-h-260 w-full min-w-0 border-r-0 border-b-1) max-md:max-h-230"
+    class="agent-sider relative h-full min-h-0 shrink-0 flex flex-col overflow-hidden border-0 b-r-1-muted transition-[width,min-width,max-height] duration-200 ease-[var(--w-motion-ease-enter)] will-change-[width] max-xl:(h-auto w-full min-w-0 border-r-0 b-b-1-muted)"
     :class="
       collapsed
-        ? 'w-72 min-w-72 max-xl:max-h-56'
-        : 'w-320 min-w-320 max-2xl:(w-300 min-w-300)'
+        ? 'w-60 min-w-60 max-xl:max-h-56'
+        : 'w-284 min-w-284 max-2xl:(w-268 min-w-268) max-xl:max-h-250 max-md:max-h-220'
     "
     :style="asideStyle"
   >
     <Header v-model:collapsed="collapsed" @create="emits('create')" />
+
     <div
-      class="overflow-hidden px-10 transition-[max-height,opacity,padding] duration-100 ease-[var(--w-motion-ease-enter)]"
+      class="overflow-hidden px-12 transition-[max-height,opacity,padding] duration-150 ease-[var(--w-motion-ease-enter)]"
       :class="
         collapsed
           ? 'max-h-0 pb-0 opacity-0 pointer-events-none'
-          : 'max-h-94 pb-8 opacity-100'
+          : 'max-h-96 pb-8 opacity-100'
       "
       :aria-hidden="collapsed"
       :inert="collapsed"
     >
-      <a-input v-model:value="keyword" allow-clear placeholder="搜索会话">
+      <a-input
+        v-model:value="keyword"
+        allow-clear
+        placeholder="搜索对话"
+        aria-label="搜索对话"
+      >
         <template #prefix>
           <Icon name="i-lucide:search" :size="14" class="text-muted" />
         </template>
       </a-input>
 
       <div class="mt-8">
-        <a-segmented
-          v-model:value="activeView"
-          :options="viewOptions"
-          block
-          size="large"
-        >
+        <a-segmented v-model:value="activeView" :options="viewOptions" block>
           <template #labelRender="{ value }">
-            <div class="flex-center gap-4 transition-colors duration-100">
-              <Icon
-                :name="getViewOption(value).iconName"
-                :size="13"
-                class="shrink-0 transition-colors duration-100"
-                :class="activeView === value ? 'text-primary' : ''"
-              />
+            <span
+              class="inline-flex items-center justify-center gap-4 text-12px"
+            >
               <span class="truncate">{{ getViewOption(value).label }}</span>
               <span
-                class="min-w-16 rounded-full bg-muted px-4 text-10px text-muted leading-16px transition-[background-color,color] duration-100"
+                v-if="getViewOption(value).count > 0"
+                class="text-11px tabular-nums"
                 :class="
-                  activeView === value ? 'bg-primary/10 text-primary' : ''
+                  activeView === value ? 'text-primary font-600' : 'text-muted'
                 "
               >
                 {{ getViewOption(value).count }}
               </span>
-            </div>
+            </span>
           </template>
         </a-segmented>
       </div>
     </div>
+
     <List
       :items="filteredItems"
       :active-id="activeId"
@@ -65,7 +64,7 @@
       @archive="emits('archive', $event)"
       @delete="emits('delete', $event)"
       @pin="emits('pin', $event)"
-      @rename="emits('rename', $event)"
+      @rename="(id, title) => emits('rename', id, title)"
     />
 
     <div
@@ -79,7 +78,7 @@
       @dblclick="handleResizeReset"
     >
       <span
-        class="h-full w-2 bg-transparent transition-colors duration-100 group-hover:bg-primary"
+        class="h-full w-2 bg-transparent transition-colors duration-100 group-hover:bg-primary/60"
         :class="isResizing ? 'bg-primary' : ''"
       />
     </div>
@@ -102,8 +101,8 @@ const collapsed = shallowRef(false)
 const keyword = shallowRef('')
 type SiderView = 'all' | 'pinned' | 'archived'
 
-const SIDER_MIN_WIDTH = 240
-const SIDER_MAX_WIDTH = 480
+const SIDER_MIN_WIDTH = 228
+const SIDER_MAX_WIDTH = 420
 
 const siderRef = useTemplateRef<HTMLElement>('siderRef')
 const siderWidth = shallowRef(0)
@@ -184,23 +183,22 @@ const viewCounts = computed(() =>
   )
 )
 
-const viewOptions = computed(() => [
+const viewOptions = computed<
+  Array<{ value: SiderView; label: string; count: number }>
+>(() => [
   {
     value: 'all',
     label: '全部',
-    iconName: 'i-lucide:message-square',
     count: viewCounts.value.all,
   },
   {
     value: 'pinned',
     label: '置顶',
-    iconName: 'i-lucide:pin',
     count: viewCounts.value.pinned,
   },
   {
     value: 'archived',
     label: '归档',
-    iconName: 'i-lucide:archive',
     count: viewCounts.value.archived,
   },
 ])
@@ -213,17 +211,17 @@ function getViewOption(value: string | number) {
 }
 
 const emptyText = computed(() => {
-  if (keyword.value.trim()) return '没有匹配的会话'
-  if (activeView.value === 'pinned') return '暂无置顶会话'
-  if (activeView.value === 'archived') return '暂无归档会话'
-  return '暂无会话记录'
+  if (keyword.value.trim()) return '没有匹配的对话'
+  if (activeView.value === 'pinned') return '暂无置顶对话'
+  if (activeView.value === 'archived') return '暂无归档对话'
+  return '暂无对话记录'
 })
 
 const emptyHint = computed(() => {
   if (keyword.value.trim()) return '换个关键词试试'
   return activeView.value === 'archived'
-    ? '归档的会话会显示在这里'
-    : '点击上方按钮开始新会话'
+    ? '归档的对话会收纳在这里'
+    : '点击「新对话」开启新的 Agent 任务'
 })
 
 const filteredItems = computed(() => {
@@ -245,3 +243,9 @@ const filteredItems = computed(() => {
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
 })
 </script>
+
+<style scoped>
+.agent-sider {
+  background-color: rgb(var(--w-bg-secondary) / 70%);
+}
+</style>

@@ -22,11 +22,10 @@ export function createPieOption(
         center: ['50%', '44%'],
         data: rows.map((item) => ({ name: item.label, value: item.value })),
         itemStyle: {
-          borderColor: 'transparent',
           borderRadius: 6,
-          borderWidth: 2,
         },
         label: { color: context.getColor('secondaryText'), formatter: '{b}' },
+        padAngle: 3,
         radius: ['48%', '70%'],
         type: 'pie',
       },

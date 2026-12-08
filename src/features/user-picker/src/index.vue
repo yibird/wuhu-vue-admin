@@ -53,7 +53,7 @@
 </template>
 
 <script lang="ts" setup>
-import { loadPinyinMatch, matchesOption } from '@/utils'
+import { usePinyinSearch } from '@/hooks'
 import type { UserPickerProps, UserPickerOption } from './types'
 
 const props = withDefaults(defineProps<UserPickerProps>(), {
@@ -79,18 +79,15 @@ function getAvatarClass(option?: UserPickerOption) {
   return option?.avatarClass ?? 'bg-secondary text-secondary'
 }
 
+const { preload: preloadPinyinMatch, matchValues } = usePinyinSearch()
+
 function filterOption(inputValue: string, option?: UserPickerOption) {
-  return matchesOption(
+  return matchValues(
     inputValue,
     option?.label,
     option?.role,
     option?.department,
     option?.email
   )
-}
-
-/** 展开下拉即预热拼音匹配库,过滤是同步回调,首个关键词不该漏掉拼音命中 */
-function preloadPinyinMatch() {
-  void loadPinyinMatch()
 }
 </script>

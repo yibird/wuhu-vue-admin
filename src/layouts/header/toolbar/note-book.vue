@@ -3,7 +3,6 @@
     <button
       type="button"
       class="w-layout-toolbar-item max-sm:hidden"
-      data-motion="tilt"
       @click="show = true"
     >
       <Icon name="i-lucide:book-marked" :size="20" />

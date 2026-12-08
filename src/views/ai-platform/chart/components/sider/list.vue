@@ -1,142 +1,240 @@
 <template>
-  <div class="min-h-0 flex-1 w-full h-full overflow-x-hidden overflow-y-auto">
+  <div
+    class="min-h-0 flex-1 w-full h-full overflow-x-hidden overflow-y-auto"
+    :class="{ 'max-xl:hidden': collapsed }"
+  >
     <Transition name="fade" mode="out-in">
       <div
         v-if="!collapsed && items.length === 0"
         key="empty"
-        class="min-h-220 flex flex-col items-center justify-center gap-8 p-24 text-center text-secondary"
+        class="min-h-220 flex flex-col items-center justify-center gap-8 px-20 py-28 text-center text-secondary"
       >
         <span
-          class="size-48 flex items-center justify-center rounded-full bg-muted text-muted"
+          class="size-42 flex items-center justify-center rounded-8 bg-container text-muted shadow-xs"
         >
-          <Icon name="i-lucide:messages-square" :size="24" />
+          <Icon name="i-lucide:messages-square" :size="20" />
         </span>
-        <strong class="text-sm text-main">{{ emptyText }}</strong>
-        <span class="text-xs">{{ emptyHint }}</span>
+        <strong class="mt-2 text-13px text-main font-600">{{
+          emptyText
+        }}</strong>
+        <span class="text-12px text-muted">{{ emptyHint }}</span>
       </div>
 
-      <TransitionGroup
-        v-else-if="items.length > 0"
-        key="list"
-        name="fade-scale"
-        tag="div"
-        class="conversation-list relative flex flex-col gap-6 px-8 pb-10 pt-4 max-lg:grid max-lg:grid-cols-[repeat(3,minmax(210px,1fr))] max-lg:overflow-x-auto max-sm:grid-cols-[repeat(3,minmax(196px,1fr))] max-sm:p-10"
-        leave-active-class="conversation-list-leave-active fade-scale-leave-active"
-        move-class="list-move"
+      <div
+        v-else-if="collapsed && items.length > 0"
+        key="collapsed-list"
+        class="flex flex-col items-center gap-6 px-8 pb-12 pt-4"
       >
-        <div
+        <button
           v-for="item in items"
           :key="item.id"
-          class="conversation-list-item min-w-0"
+          type="button"
+          class="relative size-36 flex items-center justify-center rounded-6 border-0 cursor-pointer transition-colors duration-150"
+          :class="
+            item.id === activeId
+              ? 'bg-selected text-primary'
+              : 'bg-transparent text-secondary hover:(bg-hover text-main)'
+          "
+          :title="item.title"
+          :aria-current="item.id === activeId ? 'true' : undefined"
+          @click="emits('change', item.id)"
         >
-          <article
-            class="group conversation-card relative min-h-48 w-full min-w-0 overflow-hidden rounded-8 b-1-transparent bg-container text-regular hover:(border-main shadow-xs) focus-within:(border-primary/35 bg-hover ring-2 ring-primary/8)"
-            :class="
-              item.id === activeId
-                ? 'border-primary/25! bg-selected! text-main'
-                : ''
-            "
-          >
-            <button
-              type="button"
-              class="min-h-48 w-full min-w-0 flex items-center border-0 bg-transparent text-left text-regular outline-none cursor-pointer"
-              :class="collapsed ? 'h-48 justify-center p-6' : 'px-10 py-8'"
-              :title="item.title"
-              :aria-current="item.id === activeId ? 'true' : undefined"
-              @click="emits('change', item.id)"
-            >
-              <span
-                class="min-w-0 w-full flex"
-                :class="
-                  collapsed
-                    ? 'items-center justify-center'
-                    : 'items-start justify-start gap-8'
-                "
-              >
-                <span
-                  class="size-28 flex shrink-0 items-center justify-center rounded-7 bg-muted text-muted transition-[background-color,color,transform] duration-100 ease-[var(--w-motion-ease-enter)] group-hover:scale-105"
-                  :class="
-                    item.id === activeId ? 'bg-primary/12 text-primary' : ''
-                  "
-                >
-                  <Icon name="i-lucide:message-square" :size="15" />
-                </span>
+          <Icon
+            :name="item.pinned ? 'i-lucide:pin' : 'i-lucide:message-square'"
+            :size="16"
+          />
+          <span
+            v-if="item.status === 'running'"
+            class="absolute right-5 top-5 size-6 rounded-full bg-primary animate-pulse"
+          />
+        </button>
+      </div>
 
-                <span
-                  class="min-w-0 flex-1 flex-col gap-4 overflow-hidden transition-[max-width,opacity,transform] duration-100 ease-[var(--w-motion-ease-enter)]"
-                  :class="
-                    collapsed
-                      ? 'hidden max-h-0 max-w-0 translate-x-4 opacity-0 pointer-events-none'
-                      : 'flex max-h-96 max-w-256 translate-x-0 opacity-100'
-                  "
-                  :aria-hidden="collapsed"
-                  :inert="collapsed"
-                >
-                  <span class="min-w-0 flex items-center gap-5 pr-30">
-                    <Icon
-                      v-if="item.pinned"
-                      name="i-lucide:pin"
-                      :size="12"
-                      class="shrink-0 text-primary"
+      <div
+        v-else-if="items.length > 0"
+        key="expanded-list"
+        class="box-border w-full flex flex-col gap-12 px-10 pb-14 pt-4 max-xl:px-12"
+      >
+        <section
+          v-for="group in groupedItems"
+          :key="group.key"
+          class="min-w-0 w-full flex flex-col gap-3"
+        >
+          <button
+            v-if="group.label"
+            type="button"
+            class="box-border w-full flex items-center justify-between gap-6 rounded-6 border-0 bg-transparent px-8 py-5 text-left text-13px text-secondary font-600 cursor-pointer transition-colors hover:(bg-hover/60 text-main)"
+            :aria-expanded="!isGroupCollapsed(group.key)"
+            @click="toggleGroup(group.key)"
+          >
+            <span class="inline-flex items-center gap-6">
+              <Icon
+                v-if="group.icon"
+                :name="group.icon"
+                :size="14"
+                class="text-muted"
+              />
+              <span>{{ group.label }}</span>
+              <span class="text-12px text-muted font-500 tabular-nums">
+                {{ group.items.length }}
+              </span>
+            </span>
+            <Icon
+              name="i-lucide:chevron-down"
+              :size="15"
+              class="text-muted transition-transform duration-150"
+              :class="{ '-rotate-90': isGroupCollapsed(group.key) }"
+            />
+          </button>
+
+          <TransitionGroup
+            v-if="!group.label || !isGroupCollapsed(group.key)"
+            name="fade-scale"
+            tag="div"
+            class="conversation-list relative min-w-0 w-full flex flex-col gap-2 max-xl:(grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-6)"
+            leave-active-class="conversation-list-leave-active fade-scale-leave-active"
+            move-class="list-move"
+          >
+            <div
+              v-for="item in group.items"
+              :key="item.id"
+              class="conversation-list-item min-w-0 w-full"
+            >
+              <article
+                class="group box-border w-full min-w-0 flex items-center gap-4 overflow-hidden rounded-6 transition-colors duration-150"
+                :class="[
+                  editingId === item.id
+                    ? 'h-38 bg-container px-6 ring-1 ring-primary/35'
+                    : 'pr-6',
+                  editingId === item.id
+                    ? ''
+                    : item.id === activeId
+                      ? 'bg-selected text-primary'
+                      : 'bg-transparent text-regular hover:bg-hover',
+                ]"
+              >
+                <template v-if="editingId === item.id">
+                  <a-input
+                    :ref="bindRenameInput"
+                    v-model:value="editingTitle"
+                    size="small"
+                    class="min-w-0 flex-1"
+                    placeholder="请输入会话名称"
+                    aria-label="重命名会话"
+                    @press-enter="saveRename"
+                    @keydown.esc.prevent="cancelRename"
+                    @blur="handleRenameBlur"
+                  />
+                  <div class="shrink-0 flex items-center gap-2">
+                    <button
+                      type="button"
+                      class="size-22 inline-flex items-center justify-center rounded-5 border-0 bg-primary text-white cursor-pointer transition-opacity hover:opacity-90 disabled:(cursor-not-allowed opacity-40)"
+                      :disabled="!editingTitle.trim()"
+                      title="保存"
+                      aria-label="保存名称"
+                      @mousedown.prevent
+                      @click="saveRename"
+                    >
+                      <Icon name="i-lucide:check" :size="12" />
+                    </button>
+                    <button
+                      type="button"
+                      class="size-22 inline-flex items-center justify-center rounded-5 border-0 bg-muted text-secondary cursor-pointer transition-colors hover:(bg-hover text-main)"
+                      title="取消"
+                      aria-label="取消重命名"
+                      @mousedown.prevent
+                      @click="cancelRename"
+                    >
+                      <Icon name="i-lucide:x" :size="12" />
+                    </button>
+                  </div>
+                </template>
+
+                <template v-else>
+                  <button
+                    type="button"
+                    class="box-border h-38 min-w-0 flex-1 flex items-center gap-6 overflow-hidden border-0 bg-transparent pl-10 pr-4 text-left outline-none cursor-pointer"
+                    :title="item.title"
+                    :aria-current="item.id === activeId ? 'true' : undefined"
+                    @click="emits('change', item.id)"
+                    @dblclick.stop="startRename(item)"
+                  >
+                    <span
+                      v-if="item.status === 'running'"
+                      class="size-6 shrink-0 rounded-full bg-primary animate-pulse"
+                      title="运行中"
                     />
-                    <strong
-                      class="min-w-0 truncate text-sm text-main font-600 leading-20px"
-                      :title="item.title"
+                    <span
+                      v-else-if="item.status === 'paused'"
+                      class="size-6 shrink-0 rounded-full bg-warning"
+                      title="已暂停"
+                    />
+
+                    <span
+                      class="min-w-0 flex-1 truncate text-13px leading-20px"
+                      :class="
+                        item.id === activeId
+                          ? 'text-primary font-600'
+                          : 'text-main font-400'
+                      "
                     >
                       {{ item.title }}
-                    </strong>
-                    <span
-                      v-if="item.tag"
-                      class="shrink-0 rounded-4 bg-muted px-5 text-10px text-secondary leading-16px"
-                    >
-                      {{ item.tag }}
                     </span>
-                  </span>
-                  <span
-                    v-if="item.description"
-                    class="truncate text-xs text-secondary leading-18px"
-                    :title="item.description"
-                  >
-                    {{ item.description }}
-                  </span>
-                  <span
-                    class="min-w-0 flex items-center justify-between gap-8 text-11px text-muted leading-16px"
-                  >
-                    <span class="min-w-0 truncate">{{ metaText(item) }}</span>
-                    <span
-                      class="shrink-0 inline-flex items-center gap-4"
-                      :title="statusLabel(item)"
+                  </button>
+
+                  <div class="shrink-0 flex items-center gap-2">
+                    <button
+                      type="button"
+                      class="size-24 inline-flex items-center justify-center rounded-5 border-0 bg-transparent p-0 cursor-pointer transition-[opacity,background-color,color] duration-150"
+                      :class="[
+                        item.pinned
+                          ? 'opacity-100 text-primary hover:bg-primary/12'
+                          : item.id === activeId
+                            ? 'opacity-0 text-primary/75 group-focus-within:opacity-100 group-hover:opacity-100 hover:(bg-primary/12 text-primary)'
+                            : 'opacity-0 text-muted group-focus-within:opacity-100 group-hover:opacity-100 hover:(bg-container text-main)',
+                      ]"
+                      :title="item.pinned ? '取消置顶' : '置顶会话'"
+                      :aria-label="
+                        item.pinned
+                          ? `取消置顶${item.title}`
+                          : `置顶${item.title}`
+                      "
+                      @click.stop="emits('pin', item.id)"
                     >
-                      <span
-                        class="size-5 rounded-full"
-                        :class="statusClass(item)"
+                      <Icon
+                        :name="
+                          item.pinned ? 'i-lucide:pin-off' : 'i-lucide:pin'
+                        "
+                        :size="13"
                       />
-                      <span class="text-secondary">{{
-                        statusLabel(item)
-                      }}</span>
-                    </span>
-                  </span>
-                </span>
-              </span>
-            </button>
-            <div
-              v-if="!collapsed"
-              class="absolute right-7 top-7 translate-x-4 flex items-center rounded-6 bg-container/92 p-1 opacity-0 shadow-xs backdrop-blur-6 transition-[opacity,transform] duration-100 ease-[var(--w-motion-ease-enter)] group-focus-within:(translate-x-0 opacity-100) group-hover:(translate-x-0 opacity-100)"
-            >
-              <a-dropdown :trigger="['click']" :menu="getActionMenu(item)">
-                <button
-                  type="button"
-                  class="size-22 inline-flex items-center justify-center rounded-5 border-0 bg-transparent p-0 text-muted cursor-pointer transition-[background-color,color,transform] duration-100 hover:(bg-white text-main -translate-y-1) focus-visible:(bg-white text-main outline-none) active:(translate-y-0 scale-90)"
-                  :aria-label="`更多${item.title}操作`"
-                  title="更多操作"
-                >
-                  <Icon name="i-lucide:more-horizontal" :size="14" />
-                </button>
-              </a-dropdown>
+                    </button>
+
+                    <a-dropdown
+                      :trigger="['click']"
+                      :menu="getActionMenu(item)"
+                    >
+                      <button
+                        type="button"
+                        class="size-24 inline-flex items-center justify-center rounded-5 border-0 bg-transparent p-0 cursor-pointer transition-[opacity,background-color,color] duration-150"
+                        :class="
+                          item.id === activeId
+                            ? 'text-primary/80 opacity-85 hover:(bg-primary/12 text-primary opacity-100)'
+                            : 'text-secondary opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:(bg-container text-main)'
+                        "
+                        :aria-label="`更多${item.title}操作`"
+                        title="更多操作"
+                        @click.stop
+                      >
+                        <Icon name="i-lucide:ellipsis" :size="14" />
+                      </button>
+                    </a-dropdown>
+                  </div>
+                </template>
+              </article>
             </div>
-          </article>
-        </div>
-      </TransitionGroup>
+          </TransitionGroup>
+        </section>
+      </div>
     </Transition>
   </div>
 </template>
@@ -144,9 +242,9 @@
 <script setup lang="ts">
 import type { MenuProps } from 'antdv-next'
 import { renderIcon } from '@/utils'
-import type { AgentStatus, ChatItem, ListEmits, ListProps } from '../types'
+import type { ChatItem, ListEmits, ListProps } from '../types'
 
-withDefaults(defineProps<ListProps>(), {
+const props = withDefaults(defineProps<ListProps>(), {
   items: () => [],
   activeId: '',
   collapsed: false,
@@ -156,51 +254,111 @@ withDefaults(defineProps<ListProps>(), {
 
 const emits = defineEmits<ListEmits>()
 
-const statusMap: Record<AgentStatus, { label: string; class: string }> = {
-  ready: {
-    label: '待命',
-    class: 'bg-success',
-  },
-  running: {
-    label: '运行中',
-    class: 'bg-primary',
-  },
-  paused: {
-    label: '暂停',
-    class: 'bg-warning',
-  },
-}
-
 type ChatActionKey = 'archive' | 'delete' | 'pin' | 'rename'
 
-function getStatus(item: ChatItem) {
-  return statusMap[item.status ?? 'ready']
+interface ChatGroup {
+  key: string
+  label?: string
+  icon?: string
+  items: ChatItem[]
 }
 
-function statusLabel(item: ChatItem) {
-  return getStatus(item).label
+const collapsedGroups = shallowRef<Record<string, boolean>>({})
+const editingId = shallowRef('')
+const editingTitle = shallowRef('')
+let renameInputRef: { focus?: () => void; select?: () => void } | null = null
+let focusFrame = 0
+
+function bindRenameInput(el: unknown) {
+  renameInputRef =
+    el && typeof el === 'object'
+      ? (el as { focus?: () => void; select?: () => void })
+      : null
 }
 
-function statusClass(item: ChatItem) {
-  return getStatus(item).class
+function startRename(item: ChatItem) {
+  editingId.value = item.id
+  editingTitle.value = item.title
+  nextTick(() => {
+    window.cancelAnimationFrame(focusFrame)
+    focusFrame = window.requestAnimationFrame(() => {
+      renameInputRef?.focus?.()
+      renameInputRef?.select?.()
+    })
+  })
 }
 
-/**
- * 卡片底部的时间与消息条数文案
- *
- * @param item 会话项
- */
-function metaText(item: ChatItem) {
-  const parts = [item.updateTime ?? item.createTime]
-  if (typeof item.messages === 'number') parts.push(`${item.messages} 条消息`)
-  return parts.filter(Boolean).join(' · ')
+function cancelRename() {
+  editingId.value = ''
+  editingTitle.value = ''
+}
+
+function saveRename() {
+  const id = editingId.value
+  const nextTitle = editingTitle.value.trim()
+  cancelRename()
+  if (id && nextTitle) {
+    emits('rename', id, nextTitle)
+  }
+}
+
+function handleRenameBlur() {
+  if (!editingId.value) return
+  saveRename()
+}
+
+watch(
+  () => [props.collapsed, props.items],
+  () => {
+    if (
+      props.collapsed ||
+      (editingId.value &&
+        !props.items.some((item) => item.id === editingId.value))
+    ) {
+      cancelRename()
+    }
+  }
+)
+
+onBeforeUnmount(() => {
+  window.cancelAnimationFrame(focusFrame)
+})
+
+const groupedItems = computed<ChatGroup[]>(() => {
+  const pinned = props.items.filter((item) => item.pinned && !item.archived)
+  const regular = props.items.filter((item) => !item.pinned || item.archived)
+
+  if (pinned.length > 0 && regular.length > 0) {
+    return [
+      { key: 'pinned', label: '置顶', icon: 'i-lucide:pin', items: pinned },
+      {
+        key: 'recent',
+        label: '近期对话',
+        icon: 'i-lucide:clock-3',
+        items: regular,
+      },
+    ]
+  }
+
+  return [{ key: 'default', items: props.items }]
+})
+
+function isGroupCollapsed(key: string) {
+  return Boolean(collapsedGroups.value[key])
+}
+
+function toggleGroup(key: string) {
+  collapsedGroups.value = {
+    ...collapsedGroups.value,
+    [key]: !collapsedGroups.value[key],
+  }
 }
 
 function getActionMenu(item: ChatItem) {
   const items: MenuProps['items'] = [
     {
       key: 'pin',
-      label: item.pinned ? '取消置顶' : '置顶',
+      label: item.pinned ? '取消置顶' : '置顶会话',
       icon: renderIcon(item.pinned ? 'i-lucide:pin-off' : 'i-lucide:pin'),
     },
     {
@@ -210,7 +368,7 @@ function getActionMenu(item: ChatItem) {
     },
     {
       key: 'archive',
-      label: item.archived ? '恢复会话' : '归档',
+      label: item.archived ? '恢复会话' : '归档会话',
       icon: renderIcon(
         item.archived ? 'i-lucide:archive-restore' : 'i-lucide:archive'
       ),
@@ -228,52 +386,31 @@ function getActionMenu(item: ChatItem) {
     items,
     onClick: ({ key }: { key: string | number }) => {
       const action = String(key)
-      if (
-        action === 'archive' ||
-        action === 'delete' ||
-        action === 'pin' ||
-        action === 'rename'
-      ) {
+      if (action === 'rename') {
+        startRename(item)
+        return
+      }
+      if (action === 'archive' || action === 'delete' || action === 'pin') {
         handleAction(action, item.id)
       }
     },
   }
 }
 
-function handleAction(action: ChatActionKey, id: string) {
-  ;(emits as (e: ChatActionKey, id: string) => void)(action, id)
+function handleAction(action: Exclude<ChatActionKey, 'rename'>, id: string) {
+  ;(emits as (e: Exclude<ChatActionKey, 'rename'>, id: string) => void)(
+    action,
+    id
+  )
 }
 </script>
 
 <style scoped>
-.conversation-card {
-  transition:
-    background-color 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    border-color 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    color 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    scale 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.conversation-card:active {
-  scale: 0.98;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .conversation-card {
-    transition: none;
-  }
-
-  .conversation-card:active {
-    scale: 1;
-  }
-}
-
-@media (width >= 1025px) {
+@media (width >= 1280px) {
   .conversation-list-leave-active {
     position: absolute;
-    right: 8px;
-    left: 8px;
+    right: 0;
+    left: 0;
     z-index: 1;
     pointer-events: none;
   }

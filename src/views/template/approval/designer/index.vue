@@ -24,18 +24,75 @@
             基础信息、表单设计、流程设计和扩展配置会随审批流一起保存
           </p>
         </div>
-        <a-button @click="schemaOpen = true">
-          <template #icon><Icon name="i-lucide:braces" /></template>
-          Schema
-        </a-button>
-        <a-button :loading="saveBusy" @click="handleSave">
-          <template #icon><Icon name="i-lucide:save" /></template>
-          保存草稿
-        </a-button>
-        <a-button type="primary" :loading="publishBusy" @click="handlePublish">
-          <template #icon><Icon name="i-lucide:rocket" /></template>
-          发布
-        </a-button>
+        <div class="flex flex-wrap items-center gap-8">
+          <a-select
+            :value="currentVersionId"
+            :options="versionOptions"
+            :loading="versionsLoading"
+            :disabled="!versions.length"
+            :placeholder="versions.length ? '选择历史版本' : '保存后生成版本'"
+            class="w-210"
+            :popup-match-select-width="280"
+            @change="handleSelectVersion"
+          >
+            <template #prefix>
+              <Icon name="i-lucide:history" :size="14" class="text-secondary" />
+            </template>
+            <template #optionRender="{ option }">
+              <div class="flex flex-col gap-2 py-2">
+                <div class="flex items-center justify-between gap-6">
+                  <div class="flex items-center gap-6 min-w-0">
+                    <span class="truncate text-13px text-main font-600">
+                      {{ option.data.version }}
+                    </span>
+                    <a-tag
+                      :color="
+                        option.data.kind === 'published' ? 'success' : 'default'
+                      "
+                      class="m-0!"
+                    >
+                      {{ option.data.kind === 'published' ? '已发布' : '草稿' }}
+                    </a-tag>
+                  </div>
+                  <span class="shrink-0 text-11px text-muted tabular-nums">
+                    {{ formatVersionTime(option.data.savedAt) }}
+                  </span>
+                </div>
+                <span
+                  v-if="option.data.remark"
+                  class="truncate text-11px text-secondary"
+                >
+                  {{ option.data.remark }}
+                </span>
+              </div>
+            </template>
+          </a-select>
+
+          <a-button
+            :loading="saveBusyMode === 'save'"
+            :disabled="saveBusyMode === 'draft'"
+            @click="handleSave('save')"
+          >
+            <template #icon><Icon name="i-lucide:save" /></template>
+            保存
+          </a-button>
+          <a-button
+            :loading="saveBusyMode === 'draft'"
+            :disabled="saveBusyMode === 'save'"
+            @click="handleSave('draft')"
+          >
+            <template #icon><Icon name="i-lucide:file-pen-line" /></template>
+            保存草稿
+          </a-button>
+          <a-button
+            type="primary"
+            :loading="publishBusy"
+            @click="openPublishModal"
+          >
+            <template #icon><Icon name="i-lucide:rocket" /></template>
+            发布
+          </a-button>
+        </div>
       </header>
 
       <div class="flex-none b-b-1-secondary bg-container px-14 py-10">
@@ -49,7 +106,9 @@
 
       <main
         class="min-h-0 flex-1 p-12 sm:p-16"
-        :class="step === 2 ? 'overflow-hidden' : 'overflow-y-auto'"
+        :class="
+          step === 1 || step === 2 ? 'overflow-hidden' : 'overflow-y-auto'
+        "
       >
         <a-spin :spinning="loading" class="h-full min-h-0">
           <BasicInfoStep
@@ -57,14 +116,16 @@
             :schema="schema"
             :category-id="categoryId"
             :categories="categories"
-            @update:schema="applySchema"
+            @update:schema="schema = $event"
             @update:category-id="categoryId = $event"
           />
 
           <FormDesignStep
             v-show="step === 1"
+            :active="step === 1 && !schemaOpen && !publishOpen"
             :schema="schema"
-            @update:schema="applySchema"
+            @update:schema="schema = $event"
+            @open-schema="schemaOpen = true"
           />
 
           <FlowDesignStep
@@ -72,14 +133,14 @@
             :schema="schema"
             :templates="templates"
             :users="users"
-            @update:schema="applySchema"
+            @update:schema="schema = $event"
           />
 
           <ExtensionStep
             v-show="step === 3"
             :schema="schema"
             :users="users"
-            @update:schema="applySchema"
+            @update:schema="schema = $event"
           />
         </a-spin>
       </main>
@@ -100,37 +161,63 @@
             v-else
             type="primary"
             :loading="publishBusy"
-            @click="handlePublish"
+            @click="openPublishModal"
           >
             发布审批流
           </a-button>
         </div>
       </footer>
 
-      <SchemaModal v-model:open="schemaOpen" :schema="schema" />
+      <SchemaModal
+        v-model:open="schemaOpen"
+        :schema="schema"
+        @apply-form-schema="handleImportFormSchema"
+      />
+
+      <PublishModal
+        v-model:open="publishOpen"
+        :schema="schema"
+        :categories="categories"
+        :category-id="categoryId"
+        :versions="versions"
+        :field-count="formFieldCount"
+        :rule-count="formRuleCount"
+        :node-count="flowNodeCount"
+        :confirm-loading="publishBusy"
+        @confirm="handleConfirmPublish"
+      />
     </div>
   </View>
 </template>
 
 <script setup lang="ts">
 import { message } from 'antdv-next'
+import dayjs from 'dayjs'
+import { cloneDeep } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@/components/icon'
 import {
   collectNodes,
-  createDefaultApprovalExtensions,
   createEmptyApprovalSchema,
   validateApprovalWorkflow,
 } from '@/components/approval-designer'
 import type {
+  ApprovalFormSchema,
   ApprovalUserRef,
   ApprovalWorkflowSchema,
 } from '@/components/approval-designer'
 import {
+  collectAllNodes,
+  createDefaultFormConfig,
+  extractApprovalFormFields,
+  validateFormSchema,
+} from './components/form-designer/schema'
+import {
   createApprovalDefinitionApi,
   getApprovalCategoryListApi,
   getApprovalDefinitionRecordApi,
+  getApprovalDefinitionVersionsApi,
   getDeptPageListApi,
   getUserPageListApi,
   publishApprovalDefinitionApi,
@@ -143,10 +230,12 @@ import {
   ExtensionStep,
   FlowDesignStep,
   FormDesignStep,
+  PublishModal,
   SchemaModal,
 } from './components'
+import type { PublishApprovalPayload } from './components'
 import { approvalDesignerTemplates } from './data'
-import type { ApprovalDefinitionResp } from '@/apis'
+import type { ApprovalDefinitionResp, ApprovalDefinitionVersion } from '@/apis'
 
 const route = useRoute()
 const router = useRouter()
@@ -159,9 +248,13 @@ const schema = shallowRef<ApprovalWorkflowSchema>(createEmptyApprovalSchema())
 const editingId = shallowRef<string>()
 const categoryId = shallowRef<string>()
 const loading = shallowRef(false)
-const saveBusy = shallowRef(false)
+const saveBusyMode = shallowRef<'save' | 'draft' | null>(null)
 const publishBusy = shallowRef(false)
 const schemaOpen = shallowRef(false)
+const publishOpen = shallowRef(false)
+const versions = shallowRef<ApprovalDefinitionVersion[]>([])
+const versionsLoading = shallowRef(false)
+const currentVersionId = shallowRef<string>()
 const templates = approvalDesignerTemplates
 
 const stepItems = [
@@ -213,18 +306,11 @@ const basicErrors = computed(() => {
   return errors
 })
 
-const formErrors = computed(() => {
-  const errors: string[] = []
-  const fields = schema.value.formFields
-  if (fields.length === 0) errors.push('请至少添加一个表单字段')
-  if (fields.some((field) => !field.label.trim())) {
-    errors.push('存在未命名的表单字段')
-  }
-  const keys = fields.map((field) => field.key.trim())
-  if (keys.some((key) => !key)) errors.push('存在未设置标识的表单字段')
-  if (new Set(keys).size !== keys.length) errors.push('表单字段标识不能重复')
-  return errors
-})
+const formErrors = computed(() =>
+  validateFormSchema(schema.value.formSchema)
+    .filter((issue) => issue.level === 'error')
+    .map((issue) => issue.title)
+)
 
 const flowValidation = computed(() =>
   validateApprovalWorkflow(schema.value, collectNodes(schema.value.nodes))
@@ -233,6 +319,55 @@ const flowValidation = computed(() =>
 const flowErrors = computed(() =>
   flowValidation.value.issues.filter((issue) => issue.level === 'error')
 )
+
+const formFieldCount = computed(
+  () => collectAllNodes(schema.value.formSchema?.fields ?? []).length
+)
+const formRuleCount = computed(
+  () => schema.value.formSchema?.rules?.length ?? 0
+)
+const flowNodeCount = computed(() => collectNodes(schema.value.nodes).length)
+
+const versionOptions = computed(() =>
+  versions.value.map((item) => ({
+    label: `${item.version} · ${item.kind === 'published' ? '已发布' : '草稿'}`,
+    value: item.id,
+    version: item.version,
+    kind: item.kind,
+    savedAt: item.savedAt,
+    remark: item.remark,
+  }))
+)
+
+function formatVersionTime(iso: string) {
+  const parsed = dayjs(iso)
+  return parsed.isValid() ? parsed.format('MM-DD HH:mm') : ''
+}
+
+async function loadVersions(id: string) {
+  versionsLoading.value = true
+  try {
+    const response = await getApprovalDefinitionVersionsApi(id)
+    versions.value = response.data ?? []
+    currentVersionId.value = versions.value[0]?.id
+  } catch {
+    versions.value = []
+    currentVersionId.value = undefined
+  } finally {
+    versionsLoading.value = false
+  }
+}
+
+function handleSelectVersion(value: unknown) {
+  const targetId = typeof value === 'string' ? value : ''
+  const target = versions.value.find((item) => item.id === targetId)
+  if (!target) return
+  currentVersionId.value = target.id
+  categoryId.value = target.categoryId || categoryId.value
+  schema.value = cloneDeep(target.schema)
+  updateTabTitle(target.schema.settings.name || '未命名审批流')
+  message.success(`已切换到版本 ${target.version}，保存后将生成新版本`)
+}
 
 watch(
   categories,
@@ -251,18 +386,19 @@ watch(
     const category = value.find((item) => item.id === currentId)
     if (!category || schema.value.settings.group === category.name) return
 
-    applySchema({
+    schema.value = {
       ...schema.value,
       settings: { ...schema.value.settings, group: category.name },
-    })
+    }
   },
   { immediate: true }
 )
 
-function applySchema(next: ApprovalWorkflowSchema) {
+function handleImportFormSchema(nextFormSchema: ApprovalFormSchema) {
   schema.value = {
-    ...next,
-    extensions: next.extensions ?? createDefaultApprovalExtensions(),
+    ...schema.value,
+    formSchema: nextFormSchema,
+    formFields: extractApprovalFormFields(nextFormSchema),
   }
 }
 
@@ -270,6 +406,8 @@ async function loadDefinition() {
   if (isCreate.value) {
     editingId.value = undefined
     definition.value = undefined
+    versions.value = []
+    currentVersionId.value = undefined
     const empty = createEmptyApprovalSchema()
     schema.value = {
       ...empty,
@@ -289,7 +427,8 @@ async function loadDefinition() {
     definition.value = response.data
     editingId.value = response.data.id
     categoryId.value = response.data.categoryId
-    applySchema(structuredClone(response.data.schema) as ApprovalWorkflowSchema)
+    schema.value = cloneDeep(response.data.schema) as ApprovalWorkflowSchema
+    await loadVersions(response.data.id)
   } catch {
     message.error('审批流加载失败')
   } finally {
@@ -331,7 +470,10 @@ function updateTabTitle(title: string) {
   if (tab) tab.title = title
 }
 
-async function persist(next: ApprovalWorkflowSchema) {
+async function persist(
+  next: ApprovalWorkflowSchema,
+  options?: { recordVersion?: boolean; versionRemark?: string }
+) {
   const currentCategoryId =
     categoryId.value ?? definition.value?.categoryId ?? categories.value[0]?.id
   if (!currentCategoryId) {
@@ -354,6 +496,8 @@ async function persist(next: ApprovalWorkflowSchema) {
     },
     ownerId: userInfo.value?.id ?? '1',
     ownerName: userInfo.value?.name ?? '管理员',
+    recordVersion: options?.recordVersion ?? true,
+    versionRemark: options?.versionRemark,
   }
 
   if (editingId.value) {
@@ -370,66 +514,126 @@ function applyPersisted(
   result: { id: string; settings: ApprovalWorkflowSchema['settings'] },
   state = schema.value.settings.state
 ) {
-  applySchema({
+  schema.value = {
     ...schema.value,
     settings: {
       ...result.settings,
       id: result.id,
       state,
     },
-  })
+  }
   updateTabTitle(result.settings.name)
 }
 
-async function handleSave() {
+async function handleSave(mode: 'save' | 'draft') {
   if (basicErrors.value.length) {
     step.value = 0
     message.error(basicErrors.value[0])
     return
   }
-  if (saveBusy.value) return
+  if (saveBusyMode.value) return
 
-  saveBusy.value = true
+  const isDraft = mode === 'draft'
+  const nextSchema: ApprovalWorkflowSchema = isDraft
+    ? {
+        ...schema.value,
+        settings: { ...schema.value.settings, state: 'draft' },
+      }
+    : schema.value
+
+  saveBusyMode.value = mode
   try {
-    const result = await persist(schema.value)
-    applyPersisted(result)
-    message.success('审批流已保存')
+    const result = await persist(nextSchema, {
+      versionRemark: isDraft ? '保存草稿' : '保存版本',
+    })
+    applyPersisted(result, isDraft ? 'draft' : schema.value.settings.state)
+    await loadVersions(result.id)
+    const latest = versions.value[0]
+    if (isDraft) {
+      message.success(
+        latest ? `已保存草稿（版本 ${latest.version}）` : '草稿已保存'
+      )
+    } else {
+      message.success(
+        latest ? `已保存（版本 ${latest.version}）` : '审批流已保存'
+      )
+    }
   } catch (error) {
     message.error(
       error instanceof Error ? error.message : '保存失败，请稍后重试'
     )
   } finally {
-    saveBusy.value = false
+    saveBusyMode.value = null
   }
 }
 
-async function handlePublish() {
-  const firstInvalidStep = basicErrors.value.length
-    ? 0
-    : formErrors.value.length
-      ? 1
-      : flowErrors.value.length
-        ? 2
-        : -1
-  if (firstInvalidStep !== -1) {
-    step.value = firstInvalidStep
-    message.error(
-      firstInvalidStep === 2
-        ? (flowErrors.value[0]?.title ?? '流程设计存在阻塞问题')
-        : firstInvalidStep === 1
-          ? formErrors.value[0]
-          : basicErrors.value[0]
-    )
+function openPublishModal() {
+  if (formErrors.value.length) {
+    step.value = 1
+    message.error(formErrors.value[0])
     return
   }
+  if (flowErrors.value.length) {
+    step.value = 2
+    message.error(flowErrors.value[0]?.title ?? '流程设计存在阻塞问题')
+    return
+  }
+  publishOpen.value = true
+}
+
+async function handleConfirmPublish(payload: PublishApprovalPayload) {
   if (publishBusy.value) return
+
+  const targetCategory = categories.value.find(
+    (item) => item.id === payload.categoryId
+  )
+  categoryId.value = payload.categoryId
+
+  const nextFormSchema: ApprovalFormSchema = {
+    ...schema.value.formSchema,
+    config: {
+      ...createDefaultFormConfig(),
+      ...schema.value.formSchema?.config,
+      layout: payload.layout,
+      submitText: payload.submitText,
+      showSubmitButton: payload.showSubmitButton,
+      showResetButton: payload.showResetButton,
+    },
+  }
+
+  const nextSchema: ApprovalWorkflowSchema = {
+    ...schema.value,
+    settings: {
+      ...schema.value.settings,
+      name: payload.name,
+      group: targetCategory?.name ?? schema.value.settings.group,
+      description: payload.description,
+      version: payload.version,
+    },
+    formSchema: nextFormSchema,
+    formFields: extractApprovalFormFields(nextFormSchema),
+  }
 
   publishBusy.value = true
   try {
-    const result = await persist(schema.value)
-    await publishApprovalDefinitionApi(result.id)
-    applyPersisted(result, 'published')
-    message.success('审批流已发布')
+    schema.value = nextSchema
+    const result = await persist(nextSchema, { recordVersion: false })
+    await publishApprovalDefinitionApi({
+      id: result.id,
+      version: payload.version,
+      remark: payload.remark || undefined,
+      operatorName: userInfo.value?.name ?? '管理员',
+    })
+    applyPersisted(
+      {
+        ...result,
+        settings: { ...result.settings, version: payload.version },
+      },
+      'published'
+    )
+    await loadVersions(result.id)
+    publishOpen.value = false
+    message.success(`审批表单已发布（版本 ${payload.version}）`)
   } catch (error) {
     message.error(
       error instanceof Error ? error.message : '发布失败，请稍后重试'

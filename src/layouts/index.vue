@@ -22,7 +22,7 @@
     v-model:open="preferencesOpen"
     @close="closePreferences"
   />
-  <SearchModal v-model:open="searchOpen" />
+  <SearchModal v-if="searchOpen" v-model:open="searchOpen" />
   <LockScreenModal v-if="lockOpen" v-model:open="lockOpen" />
 </template>
 

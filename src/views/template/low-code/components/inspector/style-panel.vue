@@ -1,29 +1,28 @@
 <template>
-  <div class="grid gap-12">
+  <div class="grid gap-14">
     <div
       v-if="nodes.length > 1"
-      class="rounded-6 bg-primary/6 px-8 py-6 text-xs text-primary"
+      class="rounded-6 bg-primary/6 px-8 py-6 text-11px text-primary"
     >
       已选中 {{ nodes.length }} 个组件，以下修改将批量生效
     </div>
 
-    <section class="grid gap-8">
+    <section class="grid gap-6">
       <div class="flex-between-center">
-        <span class="text-base text-main font-600">生效范围</span>
+        <span class="text-11px text-muted font-600">响应式断点</span>
         <a-segmented
           :value="scope"
           :options="scopeOptions"
           @change="scope = String($event) as StyleScope"
         />
       </div>
-      <div v-if="scope !== 'base'" class="text-xs text-muted">
-        断点样式会在
-        {{ scope === 'tablet' ? '平板' : '移动端' }} 预览时覆盖基础样式
+      <div v-if="scope !== 'base'" class="text-11px text-muted">
+        当前编辑 {{ scope === 'tablet' ? '平板' : '移动端' }} 覆写样式
       </div>
     </section>
 
-    <section class="grid gap-8">
-      <div class="text-base text-main font-600">布局</div>
+    <section class="grid gap-8 border-0 b-t-1-secondary pt-10">
+      <div class="text-11px text-muted font-600">布局</div>
       <label v-if="single" class="lc-style-row">
         <span>布局模式</span>
         <a-select
@@ -32,7 +31,7 @@
           @change="setStyle({ layout: $event as never })"
         />
       </label>
-      <label v-if="single" class="lc-style-row">
+      <label v-if="single && baseStyle.layout === 'flex'" class="lc-style-row">
         <span>主轴方向</span>
         <a-select
           :value="baseStyle.direction as never"
@@ -41,7 +40,7 @@
           @change="setStyle({ direction: ($event as never) ?? undefined })"
         />
       </label>
-      <label v-if="single" class="lc-style-row">
+      <label v-if="single && baseStyle.layout === 'flex'" class="lc-style-row">
         <span>主轴对齐</span>
         <a-select
           :value="baseStyle.justify as never"
@@ -50,7 +49,12 @@
           @change="setStyle({ justify: ($event as never) ?? undefined })"
         />
       </label>
-      <label v-if="single" class="lc-style-row">
+      <label
+        v-if="
+          single && (baseStyle.layout === 'flex' || baseStyle.layout === 'grid')
+        "
+        class="lc-style-row"
+      >
         <span>交叉轴对齐</span>
         <a-select
           :value="baseStyle.align as never"
@@ -59,8 +63,8 @@
           @change="setStyle({ align: ($event as never) ?? undefined })"
         />
       </label>
-      <label v-if="single" class="lc-style-row">
-        <span>列数</span>
+      <label v-if="single && baseStyle.layout === 'grid'" class="lc-style-row">
+        <span>栅格列数</span>
         <a-input-number
           :value="numberOf('columns')"
           :min="1"
@@ -70,7 +74,7 @@
         />
       </label>
       <label class="lc-style-row">
-        <span>间距</span>
+        <span>子项间距</span>
         <a-input-number
           :value="numberOf('gap')"
           :min="0"
@@ -79,31 +83,35 @@
         />
       </label>
       <label v-if="single" class="lc-style-row">
-        <span>栅格跨度</span>
+        <span>栅格跨列</span>
         <a-input-number
           :value="numberOf('span')"
           :min="1"
+          :max="12"
           class="w-full"
           @change="setNumber('span', $event)"
         />
       </label>
-      <label v-if="single" class="lc-style-row is-switch">
-        <span>换行</span>
+      <label
+        v-if="single && baseStyle.layout === 'flex'"
+        class="lc-style-row is-switch"
+      >
+        <span>允许换行</span>
         <a-switch
-          :checked="!!baseStyle.wrap"
+          :checked="Boolean(baseStyle.wrap)"
           @change="setStyle({ wrap: Boolean($event) })"
         />
       </label>
     </section>
 
-    <section class="grid gap-8">
-      <div class="text-base text-main font-600">尺寸与间距</div>
+    <section class="grid gap-8 border-0 b-t-1-secondary pt-10">
+      <div class="text-11px text-muted font-600">尺寸与间距</div>
       <div class="grid grid-cols-2 gap-6">
         <label class="lc-style-cell">
           <span>宽度</span>
           <a-input
             :value="textOf('width')"
-            placeholder="auto / 100% / 240"
+            placeholder="auto / 100%"
             @change="setText('width', $event)"
           />
         </label>
@@ -111,19 +119,19 @@
           <span>高度</span>
           <a-input
             :value="textOf('height')"
-            placeholder="auto / 100% / 120"
+            placeholder="auto / 120"
             @change="setText('height', $event)"
           />
         </label>
         <label class="lc-style-cell">
-          <span>最小宽度</span>
+          <span>最小宽</span>
           <a-input
             :value="textOf('minWidth')"
             @change="setText('minWidth', $event)"
           />
         </label>
         <label class="lc-style-cell">
-          <span>最小高度</span>
+          <span>最小高</span>
           <a-input
             :value="textOf('minHeight')"
             @change="setText('minHeight', $event)"
@@ -142,19 +150,20 @@
         <span>外边距</span>
         <a-input
           :value="textOf('margin')"
+          placeholder="0px / 8px 0"
           @change="setText('margin', $event)"
         />
       </label>
     </section>
 
-    <section class="grid gap-8">
-      <div class="text-base text-main font-600">外观</div>
+    <section class="grid gap-8 border-0 b-t-1-secondary pt-10">
+      <div class="text-11px text-muted font-600">外观与排版</div>
       <div class="grid grid-cols-2 gap-6">
         <label class="lc-style-cell">
           <span>背景</span>
           <span class="flex-y-center gap-4">
             <input
-              class="size-24 shrink-0 cursor-pointer rounded-4 b-1-secondary bg-transparent p-0"
+              class="size-32 shrink-0 cursor-pointer rounded-6 b-1-secondary bg-transparent p-0"
               type="color"
               :value="colorOf('background')"
               @input="setColor('background', $event)"
@@ -169,7 +178,7 @@
           <span>文字颜色</span>
           <span class="flex-y-center gap-4">
             <input
-              class="size-24 shrink-0 cursor-pointer rounded-4 b-1-secondary bg-transparent p-0"
+              class="size-32 shrink-0 cursor-pointer rounded-6 b-1-secondary bg-transparent p-0"
               type="color"
               :value="colorOf('color')"
               @input="setColor('color', $event)"
@@ -184,8 +193,8 @@
           <span>字号</span>
           <a-input-number
             :value="numberOf('fontSize')"
-            :min="8"
-            :max="120"
+            :min="10"
+            :max="96"
             class="w-full"
             @change="setNumber('fontSize', $event)"
           />
@@ -255,17 +264,25 @@
         </label>
       </div>
       <label class="lc-style-row">
-        <span>阴影</span>
+        <span>盒阴影</span>
         <a-input
           :value="textOf('shadow')"
           placeholder="0 8px 24px rgb(15 23 42 / 12%)"
           @change="setText('shadow', $event)"
         />
       </label>
+      <label class="lc-style-row">
+        <span>自定义类</span>
+        <a-input
+          :value="textOf('className')"
+          placeholder="UnoCSS / 自定义类名"
+          @change="setText('className', $event)"
+        />
+      </label>
     </section>
 
-    <section v-if="single" class="grid gap-8">
-      <div class="text-base text-main font-600">定位（自由布局）</div>
+    <section v-if="single" class="grid gap-8 border-0 b-t-1-secondary pt-10">
+      <div class="text-11px text-muted font-600">定位（自由布局）</div>
       <label class="lc-style-row">
         <span>定位方式</span>
         <a-select
@@ -293,7 +310,7 @@
           />
         </label>
         <label class="lc-style-cell">
-          <span>层级</span>
+          <span>Z</span>
           <a-input-number
             :value="numberOf('zIndex')"
             class="w-full"
@@ -306,15 +323,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useDesignerContext } from '../../hooks'
-import type { ComponentSchema, StyleSchema } from '../../core/schema/types'
+import type { FlatNodeRecord, StyleSchema } from '../../core/schema/types'
 
 type StyleScope = 'base' | 'tablet' | 'mobile'
 
-const props = defineProps<{ nodes: ComponentSchema[] }>()
+const props = defineProps<{ nodes: FlatNodeRecord[] }>()
 const designer = useDesignerContext()
-const scope = ref<StyleScope>('base')
+const scope = shallowRef<StyleScope>('base')
 
 const single = computed(() => props.nodes.length === 1)
 const primary = computed(() => props.nodes[props.nodes.length - 1])
@@ -325,20 +342,11 @@ const baseStyle = computed<StyleSchema>(() => {
   return { ...style, ...style.responsive?.[scope.value] }
 })
 
-const scopeOptions = computed(() => {
-  const device = designer.previewDevice.value
-  return [
-    { label: '基础', value: 'base' },
-    { label: '平板', value: 'tablet' },
-    { label: '移动端', value: 'mobile' },
-  ].map((item) => ({
-    ...item,
-    label:
-      item.value === 'base'
-        ? '基础'
-        : `${item.label}${device === item.value ? '（当前）' : ''}`,
-  }))
-})
+const scopeOptions = [
+  { label: '基础', value: 'base' },
+  { label: '平板', value: 'tablet' },
+  { label: '移动', value: 'mobile' },
+]
 
 const layoutOptions = [
   { label: '流式 Block', value: 'block' },
@@ -365,9 +373,9 @@ const alignOptions = [
   { label: '拉伸', value: 'stretch' },
 ]
 const textAlignOptions = [
-  { label: '左', value: 'left' },
-  { label: '中', value: 'center' },
-  { label: '右', value: 'right' },
+  { label: '左对齐', value: 'left' },
+  { label: '居中', value: 'center' },
+  { label: '右对齐', value: 'right' },
 ]
 const fontWeightOptions = [
   { label: '常规', value: 400 },
@@ -407,7 +415,7 @@ function setStyle(patch: Partial<StyleSchema>) {
       designer.updateStyle(primary.value.id, patch)
     } else {
       designer.updateNodes(
-        props.nodes.map((node) => node.id),
+        props.nodes.map((n) => n.id),
         { style: patch },
         '批量修改样式'
       )
@@ -423,7 +431,7 @@ function setStyle(patch: Partial<StyleSchema>) {
   designer.updateNode(
     node.id,
     { style: { responsive: nextResponsive } },
-    { label: '修改断点样式' }
+    { label: '修改断点样式', mergeKey: `bp:${scope.value}:${node.id}` }
   )
 }
 
@@ -432,9 +440,11 @@ function setText(key: keyof StyleSchema, event: Event) {
   setStyle({ [key]: value === '' ? undefined : value } as Partial<StyleSchema>)
 }
 
-function setNumber(key: keyof StyleSchema, value: number | null) {
+function setNumber(key: keyof StyleSchema, value: number | string | null) {
+  const num = Number(value)
   setStyle({
-    [key]: value === null ? undefined : value,
+    [key]:
+      value === null || value === '' || !Number.isFinite(num) ? undefined : num,
   } as Partial<StyleSchema>)
 }
 
@@ -448,14 +458,14 @@ function setColor(key: keyof StyleSchema, event: Event) {
 <style scoped lang="less">
 .lc-style-row {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
 
   & > span:first-child {
     flex: none;
-    width: 84px;
-    font-size: 14px;
+    width: 68px;
+    font-size: 12px;
     color: rgb(var(--w-text-secondary));
   }
 
@@ -464,7 +474,6 @@ function setColor(key: keyof StyleSchema, event: Event) {
     min-width: 0;
   }
 
-  /* switch 不参与拉伸 */
   &.is-switch > :last-child {
     flex: none;
     margin-left: auto;
@@ -473,10 +482,10 @@ function setColor(key: keyof StyleSchema, event: Event) {
 
 .lc-style-cell {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 
   & > span:first-child {
-    font-size: 14px;
+    font-size: 11px;
     color: rgb(var(--w-text-secondary));
   }
 }

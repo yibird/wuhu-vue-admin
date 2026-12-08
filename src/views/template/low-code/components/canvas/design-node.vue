@@ -1,75 +1,110 @@
 <template>
   <div
-    ref="rootRef"
+    v-if="node && !node.meta?.hidden"
+    ref="rootEl"
     class="lc-design-node"
-    :class="{
-      'is-selected': selected,
-      'is-hovered': hovered && !selected,
-      'is-locked': node.locked,
-      'is-condition-hidden': binding.conditionHidden.value,
-      'is-container': binding.acceptsChildren.value,
-      'is-floating-inside': floatingInside,
-    }"
+    :class="[
+      binding.customClassName.value,
+      {
+        'is-locked': node.meta?.locked,
+        'is-condition-hidden': binding.conditionHidden.value,
+        'is-container': binding.acceptsChildren.value,
+        'is-empty-container':
+          binding.acceptsChildren.value && !visibleChildIds.length,
+      },
+    ]"
     :data-node-id="node.id"
     :data-drop-container="binding.acceptsChildren.value ? node.id : undefined"
     :style="binding.style.value"
-    @pointerenter="onEnter"
-    @pointerleave="onLeave"
+    @pointerenter.stop="onEnter"
+    @pointerleave.stop="onLeave"
   >
+    <div v-if="renderError" class="lc-material-state is-error" data-canvas-ui>
+      <Icon name="i-lucide:alert-triangle" :size="14" class="shrink-0" />
+      <span class="min-w-0 flex-1 truncate">
+        {{ node.type }} 渲染异常：{{ renderError }}
+      </span>
+      <button
+        class="lc-material-state__btn"
+        type="button"
+        @click.stop="renderError = null"
+      >
+        重置
+      </button>
+    </div>
+
+    <div
+      v-else-if="binding.materialStatus.value === 'loading'"
+      class="lc-material-state is-loading"
+    >
+      <Icon name="i-lucide:loader-circle" :size="14" class="animate-spin" />
+      <span>正在加载物料 {{ node.type }}…</span>
+    </div>
+
+    <div
+      v-else-if="
+        binding.materialStatus.value === 'error' ||
+        binding.materialStatus.value === 'missing'
+      "
+      class="lc-material-state is-error"
+      data-canvas-ui
+    >
+      <Icon name="i-lucide:package-x" :size="14" class="shrink-0" />
+      <span class="min-w-0 flex-1 truncate">
+        {{
+          binding.materialStatus.value === 'missing'
+            ? `物料「${node.type}」未注册`
+            : binding.materialError.value || `物料「${node.type}」加载失败`
+        }}
+      </span>
+      <button
+        v-if="binding.materialStatus.value === 'error'"
+        class="lc-material-state__btn"
+        type="button"
+        @click.stop="binding.retryLoad()"
+      >
+        重试加载
+      </button>
+    </div>
+
     <component
       :is="binding.component.value"
-      v-if="binding.component.value"
+      v-else-if="binding.component.value"
       v-bind="binding.resolvedProps.value"
       :disabled="binding.disabled.value || undefined"
-      v-on="binding.listeners.value"
     >
       <template v-if="binding.acceptsChildren.value" #[binding.slotName.value]>
         <DesignNode
-          v-for="child in visibleChildren"
-          :key="child.id"
-          :node="child"
+          v-for="childId in visibleChildIds"
+          :key="childId"
+          :node-id="childId"
           :parent-layout="binding.layout.value"
           :parent-direction="binding.direction.value"
+          :parent-columns="binding.columns.value"
         />
       </template>
     </component>
 
     <div
-      v-if="binding.acceptsChildren.value && !visibleChildren.length"
+      v-if="binding.acceptsChildren.value && !visibleChildIds.length"
       class="lc-design-node__empty"
     >
-      拖拽组件到此处
+      <Icon name="i-lucide:plus" :size="13" />
+      <span
+        >拖入组件到{{
+          node.name || binding.definition.value?.title || '容器'
+        }}</span
+      >
     </div>
-
-    <template v-if="selected">
-      <NodeActionBar
-        v-if="primary"
-        :node-id="node.id"
-        :inside="floatingInside"
-      />
-      <NodeResizeHandles v-if="primary && !node.locked" />
-      <div class="lc-design-node__badge">
-        <Icon
-          v-if="binding.definition.value?.icon"
-          :name="binding.definition.value.icon"
-          :size="11"
-        />
-        <span class="truncate">{{ label }}</span>
-        <span v-if="node.locked" class="lc-design-node__lock">
-          <Icon name="i-lucide:lock" :size="10" />
-        </span>
-      </div>
-    </template>
-    <div v-else-if="hovered" class="lc-design-node__hint">{{ label }}</div>
   </div>
 </template>
 
 <script setup lang="ts">
 import {
   computed,
-  nextTick,
   onBeforeUnmount,
-  ref,
+  onErrorCaptured,
+  onMounted,
   shallowRef,
   toRef,
   watch,
@@ -77,139 +112,70 @@ import {
 import { Icon } from '@/components/icon'
 import { useDesignerContext } from '../../hooks/useDesignerContext'
 import { useNodeBinding } from '../../hooks/useNodeBinding'
-import NodeActionBar from './node-action-bar.vue'
-import NodeResizeHandles from './node-resize-handles.vue'
-import type { ComponentSchema, LayoutMode } from '../../core/schema/types'
+import type { LayoutMode } from '../../core/schema/types'
 
 const props = withDefaults(
   defineProps<{
-    node: ComponentSchema
+    nodeId: string
     parentLayout?: LayoutMode
     parentDirection?: 'row' | 'column'
+    parentColumns?: number
   }>(),
   {
     parentLayout: 'block',
     parentDirection: undefined,
+    parentColumns: undefined,
   }
 )
 
 const designer = useDesignerContext()
-const binding = useNodeBinding(
-  props.node,
-  toRef(props, 'parentLayout'),
-  'design',
-  toRef(props, 'parentDirection')
+const rootEl = shallowRef<HTMLElement | null>(null)
+const renderError = shallowRef<string | null>(null)
+
+// 细粒度订阅：仅订阅当前节点记录与直接子节点 ID 列表，兄弟/父级编辑零重渲染
+const node = computed(
+  () => designer.activeDoc.value.getNodeRef(props.nodeId)?.value
 )
-
-const selected = computed(() =>
-  designer.selectedIds.value.includes(props.node.id)
+const childIds = computed(
+  () => designer.activeDoc.value.getChildrenRef(props.nodeId).value
 )
-const primary = computed(
-  () => designer.primarySelectedId.value === props.node.id
-)
-const hovered = computed(() => designer.hoveredId.value === props.node.id)
-
-const label = computed(
-  () => props.node.name || binding.definition.value?.title || props.node.type
-)
-
-const visibleChildren = computed(() =>
-  (props.node.children ?? []).filter((child) => !child.hidden)
-)
-
-const rootRef = shallowRef<HTMLElement>()
-/**
- * 选中工具条与标签默认浮在节点上方，节点贴近画布顶部时会被画布工具栏遮挡，
- * 此时改为贴到节点内部显示
- */
-const floatingInside = ref(false)
-/** 节点上方需要预留的高度（操作条高度 + 间距） */
-const FLOATING_RESERVED_HEIGHT = 44
-
-let measureFrame = 0
-let stageObserver: MutationObserver | undefined
-let resizeObserver: ResizeObserver | undefined
-
-function measureFloating() {
-  measureFrame = 0
-  const el = rootRef.value
-  if (!el || !selected.value) return
-  const viewport = el.closest<HTMLElement>('.lc-canvas__viewport')
-  if (!viewport) return
-  const offsetTop =
-    el.getBoundingClientRect().top - viewport.getBoundingClientRect().top
-  floatingInside.value = offsetTop < FLOATING_RESERVED_HEIGHT
-}
-
-function scheduleFloatingMeasure() {
-  if (measureFrame) return
-  measureFrame = requestAnimationFrame(measureFloating)
-}
-
-function startFloatingObserve() {
-  const el = rootRef.value
-  const stage = el?.closest<HTMLElement>('.lc-canvas__stage')
-  // 画布平移/缩放会直接改写 stage 的行内 transform
-  if (stage && !stageObserver) {
-    stageObserver = new MutationObserver(scheduleFloatingMeasure)
-    stageObserver.observe(stage, {
-      attributes: true,
-      attributeFilter: ['style'],
-    })
-  }
-  if (el && !resizeObserver) {
-    resizeObserver = new ResizeObserver(scheduleFloatingMeasure)
-    resizeObserver.observe(el)
-  }
-}
-
-function stopFloatingObserve() {
-  stageObserver?.disconnect()
-  stageObserver = undefined
-  resizeObserver?.disconnect()
-  resizeObserver = undefined
-  if (measureFrame) cancelAnimationFrame(measureFrame)
-  measureFrame = 0
-}
-
-watch(selected, (value) => {
-  if (!value) {
-    floatingInside.value = false
-    stopFloatingObserve()
-    return
-  }
-  nextTick(() => {
-    startFloatingObserve()
-    scheduleFloatingMeasure()
-  })
+const visibleChildIds = computed(() => {
+  const doc = designer.activeDoc.value
+  return childIds.value.filter((id) => !doc.getNode(id)?.meta?.hidden)
 })
 
-// 节点位置受兄弟节点与自身样式影响，历史、设备尺寸变化后重新测量
-watch(
-  () => [
-    designer.historyVersion.value,
-    designer.deviceSize.value.width,
-    designer.previewDevice.value,
-  ],
-  scheduleFloatingMeasure
-)
+const binding = useNodeBinding(node, {
+  parentLayout: toRef(props, 'parentLayout'),
+  parentDirection: toRef(props, 'parentDirection'),
+  parentColumns: toRef(props, 'parentColumns'),
+  mode: 'design',
+})
 
-onBeforeUnmount(stopFloatingObserve)
+onErrorCaptured((error) => {
+  renderError.value = error instanceof Error ? error.message : String(error)
+  return false
+})
+
+onMounted(() => {
+  if (rootEl.value) {
+    designer.registerNodeElement(props.nodeId, rootEl.value)
+  }
+})
+
+watch(rootEl, (el) => {
+  designer.registerNodeElement(props.nodeId, el)
+})
+
+onBeforeUnmount(() => {
+  designer.registerNodeElement(props.nodeId, null)
+})
 
 function onEnter() {
-  designer.hoveredId.value = props.node.id
+  designer.hoveredId.value = props.nodeId
 }
 
-function onLeave(event: PointerEvent) {
-  const related = event.relatedTarget
-  if (
-    related instanceof Node &&
-    event.currentTarget instanceof HTMLElement &&
-    event.currentTarget.contains(related)
-  ) {
-    return
-  }
-  if (designer.hoveredId.value === props.node.id) {
+function onLeave() {
+  if (designer.hoveredId.value === props.nodeId) {
     designer.hoveredId.value = undefined
   }
 }
@@ -221,118 +187,77 @@ function onLeave(event: PointerEvent) {
   box-sizing: border-box;
   min-width: 0;
 
-  /**
-   * 设计态下控件内容不接收指针事件，避免点击时聚焦输入框、日期框等内部控件；
-   * 嵌套的设计节点与画布 UI（操作条/缩放手柄）重新启用，保证子节点仍可选中。
-   */
+  /* 设计态拦截内部原生表单控件交互，子节点与远程重试按钮保持可交互 */
   & > :deep(*) {
     pointer-events: none;
   }
 
-  & > :deep([data-canvas-ui]),
-  & :deep(.lc-design-node) {
+  & :deep(.lc-design-node),
+  & > :deep([data-canvas-ui]) {
     pointer-events: auto;
   }
 
-  &:hover {
-    z-index: 4;
-  }
-
-  /**
-   * 使用伪元素绘制高亮环：
-   * outline 会落在子组件背景之下，被卡片等自带背景的控件遮住。
-   */
-  &::after {
-    position: absolute;
-    inset: 0;
-    z-index: 10;
-    pointer-events: none;
-    content: '';
-    border-radius: 2px;
-  }
-
-  &.is-selected {
-    z-index: 5;
-
-    &::after {
-      border: 2px solid rgb(var(--w-color-primary));
-    }
-  }
-
-  &.is-hovered::after {
-    border: 1px dashed rgb(var(--w-color-primary) / 70%);
+  &.is-empty-container {
+    min-height: 52px;
   }
 
   &.is-locked {
     cursor: not-allowed;
   }
 
-  &.is-condition-hidden {
-    &::after {
-      border: 1px dashed rgb(var(--w-color-warning) / 80%);
-    }
-
-    & > :deep(*) {
-      opacity: 0.45;
-    }
+  &.is-condition-hidden > :deep(*) {
+    opacity: 0.42;
   }
 }
 
 .lc-design-node__empty {
-  position: absolute;
-  inset: 0;
   display: flex;
+  gap: 5px;
   align-items: center;
   justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
   font-size: 12px;
   color: rgb(var(--w-text-muted));
-  white-space: nowrap;
   pointer-events: none;
+  background: rgb(var(--w-bg-secondary) / 55%);
+  border: 1px dashed rgb(var(--w-border-regular));
+  border-radius: 6px;
 }
 
-.lc-design-node__badge {
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  z-index: 20;
-  display: inline-flex;
-  gap: 4px;
+.lc-material-state {
+  display: flex;
+  gap: 8px;
   align-items: center;
-  max-width: 90%;
-  padding: 2px 7px;
+  padding: 10px 12px;
   font-size: 12px;
-  line-height: 17px;
-  color: #fff;
-  background: rgb(var(--w-color-primary));
-  border-radius: 4px 0 6px;
-  transform: translateY(-100%);
+  border-radius: 8px;
+
+  &.is-loading {
+    color: rgb(var(--w-text-secondary));
+    background: rgb(var(--w-bg-secondary));
+    border: 1px dashed rgb(var(--w-border-regular));
+  }
+
+  &.is-error {
+    color: rgb(var(--w-color-error));
+    background: rgb(var(--w-color-error) / 6%);
+    border: 1px solid rgb(var(--w-color-error) / 30%);
+  }
 }
 
-/* 节点贴近画布顶部时，标签贴到节点内部，避免被画布工具栏遮挡 */
-.lc-design-node.is-floating-inside .lc-design-node__badge {
-  top: 2px;
-  left: 2px;
-  transform: none;
-}
-
-.lc-design-node__lock {
-  display: inline-flex;
-  align-items: center;
-}
-
-.lc-design-node__hint {
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  z-index: 15;
-  padding: 2px 7px;
-  font-size: 12px;
-  line-height: 17px;
-  color: rgb(var(--w-color-primary));
-  pointer-events: none;
-  background: rgb(var(--w-bg-overlay));
-  border: 1px solid rgb(var(--w-color-primary));
+.lc-material-state__btn {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: rgb(var(--w-color-error));
+  cursor: pointer;
+  background: rgb(var(--w-bg-container));
+  border: 1px solid rgb(var(--w-color-error) / 35%);
   border-radius: 4px;
-  transform: translateY(-100%);
+
+  &:hover {
+    background: rgb(var(--w-color-error) / 10%);
+  }
 }
 </style>

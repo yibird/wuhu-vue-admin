@@ -1,6 +1,8 @@
 import {
   approvalFormFields,
   createApprovalNode,
+  createDefaultApprovalExtensions,
+  createDefaultApprovalFormSchema,
   createNodeConfig,
 } from '@/components/approval-designer'
 import type {
@@ -58,6 +60,8 @@ export const initialApprovalSchema: ApprovalWorkflowSchema = {
     adminUsers: [approvalUsers[3]],
   },
   formFields: approvalFormFields,
+  formSchema: createDefaultApprovalFormSchema(),
+  extensions: createDefaultApprovalExtensions(),
   nodes: [
     {
       ...createApprovalNode('start', '发起人提交'),

@@ -1,30 +1,31 @@
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, shallowRef } from 'vue'
+import { message } from 'antdv-next'
 import { ROOT_ID } from '../core/schema'
 import { getLayout, mergeStyle } from '../core/runtime/style'
 import type { DesignerApi } from './useDesigner'
 
 export interface DesignerShortcutsOptions {
   designer: DesignerApi
-  /** 禁用画布快捷键（例如弹窗打开时） */
   disabled?: () => boolean
 }
 
-function isEditableTarget(target: EventTarget | null) {
+function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
-  return !!target.closest(
-    'input, textarea, select, [contenteditable="true"], .cm-editor'
+  return Boolean(
+    target.closest(
+      'input, textarea, select, [contenteditable="true"], .cm-editor'
+    )
   )
 }
 
 /**
- * 设计器快捷键：
- * Ctrl+Z 撤销 / Ctrl+Shift+Z 重做 / Ctrl+C 复制 / Ctrl+V 粘贴 /
- * Ctrl+D 复制节点 / Delete 删除 / Ctrl+A 选择 / Esc 取消 /
- * 方向键移动（Shift 加速）/ Space 平移画布。
+ * 设计器快捷键管理：
+ * Ctrl/Cmd+Z 撤销、Ctrl/Cmd+Shift+Z / Ctrl+Y 重做、Ctrl/Cmd+S 保存草稿、
+ * Ctrl/Cmd+C/V/D/A、Delete/Backspace 删除、Esc 取消选择、方向键微调/排序、Space 平移画布。
  */
 export function useDesignerShortcuts(options: DesignerShortcutsOptions) {
   const { designer } = options
-  const spacePressed = ref(false)
+  const spacePressed = shallowRef(false)
 
   function moveSelected(
     direction: 'left' | 'right' | 'up' | 'down',
@@ -32,17 +33,18 @@ export function useDesignerShortcuts(options: DesignerShortcutsOptions) {
   ) {
     const ids = [...designer.selectedIds.value]
     if (!ids.length) return
-    const index = designer.activeIndex.value
+    const doc = designer.activeDoc.value
+
     for (const id of ids) {
-      const node = index.get(id)
-      if (!node || node.locked) continue
-      const parentId = index.getParentId(id)
-      const parent = parentId === ROOT_ID ? undefined : index.get(parentId)
+      const node = doc.getNode(id)
+      if (!node || node.meta?.locked) continue
+      const parentId = doc.getParentId(id)
+      const parent = parentId === ROOT_ID ? undefined : doc.getNode(parentId)
       const layout = parent
         ? getLayout(mergeStyle(parent.style, designer.runtime.device.value))
         : 'block'
 
-      if (layout === 'free') {
+      if (layout === 'free' || node.style?.position === 'absolute') {
         const step = fast ? 10 : 1
         const left =
           Number(node.style?.left ?? 0) +
@@ -53,7 +55,7 @@ export function useDesignerShortcuts(options: DesignerShortcutsOptions) {
         designer.updateNode(
           id,
           { style: { left, top } },
-          { label: '移动组件', mergeKey: `nudge:${id}` }
+          { label: '微调位置', mergeKey: `nudge:${id}` }
         )
         continue
       }
@@ -64,9 +66,7 @@ export function useDesignerShortcuts(options: DesignerShortcutsOptions) {
         } else {
           designer.bringToFront(id)
         }
-        continue
-      }
-      if (direction === 'up' || direction === 'left') {
+      } else if (direction === 'up' || direction === 'left') {
         designer.reorderNode(id, 'up')
       } else {
         designer.reorderNode(id, 'down')
@@ -76,7 +76,15 @@ export function useDesignerShortcuts(options: DesignerShortcutsOptions) {
 
   function onKeydown(event: KeyboardEvent) {
     if (options.disabled?.() || event.isComposing) return
-    const isCtrl = event.ctrlKey || event.metaKey
+    const isMod = event.ctrlKey || event.metaKey
+
+    if (isMod && (event.key === 's' || event.key === 'S')) {
+      event.preventDefault()
+      if (designer.saveDraftNow()) {
+        message.success('草稿已保存')
+      }
+      return
+    }
 
     if (event.code === 'Space' && !isEditableTarget(event.target)) {
       if (!spacePressed.value) spacePressed.value = true
@@ -89,36 +97,40 @@ export function useDesignerShortcuts(options: DesignerShortcutsOptions) {
     switch (event.key) {
       case 'z':
       case 'Z':
-        if (!isCtrl) return
+        if (!isMod) return
         event.preventDefault()
-        if (event.shiftKey) designer.history.redo()
-        else designer.history.undo()
+        if (event.shiftKey) designer.redo()
+        else designer.undo()
+        return
+      case 'y':
+      case 'Y':
+        if (!isMod) return
+        event.preventDefault()
+        designer.redo()
         return
       case 'c':
       case 'C':
-        if (!isCtrl) return
+        if (!isMod) return
         event.preventDefault()
         designer.copySelection()
         return
       case 'v':
       case 'V':
-        if (!isCtrl) return
+        if (!isMod) return
         event.preventDefault()
         designer.pasteClipboard()
         return
       case 'd':
       case 'D':
-        if (!isCtrl) return
+        if (!isMod) return
         event.preventDefault()
         designer.duplicateSelected()
         return
       case 'a':
       case 'A':
-        if (!isCtrl) return
+        if (!isMod) return
         event.preventDefault()
-        designer.selectMany(
-          designer.activeIndex.value.getChildren(ROOT_ID).map((node) => node.id)
-        )
+        designer.selectMany([...designer.activeDoc.value.getChildIds(ROOT_ID)])
         return
       case 'Delete':
       case 'Backspace':

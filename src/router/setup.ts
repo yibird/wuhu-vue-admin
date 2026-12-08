@@ -10,10 +10,10 @@ export const router = createRouter({
   routes,
 })
 
-export async function setupRouter(app: App) {
+export function setupRouter(app: App) {
   const { isRegistered, registerRoutes } = useRegisterRoutes(router)
   if (!isRegistered.value) {
-    await registerRoutes()
+    registerRoutes()
   }
   setupGlobalRouteGuard(router)
   const routerPlugins = setupRouterPlugins(router, plugins)

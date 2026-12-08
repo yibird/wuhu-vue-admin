@@ -4,6 +4,37 @@ import { useEChartsTheme } from '@/components/chart'
 import type { ChartWidget } from '@/views/template/chart-designer/types'
 import type { AiChartType } from './catalog'
 
+const DEFAULT_ACCENT_HEX = '#1677ff'
+
+/**
+ * 将主题主色统一规范为 6 位 #rrggbb 十六进制色值。
+ * chart-designer 的 area / radar 渐变会直接拼接两位十六进制透明通道（如 `${accent}55`），
+ * 传入空串或 rgb(...) 会触发 CanvasGradient.addColorStop 解析异常。
+ */
+function toHexColor(color: string, fallback = DEFAULT_ACCENT_HEX): string {
+  const source = color.trim()
+  if (/^#[0-9a-f]{6}$/i.test(source)) return source
+  if (/^#[0-9a-f]{3}$/i.test(source)) {
+    const [, r, g, b] = source
+    return `#${r}${r}${g}${g}${b}${b}`
+  }
+
+  const channels = source.match(/\d+/g)
+  if (channels && channels.length >= 3) {
+    const hex = channels
+      .slice(0, 3)
+      .map((part) =>
+        Math.min(255, Math.max(0, Number(part)))
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')
+    return `#${hex}`
+  }
+
+  return fallback
+}
+
 /**
  * 图表节点声明。
  */
@@ -41,7 +72,7 @@ export function useChartAdapter() {
       measure: 'value',
       colSpan: 1,
       rowSpan: 1,
-      accent: '',
+      accent: toHexColor(baseChartOption.value.color[0] ?? ''),
       insight: '',
     }
 

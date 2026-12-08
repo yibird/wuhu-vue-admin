@@ -1,6 +1,7 @@
 <template>
   <a-border-beam v-if="item" :duration="6" :line-width="3">
     <Card
+      v-bind="$attrs"
       variant="outlined"
       size="small"
       class="page-enter group relative overflow-hidden rounded-8 shadow-xs transition-all hover:(-translate-y-2 shadow-lg) focus-visible:(-translate-y-2 shadow-lg outline-2 outline-primary/48 outline-offset-2)"
@@ -45,6 +46,8 @@
 import { Card, NumberTicker } from '@/components'
 import ItemExtra from './item-extra.vue'
 import type { CardItemProps, StatPeriod } from './types.ts'
+
+defineOptions({ inheritAttrs: false })
 
 const { item } = defineProps<CardItemProps>()
 

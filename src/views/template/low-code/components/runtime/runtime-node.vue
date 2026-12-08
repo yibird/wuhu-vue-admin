@@ -2,11 +2,59 @@
   <div
     v-if="binding.visible.value"
     class="lc-runtime-node"
+    :class="binding.customClassName.value"
     :style="binding.style.value"
   >
+    <div v-if="renderError" class="lc-node-fallback is-error">
+      <Icon name="i-lucide:alert-triangle" :size="14" class="shrink-0" />
+      <span class="min-w-0 flex-1 truncate">
+        组件 {{ node.type }} 渲染异常：{{ renderError }}
+      </span>
+      <button
+        class="lc-node-fallback__btn"
+        type="button"
+        @click="resetRenderError"
+      >
+        重试
+      </button>
+    </div>
+
+    <div
+      v-else-if="binding.materialStatus.value === 'loading'"
+      class="lc-node-fallback is-loading"
+    >
+      <Icon name="i-lucide:loader-circle" :size="14" class="animate-spin" />
+      <span>正在加载远程物料 {{ node.type }}…</span>
+    </div>
+
+    <div
+      v-else-if="
+        binding.materialStatus.value === 'error' ||
+        binding.materialStatus.value === 'missing'
+      "
+      class="lc-node-fallback is-error"
+    >
+      <Icon name="i-lucide:package-x" :size="14" class="shrink-0" />
+      <span class="min-w-0 flex-1 truncate">
+        {{
+          binding.materialStatus.value === 'missing'
+            ? `未注册的物料：${node.type}`
+            : binding.materialError.value || `物料 ${node.type} 加载失败`
+        }}
+      </span>
+      <button
+        v-if="binding.materialStatus.value === 'error'"
+        class="lc-node-fallback__btn"
+        type="button"
+        @click="binding.retryLoad()"
+      >
+        重试加载
+      </button>
+    </div>
+
     <component
       :is="binding.component.value"
-      v-if="binding.component.value"
+      v-else-if="binding.component.value"
       v-bind="binding.resolvedProps.value"
       :disabled="binding.disabled.value || undefined"
       v-on="binding.listeners.value"
@@ -18,6 +66,7 @@
           :node="child"
           :parent-layout="binding.layout.value"
           :parent-direction="binding.direction.value"
+          :parent-columns="binding.columns.value"
         />
       </template>
     </component>
@@ -25,7 +74,8 @@
 </template>
 
 <script setup lang="ts">
-import { toRef } from 'vue'
+import { onErrorCaptured, shallowRef, toRef } from 'vue'
+import { Icon } from '@/components/icon'
 import { useNodeBinding } from '../../hooks/useNodeBinding'
 import type { ComponentSchema, LayoutMode } from '../../core/schema/types'
 
@@ -34,29 +84,73 @@ const props = withDefaults(
     node: ComponentSchema
     parentLayout?: LayoutMode
     parentDirection?: 'row' | 'column'
+    parentColumns?: number
   }>(),
   {
     parentLayout: 'block',
     parentDirection: undefined,
+    parentColumns: undefined,
   }
 )
 
-const binding = useNodeBinding(
-  props.node,
-  toRef(props, 'parentLayout'),
-  'runtime',
-  toRef(props, 'parentDirection')
-)
+const renderError = shallowRef<string | null>(null)
+
+onErrorCaptured((error) => {
+  renderError.value = error instanceof Error ? error.message : String(error)
+  return false
+})
+
+function resetRenderError() {
+  renderError.value = null
+}
+
+const binding = useNodeBinding(toRef(props, 'node'), {
+  parentLayout: toRef(props, 'parentLayout'),
+  parentDirection: toRef(props, 'parentDirection'),
+  parentColumns: toRef(props, 'parentColumns'),
+  mode: 'runtime',
+})
 </script>
 
 <style scoped lang="less">
-/**
- * 与设计画布一致：节点样式由包装层承载。
- * 纯布局容器（Block/Flex/Grid）自身不产生 DOM，没有包装层时其 flex/grid、间距与
- * 断点样式会在运行时被丢弃，因此 Runtime 同样需要一个承载样式的包装元素。
- */
 .lc-runtime-node {
   box-sizing: border-box;
   min-width: 0;
+}
+
+.lc-node-fallback {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  font-size: 12px;
+  border-radius: 8px;
+
+  &.is-loading {
+    color: rgb(var(--w-text-secondary));
+    background: rgb(var(--w-bg-secondary));
+    border: 1px dashed rgb(var(--w-border-regular));
+  }
+
+  &.is-error {
+    color: rgb(var(--w-color-error));
+    background: rgb(var(--w-color-error) / 6%);
+    border: 1px solid rgb(var(--w-color-error) / 28%);
+  }
+}
+
+.lc-node-fallback__btn {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: rgb(var(--w-color-error));
+  cursor: pointer;
+  background: rgb(var(--w-bg-container));
+  border: 1px solid rgb(var(--w-color-error) / 35%);
+  border-radius: 4px;
+
+  &:hover {
+    background: rgb(var(--w-color-error) / 10%);
+  }
 }
 </style>

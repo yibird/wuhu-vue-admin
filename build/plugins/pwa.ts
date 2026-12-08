@@ -3,8 +3,6 @@ import { VitePWA } from 'vite-plugin-pwa'
 export function pwaPlugin() {
   return VitePWA({
     registerType: 'autoUpdate',
-    // 大体积路由 chunk（jit-viewer / univer）也纳入预缓存，保证离线可用
-    showMaximumFileSizeToCacheInBytesWarning: true,
     manifest: {
       name: 'Wuhu Vue Admin',
       short_name: 'Wuhu Admin',
@@ -21,9 +19,30 @@ export function pwaPlugin() {
       ],
     },
     workbox: {
-      maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
-      // 扩展字体按 unicode-range 按需请求, 不进入安装期预缓存
-      globIgnores: ['**/*.map', '**/*Extended*.woff2'],
+      // 仅预缓存应用壳文件，避免安装期下载 30MB+ 全部懒加载路由 chunk 挤占首屏带宽
+      globPatterns: [
+        'index.html',
+        'manifest.webmanifest',
+        'logo.svg',
+        'preferences.js',
+      ],
+      globIgnores: ['**/*.map'],
+      runtimeCaching: [
+        {
+          urlPattern: /\/assets\/.*\.(?:js|css|woff2?)$/i,
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'wuhu-hashed-assets',
+            expiration: {
+              maxEntries: 200,
+              maxAgeSeconds: 30 * 24 * 60 * 60,
+            },
+            cacheableResponse: {
+              statuses: [0, 200],
+            },
+          },
+        },
+      ],
     },
   })
 }

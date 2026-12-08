@@ -2,6 +2,7 @@ import type { CSSProperties } from 'vue'
 import type {
   Breakpoint,
   ComponentSchema,
+  FlatNodeRecord,
   LayoutMode,
   StyleSchema,
 } from '../schema/types'
@@ -29,7 +30,15 @@ function px(value: string | number | undefined) {
   return typeof value === 'number' ? `${value}px` : value
 }
 
-/** 合并断点覆盖样式 */
+function getBreakpoint(device: DeviceKind): Breakpoint | undefined {
+  if (device === 'tablet') return 'tablet'
+  if (device === 'mobile') return 'mobile'
+  return undefined
+}
+
+/**
+ * 合并断点覆写样式
+ */
 export function mergeStyle(
   style: StyleSchema | undefined,
   device: DeviceKind
@@ -41,18 +50,8 @@ export function mergeStyle(
   return override ? { ...style, ...override } : style
 }
 
-/** 设备对应的断点，PC/自定义返回 undefined */
-function getBreakpoint(device: DeviceKind): Breakpoint | undefined {
-  if (device === 'tablet') return 'tablet'
-  if (device === 'mobile') return 'mobile'
-  return undefined
-}
-
 /**
- * 窄屏容器的自适应兜底
- *
- * 断点内没有显式配置时收敛默认布局，避免容器按 PC 配置渲染导致子元素溢出：
- * 栅格列数随屏幕收敛、横向弹性容器允许换行。
+ * 窄屏设备自动收敛默认布局，避免 PC 端多列栅格在移动端溢出
  */
 function applyResponsiveDefaults(
   style: StyleSchema,
@@ -85,20 +84,20 @@ export function getLayout(style: StyleSchema | undefined): LayoutMode {
   return style?.layout ?? 'block'
 }
 
+export interface ResolveStyleOptions {
+  device: DeviceKind
+  parentLayout?: LayoutMode
+  parentDirection?: 'row' | 'column'
+  parentColumns?: number
+  isContainer?: boolean
+}
+
 /**
- * 将 StyleSchema 转换为 CSS 属性（与框架解耦的统一样式出口）。
- * parentLayout 用于 grid/free 等依赖父容器的样式计算。
+ * 将 StyleSchema 转换为标准 CSSProperties
  */
 export function resolveNodeStyle(
-  node: ComponentSchema,
-  options: {
-    device: DeviceKind
-    parentLayout?: LayoutMode
-    /** 父容器为弹性布局时的排列方向 */
-    parentDirection?: 'row' | 'column'
-    /** 是否为容器组件（可容纳子节点），容器默认铺满父容器 */
-    isContainer?: boolean
-  }
+  node: Pick<ComponentSchema | FlatNodeRecord, 'style'>,
+  options: ResolveStyleOptions
 ): CSSProperties {
   const style = applyResponsiveDefaults(
     mergeStyle(node.style, options.device),
@@ -111,11 +110,9 @@ export function resolveNodeStyle(
   if (style.width !== undefined) {
     css.width = px(style.width)
   } else if (options.isContainer) {
-    // 容器未设置宽度时默认铺满父容器，保证切换设备尺寸后仍与容器等宽：
-    // 横向弹性布局中改用 flex 伸展，避免挤压同一行的兄弟节点
     if (options.parentLayout === 'flex' && options.parentDirection === 'row') {
       css.flex = '1 1 0'
-      css.minWidth = css.minWidth ?? 0
+      css.minWidth = 0
     } else {
       css.width = '100%'
     }
@@ -126,9 +123,7 @@ export function resolveNodeStyle(
   if (style.minHeight !== undefined) css.minHeight = px(style.minHeight)
   if (style.maxHeight !== undefined) css.maxHeight = px(style.maxHeight)
 
-  // 尺寸相对容器收敛：未显式设置最大宽度时不允许超出父容器，
-  // 避免固定像素宽度/固有宽度在切换设备尺寸后依旧按原尺寸溢出
-  if (style.maxWidth === undefined) {
+  if (style.maxWidth === undefined && options.parentLayout !== 'free') {
     css.maxWidth = '100%'
   }
 
@@ -137,7 +132,7 @@ export function resolveNodeStyle(
   if (style.margin !== undefined) css.margin = px(style.margin)
   if (style.gap !== undefined) css.gap = px(style.gap)
 
-  // 容器布局
+  // 自身作为容器的布局
   if (layout === 'flex') {
     css.display = 'flex'
     css.flexDirection = style.direction ?? 'column'
@@ -148,15 +143,18 @@ export function resolveNodeStyle(
     css.display = 'grid'
     const columns = Math.max(1, style.columns ?? 2)
     css.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`
-    css.alignItems = style.align ? ALIGN_MAP[style.align] : undefined
-    if (style.span && options.parentLayout === 'grid') {
-      css.gridColumn = `span ${Math.min(style.span, columns)}`
-    }
+    if (style.align) css.alignItems = ALIGN_MAP[style.align]
   } else if (layout === 'free') {
     css.position = 'relative'
   }
 
-  // 自由布局子节点定位
+  // 作为 Grid 容器的子节点支持跨列（span）
+  if (style.span && options.parentLayout === 'grid') {
+    const maxSpan = options.parentColumns ?? 12
+    css.gridColumn = `span ${Math.max(1, Math.min(style.span, maxSpan))}`
+  }
+
+  // 自由布局定位
   if (style.position === 'absolute') {
     css.position = 'absolute'
     if (style.left !== undefined) css.left = px(style.left)
@@ -175,11 +173,17 @@ export function resolveNodeStyle(
   if (style.fontSize !== undefined) css.fontSize = px(style.fontSize)
   if (style.fontWeight !== undefined) css.fontWeight = style.fontWeight
   if (style.textAlign) css.textAlign = style.textAlign
-  if (style.borderWidth !== undefined) css.borderWidth = px(style.borderWidth)
+  if (style.borderWidth !== undefined) {
+    css.borderWidth = px(style.borderWidth)
+    if (!style.borderStyle && style.borderWidth > 0) {
+      css.borderStyle = 'solid'
+    }
+  }
   if (style.borderStyle) css.borderStyle = style.borderStyle
   if (style.borderColor) css.borderColor = style.borderColor
-  if (style.borderRadius !== undefined)
+  if (style.borderRadius !== undefined) {
     css.borderRadius = px(style.borderRadius)
+  }
   if (style.shadow) css.boxShadow = style.shadow
   if (style.opacity !== undefined) css.opacity = style.opacity
   if (style.overflow) css.overflow = style.overflow
@@ -188,9 +192,13 @@ export function resolveNodeStyle(
   return css
 }
 
-/** 根据画布/视口宽度推断设计设备 */
-export function detectDevice(width: number): Breakpoint {
-  if (width < 768) return 'mobile'
-  if (width < 1280) return 'tablet'
-  return 'pc' as Breakpoint
+/**
+ * 提取节点自定义类名
+ */
+export function resolveNodeClassName(
+  node: Pick<ComponentSchema | FlatNodeRecord, 'style'>,
+  device: DeviceKind
+): string | undefined {
+  const merged = mergeStyle(node.style, device)
+  return merged.className?.trim() || undefined
 }

@@ -11,6 +11,7 @@ import {
   findCategory,
   findDefinition,
   findInstance,
+  getDefinitionVersions,
   instanceDataSource,
   publishDefinition,
   updateCategory,
@@ -155,11 +156,26 @@ export default defineMock([
     },
   },
   {
+    url: '/api/approval/definition/getVersions',
+    method: 'GET',
+    body: ({ query }: MockRequest) => {
+      const id = readString((query as Query).id)
+      if (!id || !findDefinition(id)) return apiErr('审批流不存在')
+      return apiOk(getDefinitionVersions(id))
+    },
+  },
+  {
     url: '/api/approval/definition/publish',
     method: 'POST',
     body: ({ body }: MockRequest) => {
-      const id = readString((body as Query).id)
-      const definition = id ? publishDefinition(id) : undefined
+      const payload = (body ?? {}) as Query
+      const id = readString(payload.id)
+      const version = readString(payload.version) || undefined
+      const remark = readString(payload.remark) || undefined
+      const operatorName = readString(payload.operatorName) || undefined
+      const definition = id
+        ? publishDefinition(id, { version, remark, operatorName })
+        : undefined
       return definition ? apiOk(definition.id) : apiErr('审批流不存在')
     },
   },

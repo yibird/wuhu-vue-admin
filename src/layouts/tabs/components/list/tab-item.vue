@@ -1,7 +1,7 @@
 <template>
   <a-dropdown
-    :trigger="['contextmenu']"
-    :menu="{ items: getOptions(item) }"
+    :trigger="CONTEXT_TRIGGERS"
+    :menu="dropdownMenu"
     placement="bottomLeft"
     @menu-click="onSelect"
   >
@@ -36,6 +36,8 @@ import TabPin from './tab-pin.vue'
 import TabClose from './tab-close.vue'
 import type { TabItemEmits, TabItemProps } from '../types'
 
+const CONTEXT_TRIGGERS: ('contextmenu' | 'click' | 'hover')[] = ['contextmenu']
+
 const {
   index = 0,
   active = false,
@@ -45,6 +47,7 @@ const {
 const emits = defineEmits<TabItemEmits>()
 
 const showTabIcon = computed(() => showIcon && item.icon)
+const dropdownMenu = computed(() => ({ items: getOptions(item) }))
 
 const onClick = () => {
   emits(EmitEvent.CHANGE, item, index)
@@ -61,20 +64,20 @@ const onClose = () => {
 const onSelect = ({ key }: { key: string }) => {
   switch (key) {
     case EmitEvent.REFRESH:
-      emits(EmitEvent.REFRESH)
+      emits(EmitEvent.REFRESH, item)
       break
     case EmitEvent.CLOSE_CURRENT:
       if (item.pin) return
-      emits(EmitEvent.CLOSE_CURRENT)
+      emits(EmitEvent.CLOSE_CURRENT, item)
       break
     case EmitEvent.CLOSE_LEFT:
-      emits(EmitEvent.CLOSE_LEFT)
+      emits(EmitEvent.CLOSE_LEFT, item)
       break
     case EmitEvent.CLOSE_RIGHT:
-      emits(EmitEvent.CLOSE_RIGHT)
+      emits(EmitEvent.CLOSE_RIGHT, item)
       break
     case EmitEvent.CLOSE_OTHER:
-      emits(EmitEvent.CLOSE_OTHER)
+      emits(EmitEvent.CLOSE_OTHER, item)
       break
     case EmitEvent.CLOSE_ALL:
       emits(EmitEvent.CLOSE_ALL)

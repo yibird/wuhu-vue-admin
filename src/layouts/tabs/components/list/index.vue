@@ -5,7 +5,7 @@
         <DraggableItem
           v-for="(item, index) in items"
           :key="item.key"
-          :disabled="{ draggable: !!item.pin }"
+          :disabled="item.pin ? PINNED_DRAG_DISABLED : UNPINNED_DRAG_DISABLED"
           :id="item.key"
           :index="index"
           accept="layout-tab"
@@ -18,18 +18,16 @@
             :active="item.key === activeKey"
             :item="item"
             :showIcon="showIcon"
-            @change="(tab: ITab, idx: number) => emits('change', tab, idx)"
-            @close="(tab: ITab, idx: number) => emits('close', tab, idx)"
-            @refresh="emits('refresh')"
-            @close-current="emits('closeCurrent')"
-            @close-left="emits('closeLeft')"
-            @close-right="emits('closeRight')"
-            @close-other="emits('closeOther')"
-            @close-all="emits('closeAll')"
-            @collect="(idx: number) => emits('collect', idx)"
-            @toggle-pin="
-              (tab: ITab, pin: boolean) => emits('togglePin', tab, pin)
-            "
+            @change="handleChange"
+            @close="handleClose"
+            @refresh="handleRefresh"
+            @close-current="handleCloseCurrent"
+            @close-left="handleCloseLeft"
+            @close-right="handleCloseRight"
+            @close-other="handleCloseOther"
+            @close-all="handleCloseAll"
+            @collect="handleCollect"
+            @toggle-pin="handleTogglePin"
           />
         </DraggableItem>
       </TransitionGroup>
@@ -47,11 +45,26 @@ import type { TabListEmits, TabListProps } from '../types'
 import type { DragEndEvent } from '@dnd-kit/vue'
 import type { ITab } from '#/config'
 
+const PINNED_DRAG_DISABLED = { draggable: true } as const
+const UNPINNED_DRAG_DISABLED = { draggable: false } as const
+
 const { activeKey, showIcon } = defineProps<TabListProps>()
 
 const emits = defineEmits<TabListEmits>()
 
 const items = defineModel<ITab[]>('items')
+
+const handleChange = (tab: ITab, idx: number) => emits('change', tab, idx)
+const handleClose = (tab: ITab, idx: number) => emits('close', tab, idx)
+const handleRefresh = (tab: ITab) => emits('refresh', tab)
+const handleCloseCurrent = (tab: ITab) => emits('closeCurrent', tab)
+const handleCloseLeft = (tab: ITab) => emits('closeLeft', tab)
+const handleCloseRight = (tab: ITab) => emits('closeRight', tab)
+const handleCloseOther = (tab: ITab) => emits('closeOther', tab)
+const handleCloseAll = () => emits('closeAll')
+const handleCollect = (idx: number) => emits('collect', idx)
+const handleTogglePin = (tab: ITab, pin: boolean) =>
+  emits('togglePin', tab, pin)
 
 function handleDragEnd(e: DragEndEvent) {
   const currentItems = items.value ?? []

@@ -1,6 +1,7 @@
 <template>
   <Skeleton :loading="loading">
     <Card
+      class="page-enter page-enter--3"
       title="系统状态"
       icon="i-lucide:server-cog"
       description="CPU、内存、负载与磁盘水位"

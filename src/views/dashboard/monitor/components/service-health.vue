@@ -1,6 +1,7 @@
 <template>
   <Skeleton :loading="loading">
     <Card
+      class="page-enter page-enter--5"
       title="服务健康"
       icon="i-lucide:server"
       description="核心服务状态与延迟"

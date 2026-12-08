@@ -132,6 +132,7 @@ export type ApprovalFormFieldType =
   | 'money'
   | 'date'
   | 'datetime'
+  | 'dateRange'
   | 'time'
   | 'user'
   | 'department'
@@ -141,10 +142,366 @@ export type ApprovalFormFieldType =
   | 'cascader'
   | 'switch'
   | 'slider'
+  | 'rate'
   | 'color'
   | 'uploadFile'
   | 'uploadImage'
+  | 'section'
+  | 'subform'
   | 'divider'
+  | 'alert'
+
+/**
+ * 表单选项条目
+ */
+export interface FormOptionItem {
+  /**
+   * @desc 展示文案
+   */
+  label: string
+  /**
+   * @desc 实际提交值
+   */
+  value: string
+}
+
+/**
+ * 表单全局布局与展示配置
+ */
+export interface FormLayoutConfig {
+  /**
+   * @desc 标签排列方向
+   * @default 'horizontal'
+   */
+  layout: 'horizontal' | 'vertical'
+  /**
+   * @desc 水平布局时的标签宽度（像素）
+   * @default 100
+   */
+  labelWidth: number
+  /**
+   * @desc 标签文本对齐方式
+   * @default 'right'
+   */
+  labelAlign: 'left' | 'right'
+  /**
+   * @desc 表单控件尺寸
+   * @default 'middle'
+   */
+  size: 'small' | 'middle' | 'large'
+  /**
+   * @desc 栅格列间距（像素）
+   * @default 16
+   */
+  gutter: number
+  /**
+   * @desc 水平布局时是否显示标签冒号
+   * @default true
+   */
+  colon: boolean
+  /**
+   * @desc 是否在表单底部显示提交按钮栏
+   * @default false
+   */
+  showSubmitButton?: boolean
+  /**
+   * @desc 提交按钮文案
+   * @default '提交审批'
+   */
+  submitText: string
+  /**
+   * @desc 提交按钮排列位置
+   * @default 'right'
+   */
+  submitAlign?: 'left' | 'center' | 'right' | 'block'
+  /**
+   * @desc 是否同时显示重置按钮
+   * @default false
+   */
+  showResetButton?: boolean
+  /**
+   * @desc 重置按钮文案
+   * @default '重置'
+   */
+  resetText?: string
+}
+
+/**
+ * 表单节点栅格宽度（24 栅格标准）
+ */
+export type FormGridSpan = 6 | 8 | 12 | 16 | 18 | 24
+
+/**
+ * 表单节点布局配置
+ */
+export interface FormNodeLayout {
+  /**
+   * @desc 24 栅格占比
+   * @default 24
+   */
+  span: FormGridSpan
+  /**
+   * @desc 是否隐藏字段标签
+   * @default false
+   */
+  labelHidden?: boolean
+  /**
+   * @desc 覆盖全局标签宽度
+   */
+  labelWidth?: number
+}
+
+/**
+ * 内置格式校验预设
+ */
+export type FormValidationPreset =
+  | 'email'
+  | 'phone'
+  | 'url'
+  | 'idcard'
+  | 'creditCode'
+
+/**
+ * 表单字段校验规则
+ */
+export interface FormFieldValidation {
+  /**
+   * @desc 是否必填
+   * @default false
+   */
+  required?: boolean
+  /**
+   * @desc 自定义必填错误提示
+   */
+  requiredMessage?: string
+  /**
+   * @desc 文本最小长度
+   */
+  minLength?: number
+  /**
+   * @desc 文本最大长度
+   */
+  maxLength?: number
+  /**
+   * @desc 数值最小值
+   */
+  min?: number
+  /**
+   * @desc 数值最大值
+   */
+  max?: number
+  /**
+   * @desc 自定义正则字符串
+   */
+  pattern?: string
+  /**
+   * @desc 正则校验失败提示
+   */
+  patternMessage?: string
+  /**
+   * @desc 内置格式校验预设
+   */
+  preset?: FormValidationPreset
+}
+
+/**
+ * 表单字段交互状态
+ */
+export interface FormFieldState {
+  /**
+   * @desc 是否禁用
+   * @default false
+   */
+  disabled?: boolean
+  /**
+   * @desc 是否只读
+   * @default false
+   */
+  readonly?: boolean
+  /**
+   * @desc 是否默认隐藏
+   * @default false
+   */
+  hidden?: boolean
+}
+
+/**
+ * 表单 Schema 节点（支持字段、布局容器与明细子表）
+ */
+export interface FormNodeSchema {
+  /**
+   * @desc 不可变节点唯一标识，用于渲染 Key、选中态与联动目标引用
+   */
+  id: string
+  /**
+   * @desc 数据字段名（展示/分组类组件可省略）
+   */
+  name?: string
+  /**
+   * @desc 控件类型
+   */
+  type: ApprovalFormFieldType
+  /**
+   * @desc 字段标题
+   */
+  label: string
+  /**
+   * @desc 字段标题旁的气泡提示文案
+   */
+  tooltip?: string
+  /**
+   * @desc 字段辅助说明或填写提示
+   */
+  description?: string
+  /**
+   * @desc 数值/金额字段的声明式自动计算公式（如 SUM(items.amount) 或 {price} * {qty}）
+   */
+  formula?: string
+  /**
+   * @desc 布局与栅格配置
+   */
+  layout: FormNodeLayout
+  /**
+   * @desc 控件专属属性（占位符、选项、精度、日期格式等）
+   */
+  componentProps: Record<string, unknown>
+  /**
+   * @desc 字段默认值（保留真实类型）
+   */
+  defaultValue?: unknown
+  /**
+   * @desc 校验规则配置
+   */
+  validation?: FormFieldValidation
+  /**
+   * @desc 禁用/只读/隐藏状态
+   */
+  state?: FormFieldState
+  /**
+   * @desc 容器子节点（section 分组区块或 subform 明细子表列）
+   */
+  children?: FormNodeSchema[]
+}
+
+/**
+ * 表单联动条件运算符
+ */
+export type FormLinkageOperator =
+  | 'eq'
+  | 'neq'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'contains'
+  | 'empty'
+  | 'notEmpty'
+
+/**
+ * 表单联动动作效果
+ */
+export type FormLinkageEffect =
+  | 'show'
+  | 'hide'
+  | 'require'
+  | 'optional'
+  | 'disable'
+  | 'enable'
+  | 'readonly'
+  | 'editable'
+
+/**
+ * 表单联动条件项
+ */
+export interface FormLinkageCondition {
+  /**
+   * @desc 监听的数据字段名
+   */
+  field: string
+  /**
+   * @desc 比较运算符
+   */
+  operator: FormLinkageOperator
+  /**
+   * @desc 比较目标值
+   */
+  value?: string
+}
+
+/**
+ * 表单联动动作项
+ */
+export interface FormLinkageAction {
+  /**
+   * @desc 受影响的节点 id
+   */
+  targetId: string
+  /**
+   * @desc 触发效果
+   */
+  effect: FormLinkageEffect
+}
+
+/**
+ * 声明式表单联动规则
+ */
+export interface FormLinkageRule {
+  /**
+   * @desc 规则唯一标识
+   */
+  id: string
+  /**
+   * @desc 规则名称
+   */
+  name: string
+  /**
+   * @desc 是否启用
+   */
+  enabled: boolean
+  /**
+   * @desc 触发条件组
+   */
+  when: {
+    /**
+     * @desc 条件组合逻辑
+     */
+    logic: 'and' | 'or'
+    /**
+     * @desc 条件列表
+     */
+    conditions: FormLinkageCondition[]
+  }
+  /**
+   * @desc 满足条件时执行的动作列表
+   */
+  actions: FormLinkageAction[]
+}
+
+/**
+ * 审批表单完整 Schema
+ */
+export interface ApprovalFormSchema {
+  /**
+   * @desc JSON Schema 协议标识
+   */
+  $schema: string
+  /**
+   * @desc 表单 Schema 版本号
+   */
+  version: string
+  /**
+   * @desc 表单全局布局与展示配置
+   */
+  config: FormLayoutConfig
+  /**
+   * @desc 表单节点树
+   */
+  fields: FormNodeSchema[]
+  /**
+   * @desc 声明式字段联动规则
+   */
+  rules?: FormLinkageRule[]
+}
 
 export interface ApprovalFormField {
   key: string
@@ -278,12 +635,19 @@ export interface ApprovalWorkflowSettings {
 export interface ApprovalWorkflowSchema {
   $schema: string
   settings: ApprovalWorkflowSettings
+  /**
+   * @desc 由 formSchema 派生的扁平字段列表，供流程条件与字段权限使用
+   */
   formFields: ApprovalFormField[]
+  /**
+   * @desc 完整表单设计 Schema，用于表单设计器与运行时渲染
+   */
+  formSchema: ApprovalFormSchema
   nodes: ApprovalNode[]
   /**
-   * @desc 扩展配置,旧版本 Schema 可缺省
+   * @desc 扩展配置（字段权限、通知、超时、自动化等）
    */
-  extensions?: ApprovalWorkflowExtensions
+  extensions: ApprovalWorkflowExtensions
 }
 
 export interface ApprovalPaletteItem {

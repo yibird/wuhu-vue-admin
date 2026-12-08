@@ -18,7 +18,10 @@ export function setupGlobalBeforeEachRouteGuard(router: Router) {
 
     if (isPublic) {
       if (to.path === '/login' && token) {
-        return getSafeRedirect(to.query.redirect)
+        if (auth.userInfo) {
+          return getSafeRedirect(to.query.redirect)
+        }
+        auth.logout()
       }
       return true
     }

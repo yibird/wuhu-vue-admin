@@ -1,37 +1,103 @@
-import { computed, inject } from 'vue'
-import type { Ref } from 'vue'
-import { componentRegistry } from '../core/registry'
+import { computed, inject, watch } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
+import { componentRegistry, registryVersion } from '../core/registry'
+import type { MaterialStatus } from '../core/registry'
 import { FORM_CONTEXT_KEY, RUNTIME_KEY } from '../core/runtime/keys'
-import { getLayout, mergeStyle, resolveNodeStyle } from '../core/runtime/style'
-import { resolveComponentByType } from './useComponentResolver'
-import type { ComponentSchema, LayoutMode } from '../core/schema/types'
+import {
+  getLayout,
+  mergeStyle,
+  resolveNodeClassName,
+  resolveNodeStyle,
+} from '../core/runtime/style'
+import type {
+  ComponentSchema,
+  FlatNodeRecord,
+  LayoutMode,
+} from '../core/schema/types'
 
 function handlerKey(name: string) {
   return `on${name.charAt(0).toUpperCase()}${name.slice(1)}`
 }
 
 /**
- * 节点渲染绑定：设计器画布与 Runtime 共用同一套 Props/绑定/事件解析逻辑，
- * 保证「设计器复用真实 Runtime」。
+ * 节点渲染绑定：
+ * 设计器画布与运行时共用同一套属性解析、表达式求值、样式计算与远程物料懒加载。
  */
 export function useNodeBinding(
-  node: ComponentSchema,
-  parentLayout: Ref<LayoutMode>,
-  mode: 'runtime' | 'design' = 'runtime',
-  parentDirection: Ref<'row' | 'column' | undefined> = ref(undefined)
+  nodeSource: Ref<ComponentSchema | FlatNodeRecord | undefined>,
+  options: {
+    parentLayout: Ref<LayoutMode>
+    parentDirection?: Ref<'row' | 'column' | undefined>
+    parentColumns?: Ref<number | undefined>
+    mode: 'design' | 'runtime'
+  }
 ) {
   const runtime = inject(RUNTIME_KEY)
   if (!runtime) {
     throw new Error(
-      '[low-code] Runtime 未注入，请使用 SchemaRenderer/Canvas 容器渲染节点'
+      '[low-code] Runtime 未注入，请在 RuntimeProvider 内渲染节点'
     )
   }
   const form = inject(FORM_CONTEXT_KEY, undefined)
 
-  const definition = computed(() => componentRegistry.getDefinition(node.type))
-  const component = computed(() => resolveComponentByType(node.type))
+  const registered = computed(() => {
+    registryVersion.value
+    const type = nodeSource.value?.type
+    return type ? componentRegistry.get(type) : undefined
+  })
+
+  const definition = computed(() => registered.value?.definition)
+
+  const materialStatus: ComputedRef<MaterialStatus | 'missing'> = computed(
+    () => {
+      const item = registered.value
+      if (!item) return 'missing'
+      return item.state.value.status
+    }
+  )
+
+  const materialError = computed(() => registered.value?.state.value.error)
+
+  const component = computed(() => {
+    registryVersion.value
+    const item = registered.value
+    if (!item) return undefined
+    // 依赖 state.value 确保异步加载完成后立即刷新组件引用
+    if (item.state.value.status === 'ready') return item.component
+    return item.component
+  })
+
+  // 远程物料首次挂载时自动触发 single-flight 懒加载（重复挂载不会重复请求）
+  watch(
+    () => [
+      registered.value?.definition.type,
+      registered.value?.state.value.status,
+    ],
+    () => {
+      const item = registered.value
+      if (
+        item &&
+        !item.component &&
+        item.bundle &&
+        item.state.value.status === 'idle'
+      ) {
+        componentRegistry.resolveComponent(item.definition.type).catch(() => {})
+      }
+    },
+    { immediate: true }
+  )
+
+  function retryLoad() {
+    const type = nodeSource.value?.type
+    if (!type) return
+    componentRegistry
+      .resolveComponent(type, { forceReload: true })
+      .catch(() => {})
+  }
 
   const resolvedProps = computed(() => {
+    const node = nodeSource.value
+    if (!node) return {}
     const props = runtime.resolveProps(node)
     const model = definition.value?.model
     if (form && model) {
@@ -47,6 +113,11 @@ export function useNodeBinding(
   })
 
   const listeners = computed(() => {
+    // 设计态不派发业务事件，避免选中组件时误触提交/跳转等行为
+    if (options.mode === 'design') return {}
+    const node = nodeSource.value
+    if (!node) return {}
+
     const result: Record<string, (payload?: unknown) => void> = {}
     for (const event of definition.value?.events ?? []) {
       result[handlerKey(event.name)] = (payload?: unknown) => {
@@ -67,58 +138,80 @@ export function useNodeBinding(
     return result
   })
 
-  const style = computed(() =>
-    resolveNodeStyle(node, {
-      device: runtime.device.value,
-      parentLayout: parentLayout.value,
-      parentDirection: parentDirection.value,
-      isContainer: !!definition.value?.acceptsChildren,
-    })
-  )
-
   const mergedStyle = computed(() =>
-    mergeStyle(node.style, runtime.device.value)
+    mergeStyle(nodeSource.value?.style, runtime.device.value)
   )
 
-  const layout = computed(() => getLayout(mergedStyle.value))
+  const layout = computed<LayoutMode>(() => getLayout(mergedStyle.value))
 
-  /** 当前节点作为父容器时的排列方向，供子节点决定是否铺满剩余空间 */
-  const direction = computed(() =>
+  const direction = computed<'row' | 'column' | undefined>(() =>
     layout.value === 'flex'
       ? (mergedStyle.value.direction ?? 'column')
       : undefined
   )
 
-  const acceptsChildren = computed(() => !!definition.value?.acceptsChildren)
+  const columns = computed<number | undefined>(() =>
+    layout.value === 'grid'
+      ? Math.max(1, mergedStyle.value.columns ?? 2)
+      : undefined
+  )
+
+  const style = computed(() => {
+    const node = nodeSource.value
+    if (!node) return {}
+    return resolveNodeStyle(node, {
+      device: runtime.device.value,
+      parentLayout: options.parentLayout.value,
+      parentDirection: options.parentDirection?.value,
+      parentColumns: options.parentColumns?.value,
+      isContainer: Boolean(definition.value?.acceptsChildren),
+    })
+  })
+
+  const customClassName = computed(() => {
+    const node = nodeSource.value
+    if (!node) return undefined
+    return resolveNodeClassName(node, runtime.device.value)
+  })
+
+  const acceptsChildren = computed(() =>
+    Boolean(definition.value?.acceptsChildren)
+  )
   const slotName = computed(() => definition.value?.slot ?? 'default')
 
   const visible = computed(() => {
-    if (!node.visible) return true
-    if (mode === 'design') return true
-    return Boolean(runtime.evaluate(node.visible, { fallback: true }))
+    const expr = nodeSource.value?.condition?.visible
+    if (!expr) return true
+    if (options.mode === 'design') return true
+    return Boolean(runtime.evaluate(expr, { fallback: true }))
   })
 
-  /** 设计模式下 visible 表达式的结果（用于画布状态提示） */
   const conditionHidden = computed(() => {
-    if (!node.visible) return false
-    return !runtime.evaluate(node.visible, { fallback: true })
+    const expr = nodeSource.value?.condition?.visible
+    if (!expr) return false
+    return !runtime.evaluate(expr, { fallback: true })
   })
 
-  const disabled = computed(() =>
-    node.disabled
-      ? Boolean(runtime.evaluate(node.disabled, { fallback: false }))
-      : false
-  )
+  const disabled = computed(() => {
+    const expr = nodeSource.value?.condition?.disabled
+    if (!expr) return false
+    return Boolean(runtime.evaluate(expr, { fallback: false }))
+  })
 
   return {
     runtime,
     definition,
     component,
+    materialStatus,
+    materialError,
+    retryLoad,
     resolvedProps,
     listeners,
     style,
+    customClassName,
     layout,
     direction,
+    columns,
     acceptsChildren,
     slotName,
     visible,

@@ -2,7 +2,7 @@
   <Skeleton :loading="loading">
     <a-border-beam :duration="6" :line-width="3">
       <section
-        class="workbench-hero relative overflow-hidden rounded-4 b-1-secondary transition-all hover:(shadow-xs)"
+        class="workbench-hero page-enter page-enter--2 relative overflow-hidden rounded-4 b-1-secondary transition-all hover:(shadow-xs)"
       >
         <div class="grid gap-0 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <div class="min-w-0 p-16 sm:p-20">

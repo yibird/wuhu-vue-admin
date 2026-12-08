@@ -1,7 +1,7 @@
 <template>
-  <div class="grid gap-6">
-    <div class="flex-between-center">
-      <span class="text-sm text-secondary">{{ field.label }}</span>
+  <div class="grid gap-5">
+    <div class="flex-between-center gap-6">
+      <span class="text-11px text-secondary">{{ field.label }}</span>
       <a-segmented
         :value="mode"
         :options="[
@@ -12,8 +12,16 @@
       />
     </div>
 
+    <a-input
+      v-if="mode === 'expression'"
+      :value="text"
+      class="font-mono text-12px"
+      placeholder="输入表达式，如 queries.users.data"
+      @change="commit(($event.target as HTMLInputElement).value)"
+    />
+
     <a-select
-      v-if="field.type === 'select'"
+      v-else-if="field.type === 'select'"
       :value="current as never"
       class="w-full"
       :options="field.options"
@@ -41,7 +49,7 @@
     <a-switch
       v-else-if="field.type === 'switch'"
       class="w-fit justify-self-start"
-      :checked="!!current"
+      :checked="Boolean(current)"
       @change="commit($event)"
     />
 
@@ -49,14 +57,15 @@
       v-else-if="field.type === 'textarea' || field.type === 'json'"
       :value="text"
       :rows="2"
+      class="font-mono text-12px"
       :placeholder="field.placeholder"
-      @change="commit(($event.target as HTMLTextAreaElement).value)"
+      @change="commitJsonOrText(($event.target as HTMLTextAreaElement).value)"
     />
 
     <a-input
       v-else
       :value="text"
-      :placeholder="mode === 'expression' ? '输入表达式' : field.placeholder"
+      :placeholder="field.placeholder"
       @change="commit(($event.target as HTMLInputElement).value)"
     />
   </div>
@@ -78,48 +87,51 @@ const emits = defineEmits<{ 'update:value': [value: ValueSchema] }>()
 
 const designer = useDesignerContext()
 
-const schemaValue = computed<ValueSchema>(() => {
-  return (
+const schemaValue = computed<ValueSchema>(
+  () =>
     parseValueSchema(props.value) ?? {
       type: 'value',
       value: props.value,
     }
-  )
-})
+)
 
 const mode = computed(() =>
   schemaValue.value.type === 'expression' ? 'expression' : 'value'
 )
-const current = computed(() =>
-  mode.value === 'value' ? schemaValue.value.value : schemaValue.value.value
-)
-const text = computed(() =>
-  current.value === undefined || current.value === null
-    ? ''
-    : String(current.value)
-)
+const current = computed(() => schemaValue.value.value)
+const text = computed(() => {
+  if (current.value === undefined || current.value === null) return ''
+  if (typeof current.value === 'object') {
+    try {
+      return JSON.stringify(current.value)
+    } catch {
+      return ''
+    }
+  }
+  return String(current.value)
+})
 
 const selectOptions = computed(() => {
   switch (props.field.type) {
     case 'query':
-      return designer.schema.queries.map((query) => ({
-        label: query.name || query.id,
-        value: query.id,
+      return designer.queries.value.map((q) => ({
+        label: q.name || q.id,
+        value: q.id,
       }))
     case 'workflow':
-      return designer.schema.workflows.map((workflow) => ({
-        label: workflow.name,
-        value: workflow.id,
+      return designer.workflows.value.map((w) => ({
+        label: w.name,
+        value: w.id,
       }))
     case 'variable':
-      return designer.schema.variables.map((variable) => ({
-        label: variable.name,
-        value: variable.name,
+      return designer.variables.value.map((v) => ({
+        label: v.name,
+        value: v.name,
       }))
     case 'page':
-      return designer.schema.pages.map((page) => ({
-        label: page.name,
-        value: page.path,
+      return designer.pagesMeta.value.map((p) => ({
+        label: p.name,
+        value: p.path,
       }))
     default:
       return undefined
@@ -137,15 +149,21 @@ function commit(value: unknown) {
   }
 }
 
+function commitJsonOrText(raw: string) {
+  if (props.field.type === 'json') {
+    try {
+      commit(JSON.parse(raw))
+      return
+    } catch {
+      // 保留文本，等待用户编辑完整 JSON
+    }
+  }
+  commit(raw)
+}
+
 function switchMode(next: string | number) {
   if (next === 'expression') {
-    emits('update:value', {
-      type: 'expression',
-      value:
-        current.value === undefined || current.value === null
-          ? ''
-          : String(current.value),
-    })
+    emits('update:value', { type: 'expression', value: text.value })
   } else {
     emits('update:value', { type: 'value', value: current.value })
   }

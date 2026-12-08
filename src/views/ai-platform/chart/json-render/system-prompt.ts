@@ -1,20 +1,57 @@
 import { catalog } from './catalog'
 import { RENDER_FENCE } from './fence'
 
+const BUILTIN_ACTION_DOCS = [
+  '- setState: Update a value in the state model at the given statePath. Params: { statePath: string, value: any } [built-in]',
+  '- pushState: Append an item to an array in state. Params: { statePath: string, value: any, clearStatePath?: string }. Value can contain {"$state":"/path"} refs and "$id" for auto IDs. [built-in]',
+  '- removeState: Remove an item from an array in state by index. Params: { statePath: string, index: number } [built-in]',
+  '- validateForm: Validate all registered form fields and write the result to state. Params: { statePath?: string }. Defaults to /formValidation. Result: { valid: boolean, errors: Record<string, string[]> }. [built-in]',
+]
+
+const RUNTIME_CAPABILITY_DOCS = [
+  'EVENTS (the `on` field):',
+  'Elements can have an optional `on` field to bind events to actions. The `on` field is a top-level field on the element (sibling of type/props/children), NOT inside props.',
+  'Each key in `on` is an event name, and the value is an action binding: `{ "action": "<actionName>", "params": { ... } }`.',
+  'Action params can use dynamic references to read from state: `{ "$state": "/statePath" }`.',
+  '',
+  'VISIBILITY CONDITIONS:',
+  'Elements can have an optional `visible` field (top-level sibling of type/props/children) to conditionally show/hide based on state:',
+  '- `{ "$state": "/path" }` / `{ "$state": "/path", "not": true }`',
+  '- `{ "$state": "/path", "eq" | "neq" | "gt" | "gte" | "lt" | "lte": value }`',
+  '- `[condition, ...]` / `{ "$and": [...] }` / `{ "$or": [...] }` / `true` / `false`',
+  '',
+  'DYNAMIC PROPS:',
+  'Any prop value can be a dynamic expression: `{ "$state": "/path" }`, `{ "$bindState": "/path" }`, `{ "$bindItem": "field" }`, `{ "$cond": <condition>, "$then": <value>, "$else": <value> }`, or `{ "$template": "Hello, ${/name}!" }`.',
+].join('\n')
+
 /**
- * 复用 catalog 自动生成的组件 / 动作 / 事件 / 条件文档,只截取协议无关的部分。
- * catalog.prompt() 自带的输出协议是 JSONL + JSON Patch,与本文的「整段 JSON 围栏」不符,
- * 因此丢弃其开头协议段与结尾 RULES 段,只保留能力描述。
- *
- * 定位必须用带括号的章节标题:该短语在 INITIAL STATE 等前文段落中也会出现,
- * 用裸短语匹配会把 JSON Patch 示例一并带进来。
+ * 基于 arktype catalog 生成组件与动作文档,保证模型可见能力与校验规则保持同步。
  */
 function buildCatalogDocs() {
-  const prompt = catalog.prompt()
-  const start = prompt.indexOf('\nAVAILABLE COMPONENTS (')
-  const end = prompt.lastIndexOf('\nRULES:')
-  if (start === -1 || end === -1) return ''
-  return prompt.slice(start, end).trim()
+  const componentEntries = Object.entries(catalog.components)
+  const componentLines = componentEntries.map(([name, def]) => {
+    const slotsSuffix =
+      'slots' in def && def.slots.length > 0 ? ' [accepts children]' : ''
+    return `- ${name}: ${def.props.expression} - ${def.description}${slotsSuffix}`
+  })
+
+  const customActionLines = Object.entries(catalog.actions).map(
+    ([name, def]) =>
+      `- ${name}: ${def.description}. Params: ${def.params.expression}`
+  )
+
+  return [
+    `AVAILABLE COMPONENTS (${componentEntries.length}):`,
+    '',
+    ...componentLines,
+    '',
+    'AVAILABLE ACTIONS:',
+    '',
+    ...BUILTIN_ACTION_DOCS,
+    ...customActionLines,
+    '',
+    RUNTIME_CAPABILITY_DOCS,
+  ].join('\n')
 }
 
 const OUTPUT_CONTRACT = [

@@ -1,4 +1,4 @@
-import { preloadSearchModal, useGlobalSearch, useLockScreen } from '../config'
+import { useGlobalSearch, useLockScreen } from '../config'
 import { useGlobalShortcuts, usePreferences } from '../preferences'
 
 export function useModal() {
@@ -6,10 +6,8 @@ export function useModal() {
   const { searchOpen } = useGlobalSearch()
   const { lockOpen } = useLockScreen()
 
-  onMounted(() => {
-    useGlobalShortcuts()
-    preloadSearchModal()
-  })
+  // 必须在 setup 作用域内注册，确保退出登录卸载 Layout 时自动清理全局 keydown 监听
+  useGlobalShortcuts()
 
   return { preferencesOpen, searchOpen, lockOpen, closePreferences }
 }

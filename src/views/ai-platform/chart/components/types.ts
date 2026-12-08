@@ -4,6 +4,55 @@ export type AgentMessageRole = 'assistant' | 'system' | 'user'
 
 export type AgentMessageFeedback = 'like' | 'dislike'
 
+export interface AgentToolCall {
+  /**
+   * @desc 工具调用唯一标识
+   */
+  id: string
+
+  /**
+   * @desc 工具名称
+   */
+  label: string
+
+  /**
+   * @desc 图标名
+   */
+  icon: string
+
+  /**
+   * @desc 执行状态
+   */
+  status: 'running' | 'done'
+
+  /**
+   * @desc 调用摘要说明
+   */
+  detail?: string
+
+  /**
+   * @desc 执行耗时文案
+   */
+  duration?: string
+}
+
+export interface AgentThinking {
+  /**
+   * @desc 思考摘要标题
+   */
+  summary: string
+
+  /**
+   * @desc 总耗时文案
+   */
+  duration?: string
+
+  /**
+   * @desc 推理步骤列表
+   */
+  steps: string[]
+}
+
 export interface AgentModel {
   id: string
   name: string
@@ -26,6 +75,28 @@ export interface AgentAttachment {
   name: string
   size: number
   type: string
+}
+
+export interface AgentQueuedTask {
+  /**
+   * @desc 排队任务唯一标识
+   */
+  id: string
+
+  /**
+   * @desc 待发送的提示词内容
+   */
+  prompt: string
+
+  /**
+   * @desc 随任务一并发送的附件列表
+   */
+  attachments?: AgentAttachment[]
+
+  /**
+   * @desc 入队时间文案
+   */
+  createTime: string
 }
 
 export interface AgentPreset {
@@ -51,6 +122,9 @@ export interface AgentMessage {
   status?: 'done' | 'thinking'
   attachments?: AgentAttachment[]
   tools?: string[]
+  thinking?: AgentThinking
+  toolCalls?: AgentToolCall[]
+  followUps?: string[]
   feedback?: AgentMessageFeedback
   regenerated?: boolean
 }
@@ -166,7 +240,7 @@ export interface ListEmits {
   (e: 'archive', id: string): void
   (e: 'delete', id: string): void
   (e: 'pin', id: string): void
-  (e: 'rename', id: string): void
+  (e: 'rename', id: string, title: string): void
 }
 
 export interface SiderProps {
@@ -186,6 +260,7 @@ export interface MainProps {
   model?: AgentModel
   models?: AgentModel[]
   presets?: AgentPreset[]
+  queuedTasks?: AgentQueuedTask[]
   tools?: AgentTool[]
 }
 
@@ -193,16 +268,23 @@ export interface MainEmits {
   (e: 'add-attachments', files: File[]): void
   (e: 'ask', prompt: string): void
   (e: 'clear-messages'): void
+  (e: 'clear-queue'): void
   (e: 'continue-generation'): void
   (e: 'copy-code', code: string): void
   (e: 'copy-share'): void
   (e: 'copy-message', message: AgentMessage): void
   (e: 'delete-message', message: AgentMessage): void
+  (e: 'delete-queue-item', id: string): void
   (e: 'edit-message', id: string, content: string): void
+  (e: 'edit-queue-item', id: string, prompt: string): void
+  (e: 'enqueue', prompt: string): void
   (e: 'feedback-message', id: string, feedback: AgentMessageFeedback): void
   (e: 'optimize-prompt', prompt: string): void
   (e: 'regenerate', message: AgentMessage): void
   (e: 'remove-attachment', id: string): void
+  (e: 'reorder-queue', items: AgentQueuedTask[]): void
+  (e: 'run-queue'): void
+  (e: 'run-queue-item', id: string): void
   (e: 'select-model', id: string): void
   (e: 'send', prompt: string): void
   (e: 'share-message', message: AgentMessage): void

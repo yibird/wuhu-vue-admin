@@ -1,4 +1,4 @@
-import type { Edge, Node, XYPosition } from '@vue-flow/core'
+import type { Edge, Node, XYPosition } from '@xyflow/vue'
 import type {
   JsonValue,
   WorkflowJsonSchema,
@@ -53,7 +53,7 @@ export interface WorkflowNodePort {
   multiple?: boolean
 }
 
-export interface WorkflowNodeData {
+export type WorkflowNodeData = {
   kind: WorkflowNodeKind
   nodeVersion: string
   title: string
@@ -81,12 +81,7 @@ export interface WorkflowPaletteItem {
   accent: string
 }
 
-export type WorkflowNode = Node<
-  WorkflowNodeData,
-  Record<string, never>,
-  WorkflowFlowNodeType
-> & {
-  data: WorkflowNodeData
+export type WorkflowNode = Node<WorkflowNodeData, WorkflowFlowNodeType> & {
   type: WorkflowFlowNodeType
 }
 

@@ -99,12 +99,7 @@ import {
   type ScrollbarInstance,
   SlidingHighlight,
 } from '@/components'
-import {
-  getSearchMatch,
-  getSearchTextSegments,
-  normalizeSearchKeyword,
-  type SearchTextSegment,
-} from '@/utils'
+import { usePinyinSearch } from '@/hooks'
 import type { ListEmits, ListProps } from './types'
 import type { IMenu } from '#/config'
 
@@ -132,38 +127,11 @@ function clearHoveredIndex() {
   hoveredIndex.value = -1
 }
 
-interface SearchResult {
-  index: number
-  item: IMenu
-  score: number
-  segments: SearchTextSegment[]
-}
-
-const renderItems = computed(() => {
-  const keyword = normalizeSearchKeyword(searchValue)
-  if (!keyword) {
-    return items.map<SearchResult>((item, index) => ({
-      item,
-      index,
-      score: index,
-      segments: getSearchTextSegments(item.title),
-    }))
-  }
-
-  const results: SearchResult[] = []
-  items.forEach((item, index) => {
-    const match = getSearchMatch(item.title, keyword)
-    if (!match) return
-
-    results.push({
-      item,
-      index,
-      score: match.score,
-      segments: getSearchTextSegments(item.title, match),
-    })
-  })
-
-  return results.sort((a, b) => a.score - b.score || a.index - b.index)
+const { results: renderItems } = usePinyinSearch({
+  items: () => items,
+  keyword: () => searchValue,
+  getText: (item) => item.title,
+  preload: true,
 })
 
 const stopKeyboardEvent = (event: KeyboardEvent) => {

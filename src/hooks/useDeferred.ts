@@ -104,6 +104,7 @@ export function useDeferred(
   const isPending = shallowRef(false)
   const isRunning = shallowRef(false)
   let cancelTask: (() => void) | undefined
+  let runGeneration = 0
 
   const cancel = () => {
     cancelTask?.()
@@ -114,18 +115,26 @@ export function useDeferred(
   const runTask = async () => {
     cancelTask = undefined
     isPending.value = false
+    const currentGeneration = ++runGeneration
     isRunning.value = true
     try {
       await task()
     } finally {
-      isRunning.value = false
+      if (currentGeneration === runGeneration) {
+        isRunning.value = false
+      }
     }
   }
 
   const schedule = () => {
     cancel()
     isPending.value = true
-    cancelTask = requestDeferredTask(runTask, { strategy, timeout })
+    cancelTask = requestDeferredTask(
+      () => {
+        void runTask().catch(() => {})
+      },
+      { strategy, timeout }
+    )
   }
 
   const flush = async () => {

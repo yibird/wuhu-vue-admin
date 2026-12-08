@@ -1,6 +1,6 @@
 import topbar, { type TopbarConfigOptions } from 'topbar'
 import { watch, type WatchStopHandle } from 'vue'
-import { useAppStore } from '@/store'
+import { appStore } from '@/store'
 import type { RouterPlugin } from './types'
 
 function getBarColors(themeColor: string) {
@@ -35,9 +35,9 @@ export function createProgressBarPlugin(
   }
   const watchThemeColor = () => {
     if (watcher) return
-    const { app } = useAppStore()
+    const store = appStore()
     watcher = watch(
-      () => app.value.themeColor,
+      () => store.app.themeColor,
       (val) => setConfig(mergedOptions, val),
       { immediate: true }
     )
@@ -51,8 +51,7 @@ export function createProgressBarPlugin(
           clearTimeout(hideTimer)
           hideTimer = undefined
         }
-        const { animation } = useAppStore()
-        if (!animation.value.enableProgressBar) return
+        if (!appStore().animation.enableProgressBar) return
         watchThemeColor()
         topbar.show()
         topbar.progress()

@@ -58,10 +58,7 @@
           </div>
         </section>
 
-        <Overview
-          :loading="loading"
-          class="workbench-overview page-enter page-enter--2"
-        />
+        <Overview :loading="loading" class="workbench-overview" />
 
         <div
           ref="gridRef"
@@ -410,6 +407,9 @@ watch(loading, async (value) => {
 }
 
 .workbench-grid {
+  /* 抵消 GridStack margin: 6 产生的外侧留白，使外边缘与上方工作台/概览卡片对齐，同时保持卡片间 12px 间距 */
+  margin: -6px;
+
   /*
    * GridStack 初始化前 item 拿不到列宽,会按内容收缩;骨架屏在挂载时测量容器高度,
    * 会把这种压缩后的高度锁进 min-height。先按整行占位,初始化后由 GridStack 内联宽度覆盖。

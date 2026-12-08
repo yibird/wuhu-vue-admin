@@ -12,7 +12,7 @@ import { isSearchableMenu } from '@/router/utils'
 import { useAppStore, usePermissionStore } from '@/store'
 import { loadPinyinMatch, normalizeSearchKeyword } from '@/utils'
 import { getMenuSearchScore } from '../components/search/util'
-import { useSearchHistory } from './useSearchHistory'
+import { useSearchHistory } from '@/hooks'
 
 import type { IMenu } from '#/config'
 

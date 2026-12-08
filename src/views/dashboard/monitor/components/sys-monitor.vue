@@ -1,6 +1,7 @@
 <template>
   <Skeleton :loading="props.loading">
     <Card
+      class="page-enter page-enter--4"
       title="系统监控"
       icon="i-lucide:chart-area"
       description="关键资源使用率趋势"

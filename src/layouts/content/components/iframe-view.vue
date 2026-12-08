@@ -36,7 +36,8 @@
 </template>
 
 <script lang="ts" setup>
-import { useAppStore } from '@/store'
+import { appStore, permissionStore } from '@/store'
+import { isUrl, resolveTrustedIframeUrl } from '@/utils'
 import { Loading } from '@/components/loading'
 
 const props = withDefaults(
@@ -51,14 +52,22 @@ const props = withDefaults(
 
 const loading = shallowRef(true)
 const error = shallowRef(false)
-const safeSrc = computed(() => props.src)
+const app = appStore()
+const permission = permissionStore()
+
+const allowedOrigins = computed(() =>
+  permission.flatMenus
+    .map((menu) => menu.path)
+    .filter((path): path is string => isUrl(path))
+)
+const safeSrc = computed(() =>
+  resolveTrustedIframeUrl(props.src, { allowedOrigins: allowedOrigins.value })
+)
 const blocked = computed(() => Boolean(props.src) && !safeSrc.value)
 
 let timeoutId: ReturnType<typeof setTimeout> | undefined
 
-const { animation } = useAppStore()
-
-const loadingAnimation = computed(() => animation.value.loadingAnimation)
+const loadingAnimation = computed(() => app.animation.loadingAnimation)
 
 function clearTimeoutId() {
   if (timeoutId) {

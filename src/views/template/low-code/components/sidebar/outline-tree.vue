@@ -1,12 +1,12 @@
 <template>
-  <div class="h-full min-h-0 flex flex-col overflow-x-hidden overflow-hidden">
+  <div class="h-full min-h-0 flex flex-col overflow-hidden">
     <div
-      class="flex-between-center shrink-0 border-0 b-b-1-secondary px-12 py-8"
+      class="flex-between-center shrink-0 border-0 b-b-1-secondary px-10 py-7"
     >
-      <span class="text-xs text-muted">共 {{ nodeCount }} 个节点</span>
-      <a-tooltip title="展开/收起全部">
+      <span class="text-12px text-muted">共 {{ nodeCount }} 个节点</span>
+      <a-tooltip :title="allExpanded ? '全部收起' : '全部展开'">
         <button
-          class="reset-button size-22 inline-flex items-center justify-center text-secondary hover:text-primary"
+          class="toolbar-icon-button-sm"
           type="button"
           @click="toggleExpandAll"
         >
@@ -27,8 +27,9 @@
         <div class="min-w-0 p-8">
           <a-tree
             v-if="treeData.length"
+            class="lc-outline-tree"
             block-node
-            draggable
+            :draggable="{ icon: false }"
             :tree-data="treeData"
             :selected-keys="selectedKeys"
             :expanded-keys="expandedKeys"
@@ -38,46 +39,74 @@
             @drop="onDrop"
             @right-click="onRightClick"
           >
+            <template #switcherIcon="{ expanded }">
+              <Icon
+                name="i-lucide:chevron-right"
+                :size="13"
+                class="lc-outline-switcher transition-transform duration-150"
+                :class="{ 'rotate-90': expanded }"
+              />
+            </template>
             <template
               #titleRender="{ key, title, icon, locked, hidden, condition }"
             >
-              <span class="lc-outline-title" :class="{ 'is-hidden': hidden }">
-                <Icon :name="icon || 'i-lucide:box'" :size="13" />
-                <span class="truncate">{{ title }}</span>
+              <span
+                class="lc-outline-row"
+                :class="{ 'is-hidden': hidden }"
+                @pointerenter="designer.hoveredId.value = String(key)"
+                @pointerleave="onRowLeave(String(key))"
+              >
+                <Icon
+                  :name="icon || 'i-lucide:box'"
+                  :size="14"
+                  class="lc-outline-row__icon shrink-0"
+                />
+                <span class="min-w-0 flex-1 truncate">{{ title }}</span>
                 <Icon
                   v-if="condition"
                   name="i-lucide:eye"
-                  :size="11"
-                  class="lc-outline-title__tail text-warning"
+                  :size="12"
+                  class="shrink-0 text-warning"
                 />
                 <Icon
                   v-if="locked"
                   name="i-lucide:lock"
-                  :size="11"
-                  class="lc-outline-title__tail text-muted"
+                  :size="12"
+                  class="shrink-0 text-muted"
                 />
                 <Icon
                   v-if="hidden"
                   name="i-lucide:eye-off"
-                  :size="11"
-                  class="lc-outline-title__tail text-muted"
+                  :size="12"
+                  class="shrink-0 text-muted"
                 />
-                <span class="lc-outline-title__actions" @click.stop>
+                <span class="lc-outline-row__actions" @click.stop>
                   <button
-                    class="reset-button size-18 inline-flex items-center justify-center"
+                    class="lc-outline-act"
+                    type="button"
+                    :title="hidden ? '显示' : '隐藏'"
+                    @click="designer.toggleHidden(String(key))"
+                  >
+                    <Icon
+                      :name="hidden ? 'i-lucide:eye' : 'i-lucide:eye-off'"
+                      :size="12"
+                    />
+                  </button>
+                  <button
+                    class="lc-outline-act"
                     type="button"
                     title="复制"
                     @click="designer.duplicateNodes([String(key)])"
                   >
-                    <Icon name="i-lucide:copy" :size="11" />
+                    <Icon name="i-lucide:copy" :size="12" />
                   </button>
                   <button
-                    class="reset-button size-18 inline-flex items-center justify-center"
+                    class="lc-outline-act is-danger"
                     type="button"
                     title="删除"
                     @click="designer.removeNodes([String(key)])"
                   >
-                    <Icon name="i-lucide:trash-2" :size="11" />
+                    <Icon name="i-lucide:trash-2" :size="12" />
                   </button>
                 </span>
               </span>
@@ -85,7 +114,7 @@
           </a-tree>
 
           <div v-else class="p-24 text-center text-xs text-muted">
-            画布还没有组件，从「组件」面板拖入或点击添加
+            画布暂无组件，可从「物料库」拖入或使用 AI 生成
           </div>
         </div>
       </Scrollbar>
@@ -102,13 +131,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, shallowRef, watch } from 'vue'
 import { Icon, Scrollbar } from '@/components'
-import { componentRegistry } from '../../core/registry'
+import { componentRegistry, registryVersion } from '../../core/registry'
 import { ROOT_ID } from '../../core/schema'
 import { useDesignerContext } from '../../hooks'
 import NodeContextMenu from '../canvas/node-context-menu.vue'
-import type { ComponentSchema } from '../../core/schema/types'
 
 interface TreeItem {
   key: string
@@ -121,65 +149,63 @@ interface TreeItem {
 }
 
 const designer = useDesignerContext()
+const doc = computed(() => designer.activeDoc.value)
 
 const selectedKeys = computed(() => [...designer.selectedIds.value])
-const expandedKeys = ref<string[]>(collectParentKeys())
+const expandedKeys = shallowRef<string[]>(collectParentKeys())
 const menu = reactive<{ open: boolean; x: number; y: number; nodeId?: string }>(
-  {
-    open: false,
-    x: 0,
-    y: 0,
-    nodeId: undefined,
-  }
+  { open: false, x: 0, y: 0, nodeId: undefined }
 )
 
-function toTreeItem(node: ComponentSchema): TreeItem {
-  return {
-    key: node.id,
-    title:
-      node.name ||
-      componentRegistry.getDefinition(node.type)?.title ||
-      node.type,
-    icon: componentRegistry.getDefinition(node.type)?.icon,
-    locked: node.locked,
-    hidden: node.hidden,
-    condition: !!node.visible,
-    children: node.children?.length
-      ? node.children.map((child) => toTreeItem(child))
-      : undefined,
+function buildTreeItems(parentId: string): TreeItem[] {
+  const result: TreeItem[] = []
+  for (const id of doc.value.getChildIds(parentId)) {
+    const node = doc.value.getNode(id)
+    if (!node) continue
+    const def = componentRegistry.getDefinition(node.type)
+    const childIds = doc.value.getChildIds(id)
+    result.push({
+      key: id,
+      title: node.name || def?.title || node.type,
+      icon: def?.icon,
+      locked: node.meta?.locked,
+      hidden: node.meta?.hidden,
+      condition: Boolean(node.condition?.visible),
+      children: childIds.length ? buildTreeItems(id) : undefined,
+    })
   }
+  return result
 }
 
-const treeData = computed<TreeItem[]>(() =>
-  designer.activePage.value.components.map((node) => toTreeItem(node))
-)
-
-const nodeCount = computed(() => {
-  let count = 0
-  designer.activeIndex.value.walk(() => {
-    count += 1
-  })
-  return count
+const treeData = computed<TreeItem[]>(() => {
+  doc.value.structureVersion.value
+  registryVersion.value
+  return buildTreeItems(ROOT_ID)
 })
 
-const allExpanded = computed(() => {
-  const keys = collectParentKeys()
-  return keys.every((key) => expandedKeys.value.includes(key))
-})
+const nodeCount = computed(() => doc.value.size)
 
 function collectParentKeys(): string[] {
   const keys: string[] = []
-  designer.activeIndex.value.walk((node) => {
-    if (node.children?.length) keys.push(node.id)
+  doc.value.walk((node) => {
+    if (doc.value.getChildIds(node.id).length) keys.push(node.id)
   })
   return keys
 }
+
+const allExpanded = computed(() => {
+  doc.value.structureVersion.value
+  const keys = collectParentKeys()
+  return (
+    keys.length > 0 && keys.every((key) => expandedKeys.value.includes(key))
+  )
+})
 
 function toggleExpandAll() {
   expandedKeys.value = allExpanded.value ? [] : collectParentKeys()
 }
 
-function onExpand(keys: string[]) {
+function onExpand(keys: (string | number)[]) {
   expandedKeys.value = keys.map(String)
 }
 
@@ -187,7 +213,12 @@ function onSelect(keys: (string | number)[]) {
   designer.selectMany(keys.map(String))
 }
 
-/** antdv 拖拽事件形状：allowDrop 传 dropNode，drop 传 node，这里统一兼容 */
+function onRowLeave(id: string) {
+  if (designer.hoveredId.value === id) {
+    designer.hoveredId.value = undefined
+  }
+}
+
 interface TreeDragInfo {
   node?: { key: string | number; pos?: string }
   dropNode?: { key: string | number; pos?: string }
@@ -204,13 +235,16 @@ function allowDrop(info: TreeDragInfo) {
   const dragId = keyOf(info.dragNode)
   const dropId = keyOf(info.dropNode ?? info.node)
   if (!dragId || !dropId || dragId === dropId) return false
-  const index = designer.activeIndex.value
-  if (!index.get(dragId) || !index.get(dropId)) return false
-  // 不允许拖入自己的子树
-  if (index.contains(dragId, dropId)) return false
-  if (info.dropToGap) return true
-  return !!componentRegistry.getDefinition(index.get(dropId)?.type ?? '')
-    ?.acceptsChildren
+  if (!doc.value.has(dragId) || !doc.value.has(dropId)) return false
+  if (doc.value.contains(dragId, dropId)) return false
+  // @v-c/tree allowDrop 传入 dropPosition: -1（前）/ 1（后）表示同级缝隙插入，0 表示放入子节点
+  if (info.dropToGap || info.dropPosition === -1 || info.dropPosition === 1) {
+    return true
+  }
+  const dropNode = doc.value.getNode(dropId)
+  return Boolean(
+    dropNode && componentRegistry.getDefinition(dropNode.type)?.acceptsChildren
+  )
 }
 
 function onDrop(info: TreeDragInfo) {
@@ -218,9 +252,8 @@ function onDrop(info: TreeDragInfo) {
   const dropNode = info.dropNode ?? info.node
   const dropId = keyOf(dropNode)
   if (!dragId || !dropId || dragId === dropId) return
-  const index = designer.activeIndex.value
-  if (!index.get(dragId) || !index.get(dropId)) return
-  if (index.contains(dragId, dropId)) return
+  if (!doc.value.has(dragId) || !doc.value.has(dropId)) return
+  if (doc.value.contains(dragId, dropId)) return
 
   if (info.dropToGap) {
     const parts = String(dropNode?.pos ?? '').split('-')
@@ -228,27 +261,20 @@ function onDrop(info: TreeDragInfo) {
       info.dropPosition !== undefined && parts.length
         ? info.dropPosition - Number(parts[parts.length - 1] ?? 0)
         : 0
-    const parentId = index.getParentId(dropId)
-    const position = index.indexOf(dropId) + (relative > 0 ? 1 : 0)
-    const currentParent = index.getParentId(dragId)
-    const currentIndex = index.indexOf(dragId)
-    // 原地放置不产生历史记录
-    if (
-      currentParent === parentId &&
-      (currentIndex === position || currentIndex + 1 === position)
-    ) {
-      return
-    }
-    designer.moveNode(dragId, parentId, position)
+    const parentId = doc.value.getParentId(dropId)
+    const targetIndex = doc.value.indexOf(dropId) + (relative > 0 ? 1 : 0)
+    designer.moveNode(dragId, parentId, targetIndex)
     return
   }
 
-  const definition = componentRegistry.getDefinition(
-    index.get(dropId)?.type ?? ''
-  )
-  if (!definition?.acceptsChildren) return
-  if (index.getParentId(dragId) === dropId) return
-  designer.moveNode(dragId, dropId, index.getChildren(dropId).length)
+  const target = doc.value.getNode(dropId)
+  if (
+    !target ||
+    !componentRegistry.getDefinition(target.type)?.acceptsChildren
+  ) {
+    return
+  }
+  designer.moveNode(dragId, dropId, doc.value.getChildIds(dropId).length)
 }
 
 function onRightClick(info: {
@@ -256,64 +282,187 @@ function onRightClick(info: {
   node: { key: string | number }
 }) {
   info.event.preventDefault()
-  designer.select(String(info.node.key))
+  const id = String(info.node.key)
+  designer.select(id)
   menu.open = true
   menu.x = info.event.clientX
   menu.y = info.event.clientY
-  menu.nodeId = String(info.node.key)
+  menu.nodeId = id
 }
 
 watch(selectedKeys, (ids) => {
-  const index = designer.activeIndex.value
   const next = new Set(expandedKeys.value)
   for (const id of ids) {
-    let parent = index.getParentId(id)
+    let parent = doc.value.getParentId(id)
     while (parent !== ROOT_ID) {
       next.add(parent)
-      parent = index.getParentId(parent)
+      parent = doc.value.getParentId(parent)
     }
   }
   expandedKeys.value = [...next]
 })
+
+watch(
+  () => designer.activePageId.value,
+  () => {
+    expandedKeys.value = collectParentKeys()
+  }
+)
 </script>
 
 <style scoped lang="less">
-:deep(.ant-tree) {
+.lc-outline-tree {
   background: transparent;
+
+  :deep(.ant-tree-list-holder-inner) {
+    gap: 1px;
+  }
+
+  :deep(.ant-tree-treenode) {
+    align-items: center;
+    width: 100%;
+    padding: 0;
+    border-radius: 6px;
+    transition: background-color 140ms ease;
+
+    &:hover {
+      background: rgb(var(--w-bg-hover));
+    }
+
+    &.ant-tree-treenode-selected {
+      background: rgb(var(--w-color-primary) / 10%);
+    }
+  }
+
+  :deep(.ant-tree-indent-unit) {
+    position: relative;
+    width: 14px;
+
+    &::before {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 7px;
+      width: 1px;
+      content: '';
+      background: rgb(var(--w-border-secondary) / 80%);
+    }
+  }
+
+  :deep(.ant-tree-switcher) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 28px;
+    line-height: 28px;
+    color: rgb(var(--w-text-muted));
+    background: transparent;
+  }
+
+  :deep(.ant-tree-switcher-noop) {
+    width: 12px;
+  }
+
+  :deep(.ant-tree-node-content-wrapper) {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+    min-height: 28px;
+    padding: 0 6px 0 2px;
+    line-height: 28px;
+    background: transparent !important;
+    border-radius: 6px;
+
+    &:hover {
+      background: transparent !important;
+    }
+
+    &.ant-tree-node-selected {
+      font-weight: 500;
+      color: rgb(var(--w-color-primary));
+      background: transparent !important;
+    }
+  }
+
+  :deep(.ant-tree-title) {
+    display: block;
+    flex: 1;
+    min-width: 0;
+  }
+
+  :deep(.ant-tree-drop-indicator) {
+    height: 2px !important;
+    background-color: rgb(var(--w-color-primary)) !important;
+    border-radius: 999px;
+  }
 }
 
-:deep(.ant-tree-treenode) {
-  width: 100%;
-  padding: 1px 0;
+.lc-outline-switcher {
+  color: rgb(var(--w-text-muted));
 }
 
-.lc-outline-title {
-  display: inline-flex;
+.lc-outline-row {
+  display: flex;
   gap: 6px;
   align-items: center;
   width: 100%;
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
 
   &.is-hidden {
     color: rgb(var(--w-text-muted));
     text-decoration: line-through;
   }
+}
 
-  &__tail {
-    flex: none;
+.lc-outline-row__icon {
+  color: rgb(var(--w-text-secondary));
+}
+
+:deep(.ant-tree-node-selected) .lc-outline-row__icon {
+  color: rgb(var(--w-color-primary));
+}
+
+.lc-outline-row__actions {
+  display: none;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+  margin-left: auto;
+}
+
+:deep(.ant-tree-treenode:hover) .lc-outline-row__actions {
+  display: inline-flex;
+}
+
+.lc-outline-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: rgb(var(--w-text-secondary));
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+
+  &:hover {
+    color: rgb(var(--w-color-primary));
+    background: rgb(var(--w-color-primary) / 10%);
   }
 
-  &__actions {
-    display: none;
-    gap: 2px;
-    align-items: center;
-    margin-left: auto;
-    color: rgb(var(--w-text-secondary));
-  }
-
-  &:hover &__actions {
-    display: inline-flex;
+  &.is-danger:hover {
+    color: rgb(var(--w-color-error));
+    background: rgb(var(--w-color-error) / 10%);
   }
 }
 </style>

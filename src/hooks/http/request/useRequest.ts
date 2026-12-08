@@ -255,10 +255,19 @@ export function useRequest<R, P extends unknown[]>(
     return resolveCacheKey(normalized.cacheKey, target)
   }
 
+  let activeCacheKey: string | undefined
+
   function ensureCacheSubscription(key: string): void {
+    if (activeCacheKey === key && cacheUnsubscribes.has(key)) return
+    // 动态 cacheKey 切换时退订旧 key，避免旧 key 更新覆盖当前展示的数据
+    if (activeCacheKey !== undefined && activeCacheKey !== key) {
+      cacheUnsubscribes.get(activeCacheKey)?.()
+      cacheUnsubscribes.delete(activeCacheKey)
+    }
+    activeCacheKey = key
     if (cacheUnsubscribes.has(key)) return
     const unsubscribe = subscribeCache(key, (cached) => {
-      if (disposed) return
+      if (disposed || activeCacheKey !== key) return
       data.value = cached as R
     })
     cacheUnsubscribes.set(key, unsubscribe)
@@ -302,16 +311,16 @@ export function useRequest<R, P extends unknown[]>(
 
         // 缓存仍然新鲜:直接使用缓存,不发起请求
         if (entry && isCacheFresh(entry, normalized.staleTime)) {
-          if (currentExecutionId === executionId) {
+          if (!disposed && currentExecutionId === executionId) {
             data.value = entry.data
             error.value = undefined
+            normalized.onSuccess?.(entry.data, target)
           }
-          normalized.onSuccess?.(entry.data, target)
           return entry.data
         }
 
         // 缓存已过期但仍在存活期内:先展示旧数据(SWR),再后台重新请求
-        if (entry && currentExecutionId === executionId) {
+        if (entry && !disposed && currentExecutionId === executionId) {
           data.value = entry.data
         }
       }
@@ -322,26 +331,30 @@ export function useRequest<R, P extends unknown[]>(
         execute: () => retrier.run(() => service(...target)),
       })
 
-      if (currentExecutionId === executionId) {
+      if (!disposed && currentExecutionId === executionId) {
         data.value = result
         error.value = undefined
+        normalized.onSuccess?.(result, target)
       }
-      normalized.onSuccess?.(result, target)
       return result
     } catch (cause) {
       const requestError = toError(cause)
       // 取消不视为业务失败,不写入 error 也不触发 onError
-      if (!isCanceledError(requestError)) {
-        if (currentExecutionId === executionId) error.value = requestError
+      if (
+        !isCanceledError(requestError) &&
+        !disposed &&
+        currentExecutionId === executionId
+      ) {
+        error.value = requestError
         normalized.onError?.(requestError, target)
       }
       throw requestError
     } finally {
-      if (currentExecutionId === executionId) {
+      if (!disposed && currentExecutionId === executionId) {
         loading.value = false
         schedulePolling()
+        normalized.onAfter?.(target)
       }
-      normalized.onAfter?.(target)
     }
   }
 
@@ -429,18 +442,20 @@ export function useRequest<R, P extends unknown[]>(
     return next
   }
 
-  // 轮询间隔动态变化时重新排期或停止
-  watch(
-    () => readPositiveNumber(normalized.pollingInterval),
-    (interval) => {
-      if (disposed) return
-      if (interval === undefined) {
-        poller.stop()
-        return
+  // 仅在配置了轮询选项时注册响应式监听，减少普通 useRequest 实例开销
+  if (normalized.pollingInterval !== undefined) {
+    watch(
+      () => readPositiveNumber(normalized.pollingInterval),
+      (interval) => {
+        if (disposed) return
+        if (interval === undefined) {
+          poller.stop()
+          return
+        }
+        if (hasExecuted) poller.start()
       }
-      if (hasExecuted) poller.start()
-    }
-  )
+    )
+  }
 
   // 窗口聚焦 / 页面可见时刷新,通过 refocusTimespan 限制刷新频率
   let lastRefocusAt = 0
@@ -469,11 +484,13 @@ export function useRequest<R, P extends unknown[]>(
     }
   }
 
-  watch(
-    () => toValue(normalized.refreshOnWindowFocus) === true,
-    () => setupFocusListeners()
-  )
-  setupFocusListeners()
+  if (normalized.refreshOnWindowFocus !== undefined) {
+    watch(
+      () => toValue(normalized.refreshOnWindowFocus) === true,
+      () => setupFocusListeners()
+    )
+    setupFocusListeners()
+  }
 
   // 依赖变化重新请求(manual 模式下同样生效,但依然经过 ready 与调度层)
   const refreshDeps = toArray(normalized.refreshDeps)

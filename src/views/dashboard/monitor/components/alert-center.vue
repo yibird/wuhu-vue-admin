@@ -1,6 +1,7 @@
 <template>
   <Skeleton :loading="props.loading">
     <Card
+      class="page-enter page-enter--2"
       title="告警中心"
       icon="i-lucide:bell-ring"
       description="待处理事件与风险提示"

@@ -1,6 +1,8 @@
 import type {
   ApprovalCategoryResp,
   ApprovalDefinitionResp,
+  ApprovalDefinitionVersion,
+  ApprovalDefinitionVersionKind,
   ApprovalInstanceResp,
   ApprovalInstanceStep,
 } from '@/apis'
@@ -97,6 +99,107 @@ function createSchema(
       { key: 'reason', label: '申请事由', type: 'text', required: true },
       { key: 'amount', label: '金额', type: 'money', required: false },
     ],
+    formSchema: {
+      $schema: 'https://wuhu.dev/schemas/approval-form/v2.json',
+      version: '2.0.0',
+      config: {
+        layout: 'horizontal',
+        labelWidth: 104,
+        labelAlign: 'right',
+        size: 'middle',
+        gutter: 16,
+        colon: true,
+        submitText: '提交审批',
+      },
+      fields: [
+        {
+          id: 'node_applicant',
+          name: 'applicant',
+          type: 'user',
+          label: '申请人',
+          layout: { span: 12 },
+          componentProps: { placeholder: '请选择人员', allowClear: true },
+          validation: { required: true },
+        },
+        {
+          id: 'node_reason',
+          name: 'reason',
+          type: 'text',
+          label: '申请事由',
+          layout: { span: 24 },
+          componentProps: { placeholder: '请输入', allowClear: true },
+          validation: { required: true },
+        },
+        {
+          id: 'node_amount',
+          name: 'amount',
+          type: 'money',
+          label: '金额',
+          layout: { span: 12 },
+          componentProps: {
+            placeholder: '请输入金额',
+            currency: '¥',
+            precision: 2,
+          },
+          validation: { required: false, min: 0 },
+        },
+      ],
+      rules: [],
+    },
+    extensions: {
+      roleFieldPermissions: [
+        {
+          role: 'applicant',
+          field: 'applicant',
+          mode: 'readonly',
+          required: true,
+        },
+        {
+          role: 'applicant',
+          field: 'reason',
+          mode: 'readonly',
+          required: true,
+        },
+        {
+          role: 'applicant',
+          field: 'amount',
+          mode: 'editable',
+          required: false,
+        },
+      ],
+      notifications: {
+        channels: ['站内信'],
+        onSubmit: true,
+        onPending: true,
+        onApproved: true,
+        onRejected: true,
+        onCc: true,
+        onTimeout: true,
+      },
+      timeout: {
+        enabled: false,
+        hours: 24,
+        remindEveryHours: 4,
+        escalation: 'admin',
+      },
+      exception: {
+        emptyApprover: 'admin',
+        duplicateApprover: 'dedupe',
+        nodeFailure: 'pause',
+      },
+      initiation: {
+        allowRevoke: true,
+        allowResubmit: true,
+        maxResubmitCount: 3,
+        allowUrge: true,
+        allowTerminate: false,
+      },
+      dataPermission: {
+        dataScope: 'self',
+        adminUserIds: [],
+      },
+      automation: [],
+    },
     nodes: [
       {
         id: 'start',
@@ -502,7 +605,10 @@ export function findDefinition(id: string) {
 }
 
 export function appendDefinition(
-  input: Partial<ApprovalDefinitionResp>
+  input: Partial<ApprovalDefinitionResp> & {
+    recordVersion?: boolean
+    versionRemark?: string
+  }
 ): ApprovalDefinitionResp {
   const index = definitionDataSource.length
   const category = findCategory(input.categoryId ?? '')
@@ -534,23 +640,34 @@ export function appendDefinition(
     },
   }
   definitionDataSource.unshift(definition)
+  if (input.recordVersion !== false) {
+    recordDefinitionVersion(definition, {
+      kind: definition.state === 'published' ? 'published' : 'draft',
+      remark: input.versionRemark ?? '保存草稿',
+      operatorName: definition.ownerName,
+    })
+  }
   syncCategoryCounts()
   return definition
 }
 
 export function updateDefinition(
-  input: Partial<ApprovalDefinitionResp> & { id: string }
+  input: Partial<ApprovalDefinitionResp> & {
+    id: string
+    recordVersion?: boolean
+    versionRemark?: string
+  }
 ) {
   const current = findDefinition(input.id)
   if (!current) return undefined
 
-  const category = input.categoryId ? findCategory(input.categoryId) : undefined
-  Object.assign(current, input, {
+  ensureSeededVersions(current)
+  const { recordVersion = true, versionRemark, ...rest } = input
+  const category = rest.categoryId ? findCategory(rest.categoryId) : undefined
+  Object.assign(current, rest, {
     categoryName: category?.name ?? current.categoryName,
     updatedAt: new Date().toISOString(),
-    nodeCount: input.schema
-      ? countSchemaNodes(input.schema)
-      : current.nodeCount,
+    nodeCount: rest.schema ? countSchemaNodes(rest.schema) : current.nodeCount,
   })
   current.schema = {
     ...current.schema,
@@ -563,19 +680,42 @@ export function updateDefinition(
       description: current.description ?? '',
     },
   }
+  if (recordVersion) {
+    recordDefinitionVersion(current, {
+      kind: 'draft',
+      remark: versionRemark ?? '保存草稿',
+      operatorName: rest.ownerName ?? current.ownerName,
+    })
+  }
   syncCategoryCounts()
   return current
 }
 
-export function publishDefinition(id: string) {
+export function publishDefinition(
+  id: string,
+  options?: { version?: string; remark?: string; operatorName?: string }
+) {
   const current = findDefinition(id)
   if (!current) return undefined
+  ensureSeededVersions(current)
+  const nextVersion =
+    options?.version?.trim() || current.schema.settings.version || '1.0.0'
   current.state = 'published'
   current.schema = {
     ...current.schema,
-    settings: { ...current.schema.settings, state: 'published' },
+    settings: {
+      ...current.schema.settings,
+      state: 'published',
+      version: nextVersion,
+    },
   }
   current.updatedAt = new Date().toISOString()
+  recordDefinitionVersion(current, {
+    kind: 'published',
+    version: nextVersion,
+    remark: options?.remark?.trim() || '发布新版本',
+    operatorName: options?.operatorName ?? current.ownerName,
+  })
   return current
 }
 
@@ -593,10 +733,69 @@ export function duplicateDefinition(id: string) {
 export function deleteDefinitions(ids: string[]) {
   for (let index = definitionDataSource.length - 1; index >= 0; index -= 1) {
     if (ids.includes(definitionDataSource[index].id)) {
+      versionStore.delete(definitionDataSource[index].id)
       definitionDataSource.splice(index, 1)
     }
   }
   syncCategoryCounts()
+}
+
+const versionStore = new Map<string, ApprovalDefinitionVersion[]>()
+
+function ensureSeededVersions(definition: ApprovalDefinitionResp) {
+  let list = versionStore.get(definition.id)
+  if (!list) {
+    list = [
+      {
+        id: `ver_${definition.id}_init`,
+        version: definition.schema.settings.version || 'v1',
+        kind: definition.state === 'published' ? 'published' : 'draft',
+        remark: definition.state === 'published' ? '初始发布版本' : '初始草稿',
+        categoryId: definition.categoryId,
+        operatorName: definition.ownerName,
+        savedAt: definition.updatedAt ?? new Date().toISOString(),
+        schema: structuredClone(definition.schema),
+      },
+    ]
+    versionStore.set(definition.id, list)
+  }
+  return list
+}
+
+function recordDefinitionVersion(
+  definition: ApprovalDefinitionResp,
+  options: {
+    kind: ApprovalDefinitionVersionKind
+    version?: string
+    remark?: string
+    operatorName?: string
+  }
+) {
+  const list = versionStore.get(definition.id) ?? []
+  const seq = list.length + 1
+  const versionLabel = options.version?.trim() || `v${seq}`
+  const snapshot: ApprovalDefinitionVersion = {
+    id: `ver_${definition.id}_${Date.now().toString(36)}_${seq}`,
+    version: versionLabel,
+    kind: options.kind,
+    remark: options.remark,
+    categoryId: definition.categoryId,
+    operatorName: options.operatorName ?? definition.ownerName,
+    savedAt: new Date().toISOString(),
+    schema: structuredClone(definition.schema),
+  }
+  const next = [snapshot, ...list].slice(0, 50)
+  versionStore.set(definition.id, next)
+  return snapshot
+}
+
+export function getDefinitionVersions(id: string): ApprovalDefinitionVersion[] {
+  const definition = findDefinition(id)
+  if (!definition) return []
+  return ensureSeededVersions(definition).map((item) => ({
+    ...item,
+    schema: structuredClone(item.schema),
+  }))
 }
 
 function countSchemaNodes(schema: ApprovalWorkflowSchema): number {

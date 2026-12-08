@@ -15,7 +15,9 @@ import {
 } from './helpers'
 import type { ComponentDefinition } from '../schema/types'
 
-/** 纯布局容器：本身不产生 DOM，样式由节点包装层承载 */
+/**
+ * 纯布局容器：不产生多余包裹 DOM，样式由节点外层统一承载
+ */
 const SlotOutlet = defineComponent({
   name: 'LcSlotOutlet',
   setup(_, { slots }) {
@@ -42,7 +44,6 @@ const CardRenderer = defineComponent({
           title: props.title || undefined,
           variant: props.bordered ? 'outlined' : 'borderless',
           hoverable: props.hoverable,
-          // 兼容旧 Schema 中的 default，antdv-next 已改为 medium
           size: props.size === 'small' ? 'small' : 'medium',
         },
         {
@@ -139,61 +140,61 @@ export const layoutMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'Block',
     title: '区块容器',
-    description: '基础流式布局容器，按顺序排列子组件',
+    description: '基础流式容器，可自由切换为弹性/栅格/自由布局',
     category: '布局',
     icon: 'i-lucide:square-dashed',
-    kind: 1,
+    kind: 'container',
     acceptsChildren: true,
     props: [],
     events: [],
     defaultProps: {},
     defaultStyle: { ...layoutStyle },
-    tips: ['布局方式（Block/Flex/Grid/自由布局）在「样式」面板中配置'],
+    tips: ['可在「样式」面板切换 Block / Flex / Grid / 自由布局'],
     renderer: SlotOutlet,
   },
   {
     type: 'Flex',
     title: '弹性布局',
-    description: 'Flex 容器，支持横向/纵向与对齐方式',
+    description: 'Flex 弹性容器，支持方向、对齐、换行与间距',
     category: '布局',
     icon: 'i-lucide:move-horizontal',
-    kind: 1,
+    kind: 'container',
     acceptsChildren: true,
     props: [],
     events: [],
     defaultProps: {},
     defaultStyle: { ...flexStyle },
-    tips: ['方向 / 对齐 / 间距在「样式」面板中配置'],
+    tips: ['方向、主轴/交叉轴对齐与间距在「样式」面板配置'],
     renderer: SlotOutlet,
   },
   {
     type: 'Grid',
     title: '栅格布局',
-    description: 'Grid 容器，等宽多列排布子组件',
+    description: 'CSS Grid 多列容器，支持断点自动收敛列数',
     category: '布局',
     icon: 'i-lucide:grid-2x2',
-    kind: 1,
+    kind: 'container',
     acceptsChildren: true,
     props: [],
     events: [],
     defaultProps: {},
     defaultStyle: { ...gridStyle },
-    tips: ['列数 / 间距在「样式」面板中配置，子组件可设置栅格跨度'],
+    tips: ['列数在「样式」面板配置，子节点支持设置栅格跨度 (span)'],
     renderer: SlotOutlet,
   },
   {
     type: 'Card',
-    title: '卡片',
-    description: '带标题/操作区的卡片容器',
+    title: '卡片容器',
+    description: '带标题与右上角操作区的卡片容器',
     category: '布局',
     icon: 'i-lucide:square',
-    kind: 1,
+    kind: 'container',
     acceptsChildren: true,
     props: [
       textField('title', '标题'),
       textField('extra', '右上角文案'),
       switchField('bordered', '显示边框'),
-      switchField('hoverable', '悬浮效果'),
+      switchField('hoverable', '悬浮阴影'),
       selectField('size', '尺寸', [
         { label: '默认', value: 'medium' },
         { label: '紧凑', value: 'small' },
@@ -204,20 +205,20 @@ export const layoutMaterialDefinitions: ComponentDefinition[] = [
       title: '卡片标题',
       bordered: true,
       hoverable: false,
-      size: 'default',
+      size: 'medium',
     },
     defaultStyle: { width: '100%' },
     renderer: CardRenderer,
   },
   {
     type: 'Form',
-    title: '表单',
-    description: '表单容器，内部控件按字段名自动双向绑定',
+    title: '表单容器',
+    description: '表单上下文容器，内部控件按字段名自动双向绑定',
     category: '布局',
     icon: 'i-lucide:clipboard-list',
-    kind: 1,
+    kind: 'container',
     acceptsChildren: true,
-    allowedChildren: ['FormItem', 'Flex', 'Grid', 'Block', 'Divider'],
+    allowedChildren: ['FormItem', 'Flex', 'Grid', 'Block', 'Divider', 'Alert'],
     props: [
       selectField('layout', '布局方式', [
         { label: '纵向', value: 'vertical' },
@@ -247,10 +248,10 @@ export const layoutMaterialDefinitions: ComponentDefinition[] = [
   {
     type: 'FormItem',
     title: '表单项',
-    description: '表单字段容器，提供标签与校验',
+    description: '字段标签与校验规则容器',
     category: '布局',
     icon: 'i-lucide:list-todo',
-    kind: 1,
+    kind: 'container',
     acceptsChildren: true,
     allowedChildren: [
       'Input',
@@ -266,6 +267,9 @@ export const layoutMaterialDefinitions: ComponentDefinition[] = [
       'DatePicker',
       'TimePicker',
       'Upload',
+      'Text',
+      'Tag',
+      'Badge',
     ],
     props: [
       textField('label', '标签'),

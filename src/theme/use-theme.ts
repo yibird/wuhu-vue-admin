@@ -56,18 +56,6 @@ export const useTheme = createSharedComposable(() => {
     if (isEqual(app.value.font, font)) return
     app.value.font = { ...font }
   }
-  const changeColourWeakness = (colourWeakness: boolean) => {
-    app.value.colourWeakness = colourWeakness
-  }
-  const changeGreyMode = (greyMode: boolean) => {
-    app.value.greyMode = greyMode
-  }
-  const toggleColourWeakness = () => {
-    changeColourWeakness(!app.value.colourWeakness)
-  }
-  const toggleGreyMode = () => {
-    changeGreyMode(!app.value.greyMode)
-  }
 
   const { toggleThemeWithAnimation } = useThemeTransition({
     currentThemeMode: () => themeMode.value,
@@ -94,15 +82,10 @@ export const useTheme = createSharedComposable(() => {
     appThemeMode,
     themeMode,
     themeColor,
-    primaryColor,
     font,
     changeThemeMode,
     changeThemeColor,
     changeFont,
-    changeColourWeakness,
-    changeGreyMode,
-    toggleColourWeakness,
-    toggleGreyMode,
     toggleThemeWithAnimation,
   }
 })

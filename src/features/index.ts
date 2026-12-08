@@ -1,5 +1,4 @@
 export {
-  DeptPick,
   DeptPicker,
   type DeptPickerOption,
   type DeptPickerProps,

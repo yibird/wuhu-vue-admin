@@ -1,4 +1,5 @@
-import type { ApplicationSchema, ComponentKind, ComponentSchema } from './types'
+import { SCHEMA_VERSION } from './types'
+import type { ApplicationSchema, ComponentSchema } from './types'
 
 interface NodeOptions {
   name?: string
@@ -6,129 +7,159 @@ interface NodeOptions {
   style?: ComponentSchema['style']
   bindings?: Record<string, string>
   events?: ComponentSchema['events']
-  visible?: string
-  disabled?: string
+  condition?: ComponentSchema['condition']
   children?: ComponentSchema[]
 }
 
-let sequence = 0
-function nid() {
-  sequence += 1
-  return `n${sequence.toString(36)}${Math.random().toString(36).slice(2, 5)}`
+let seq = 0
+function nid(prefix: string) {
+  seq += 1
+  return `${prefix.toLowerCase()}-${seq.toString(36)}`
 }
 
-function node(
-  type: string,
-  kind: ComponentKind,
-  options: NodeOptions = {}
-): ComponentSchema {
+function make(type: string, options: NodeOptions = {}): ComponentSchema {
   return {
-    id: nid(),
-    __type: kind,
+    id: nid(type),
     type,
     name: options.name,
     props: options.props,
     bindings: options.bindings,
     events: options.events,
-    visible: options.visible,
-    disabled: options.disabled,
+    condition: options.condition,
     style: options.style,
     children: options.children,
   }
 }
 
-const userRows = [
+const DEMO_USERS = [
   {
     id: '1',
-    name: '张三',
+    name: '陈明轩',
     role: '管理员',
+    department: '平台研发部',
     status: '启用',
     createdAt: '2026-01-12',
   },
   {
     id: '2',
-    name: '李四',
+    name: '林知夏',
     role: '编辑',
+    department: '产品设计部',
     status: '启用',
     createdAt: '2026-02-03',
   },
   {
     id: '3',
-    name: '王五',
+    name: '周予安',
     role: '访客',
+    department: '商业运营部',
     status: '停用',
     createdAt: '2026-02-18',
   },
   {
     id: '4',
-    name: '赵六',
+    name: '许清禾',
     role: '编辑',
+    department: '数据增长部',
     status: '启用',
     createdAt: '2026-03-05',
   },
 ]
 
 function createDemoPageComponents(): ComponentSchema[] {
+  seq = 0
   return [
-    node('Flex', 1, {
+    make('Flex', {
       name: '页面根容器',
       style: {
         layout: 'flex',
         direction: 'column',
         gap: 16,
         padding: '24px',
-        minHeight: 900,
-        background: '#f5f7fa',
+        minHeight: 860,
       },
       children: [
-        node('Flex', 1, {
-          name: '标题区',
+        make('Flex', {
+          name: '顶部标题栏',
           style: {
             layout: 'flex',
             direction: 'row',
             justify: 'between',
             align: 'center',
+            gap: 12,
           },
           children: [
-            node('Flex', 1, {
+            make('Flex', {
+              name: '标题文案',
               style: { layout: 'flex', direction: 'column', gap: 4 },
               children: [
-                node('Title', 0, {
-                  props: { text: '运营数据看板', level: 3 },
+                make('Title', {
+                  name: '页面标题',
+                  props: { text: '运营数据控制台', level: 3 },
                 }),
-                node('Text', 0, {
+                make('Text', {
+                  name: '副标题',
                   props: {
-                    text: '基于 Schema 驱动的低代码示例页面，可直接编辑',
+                    text: '基于 Schema v3 驱动的低代码工作台，支持实时表达式绑定、动态物料与 AI 生成',
                     type: 'secondary',
                   },
                 }),
               ],
             }),
-            node('Button', 0, {
-              name: '刷新按钮',
-              props: { text: '刷新数据', type: 'default' },
-              events: [{ name: 'click', actions: ['act-load-users'] }],
-            }),
-          ],
-        }),
-        node('Grid', 1, {
-          name: '指标卡',
-          style: { layout: 'grid', columns: 3, gap: 16 },
-          children: [
-            node('Card', 1, {
-              props: { title: '用户总数' },
+            make('Flex', {
+              name: '操作按钮组',
+              style: {
+                layout: 'flex',
+                direction: 'row',
+                align: 'center',
+                gap: 8,
+                width: 'auto',
+              },
               children: [
-                node('Statistic', 0, {
-                  props: { title: '总用户数', suffix: '人' },
-                  bindings: { value: 'queries.users.data.length' },
+                make('Button', {
+                  name: '刷新按钮',
+                  props: {
+                    text: '刷新数据',
+                    icon: 'i-lucide:refresh-cw',
+                    type: 'default',
+                  },
+                  events: [{ name: 'click', actions: ['act-load-users'] }],
+                }),
+                make('Button', {
+                  name: '提示按钮',
+                  props: {
+                    text: '发送通知',
+                    icon: 'i-lucide:bell',
+                    type: 'primary',
+                  },
+                  events: [{ name: 'click', actions: ['act-notify-success'] }],
                 }),
               ],
             }),
-            node('Card', 1, {
-              props: { title: '启用用户' },
+          ],
+        }),
+        make('Grid', {
+          name: '核心指标区',
+          style: { layout: 'grid', columns: 3, gap: 16 },
+          children: [
+            make('Card', {
+              name: '用户总数卡片',
+              props: { title: '用户总数', bordered: true },
               children: [
-                node('Statistic', 0, {
-                  props: { title: '启用用户', suffix: '人' },
+                make('Statistic', {
+                  name: '总用户数',
+                  props: { title: '平台成员', suffix: '人' },
+                  bindings: { value: 'len(queries.users.data)' },
+                }),
+              ],
+            }),
+            make('Card', {
+              name: '启用成员卡片',
+              props: { title: '启用成员', bordered: true },
+              children: [
+                make('Statistic', {
+                  name: '启用用户数',
+                  props: { title: '活跃状态', suffix: '人' },
                   bindings: {
                     value:
                       "(queries.users.data || []).filter(item => item.status === '启用').length",
@@ -136,31 +167,35 @@ function createDemoPageComponents(): ComponentSchema[] {
                 }),
               ],
             }),
-            node('Card', 1, {
-              props: { title: '查询状态' },
+            make('Card', {
+              name: '查询状态卡片',
+              props: { title: '数据源状态', bordered: true },
               children: [
-                node('Statistic', 0, {
-                  props: { title: '查询状态' },
+                make('Statistic', {
+                  name: '同步状态',
+                  props: { title: '当前连接' },
                   bindings: {
                     value:
-                      "queries.users.loading ? '加载中' : (queries.users.error ? '失败' : '正常')",
+                      "queries.users.loading ? '同步中' : (queries.users.error ? '异常' : '正常')",
                   },
                 }),
               ],
             }),
           ],
         }),
-        node('Card', 1, {
-          name: '用户表单卡片',
-          props: { title: '新增用户' },
+        make('Card', {
+          name: '快速录入卡片',
+          props: { title: '新增成员', bordered: true },
           style: { width: '100%' },
           children: [
-            node('Form', 1, {
+            make('Form', {
+              name: '成员录入表单',
               bindings: { model: 'variables.form' },
               props: { layout: 'vertical' },
               events: [{ name: 'finish', actions: ['act-submit-flow'] }],
               children: [
-                node('Grid', 1, {
+                make('Grid', {
+                  name: '表单两列布局',
                   style: {
                     layout: 'grid',
                     columns: 2,
@@ -168,25 +203,29 @@ function createDemoPageComponents(): ComponentSchema[] {
                     padding: '0px',
                   },
                   children: [
-                    node('FormItem', 1, {
+                    make('FormItem', {
+                      name: '姓名字段',
                       props: {
-                        label: '用户名',
+                        label: '成员姓名',
                         name: 'username',
                         required: true,
                       },
                       children: [
-                        node('Input', 0, {
+                        make('Input', {
+                          name: '姓名输入框',
                           props: {
                             name: 'username',
-                            placeholder: '请输入用户名',
+                            placeholder: '请输入成员姓名',
                           },
                         }),
                       ],
                     }),
-                    node('FormItem', 1, {
-                      props: { label: '角色', name: 'role' },
+                    make('FormItem', {
+                      name: '角色字段',
+                      props: { label: '角色权限', name: 'role' },
                       children: [
-                        node('Select', 0, {
+                        make('Select', {
+                          name: '角色下拉',
                           props: {
                             name: 'role',
                             placeholder: '请选择角色',
@@ -201,7 +240,8 @@ function createDemoPageComponents(): ComponentSchema[] {
                     }),
                   ],
                 }),
-                node('Flex', 1, {
+                make('Flex', {
+                  name: '表单操作栏',
                   style: {
                     layout: 'flex',
                     direction: 'row',
@@ -210,13 +250,15 @@ function createDemoPageComponents(): ComponentSchema[] {
                     padding: '0px',
                   },
                   children: [
-                    node('Button', 0, {
+                    make('Button', {
+                      name: '重置按钮',
                       props: { text: '重置', type: 'default' },
                       events: [{ name: 'click', actions: ['act-reset-form'] }],
                     }),
-                    node('Button', 0, {
+                    make('Button', {
+                      name: '提交按钮',
                       props: {
-                        text: '提交',
+                        text: '提交保存',
                         type: 'primary',
                         htmlType: 'submit',
                       },
@@ -227,20 +269,22 @@ function createDemoPageComponents(): ComponentSchema[] {
             }),
           ],
         }),
-        node('Card', 1, {
-          name: '用户列表卡片',
-          props: { title: '用户列表', extra: '数据来自静态数据源' },
+        make('Card', {
+          name: '成员列表卡片',
+          props: { title: '成员目录', extra: '数据源：users', bordered: true },
           children: [
-            node('Table', 0, {
+            make('Table', {
+              name: '成员表格',
               props: {
                 rowKey: 'id',
                 pagination: false,
                 columns: [
                   { title: '姓名', dataIndex: 'name', key: 'name' },
+                  { title: '部门', dataIndex: 'department', key: 'department' },
                   { title: '角色', dataIndex: 'role', key: 'role' },
                   { title: '状态', dataIndex: 'status', key: 'status' },
                   {
-                    title: '创建时间',
+                    title: '加入日期',
                     dataIndex: 'createdAt',
                     key: 'createdAt',
                   },
@@ -255,20 +299,22 @@ function createDemoPageComponents(): ComponentSchema[] {
   ]
 }
 
-/** 创建默认应用 Schema（首次进入设计器时使用） */
+/**
+ * 创建默认示例应用 Schema（v3.0.0）
+ */
 export function createDefaultApplication(): ApplicationSchema {
   return {
-    version: '2.0.0',
+    version: SCHEMA_VERSION,
     app: {
       id: 'low-code-demo',
-      name: '低代码示例应用',
-      description: 'Demo application',
+      name: '低代码设计工坊',
+      description: 'Schema v3 驱动的可视化应用构建示例',
       version: '1.0.0',
     },
     pages: [
       {
         id: 'page-home',
-        name: '首页',
+        name: '运营看板',
         path: '/',
         components: createDemoPageComponents(),
       },
@@ -276,15 +322,15 @@ export function createDefaultApplication(): ApplicationSchema {
     dataSources: [
       {
         id: 'ds-users',
-        name: '用户静态数据',
+        name: '成员静态数据',
         type: 'static',
         config: {
-          value: { type: 'value', value: userRows },
+          value: { type: 'value', value: DEMO_USERS },
         },
       },
       {
         id: 'ds-todos',
-        name: 'Todo REST 数据',
+        name: 'Todo REST 示例',
         type: 'rest',
         config: {
           url: 'https://jsonplaceholder.typicode.com/todos',
@@ -296,13 +342,13 @@ export function createDefaultApplication(): ApplicationSchema {
     queries: [
       {
         id: 'users',
-        name: '用户列表',
+        name: '成员列表查询',
         dataSourceId: 'ds-users',
         trigger: 'pageLoad',
       },
       {
         id: 'todos',
-        name: '待办事项',
+        name: '待办列表查询',
         dataSourceId: 'ds-todos',
         trigger: 'manual',
         params: {
@@ -313,20 +359,20 @@ export function createDefaultApplication(): ApplicationSchema {
     actions: [
       {
         id: 'act-notify-success',
-        name: '提示成功',
+        name: '成功提示',
         type: 'showMessage',
         params: {
           type: { type: 'value', value: 'success' },
-          content: { type: 'value', value: '操作成功' },
+          content: { type: 'value', value: '操作已成功执行' },
         },
       },
       {
         id: 'act-notify-form-error',
-        name: '提示表单校验失败',
+        name: '校验提醒',
         type: 'showMessage',
         params: {
           type: { type: 'value', value: 'warning' },
-          content: { type: 'value', value: '请先完善表单必填项' },
+          content: { type: 'value', value: '请先填写必填字段' },
         },
       },
       {
@@ -339,7 +385,7 @@ export function createDefaultApplication(): ApplicationSchema {
       },
       {
         id: 'act-count-up',
-        name: '计数 +1',
+        name: '提交计数 +1',
         type: 'setVariables',
         params: {
           values: {
@@ -350,7 +396,7 @@ export function createDefaultApplication(): ApplicationSchema {
       },
       {
         id: 'act-load-users',
-        name: '加载用户',
+        name: '刷新成员查询',
         type: 'runQuery',
         params: {
           query: { type: 'value', value: 'users' },
@@ -358,7 +404,7 @@ export function createDefaultApplication(): ApplicationSchema {
       },
       {
         id: 'act-submit-flow',
-        name: '提交表单流程',
+        name: '执行提交流程',
         type: 'runWorkflow',
         params: {
           workflow: { type: 'value', value: 'wf-submit' },
@@ -368,8 +414,8 @@ export function createDefaultApplication(): ApplicationSchema {
     workflows: [
       {
         id: 'wf-submit',
-        name: '提交表单流程',
-        description: '校验表单并给出反馈',
+        name: '表单提交流程',
+        description: '校验表单字段并更新提交计数',
         trigger: { type: 'manual' },
         steps: [
           {
@@ -387,7 +433,7 @@ export function createDefaultApplication(): ApplicationSchema {
             ],
             else: [
               {
-                id: 'step-warning',
+                id: 'step-warn',
                 type: 'action',
                 action: 'act-notify-form-error',
               },
@@ -397,19 +443,15 @@ export function createDefaultApplication(): ApplicationSchema {
       },
       {
         id: 'wf-refresh',
-        name: '刷新全部数据',
-        description: '并行刷新多个查询',
+        name: '批量刷新数据',
+        description: '并行触发所有查询刷新',
         trigger: { type: 'manual' },
         steps: [
           {
             id: 'step-parallel',
             type: 'parallel',
             steps: [
-              {
-                id: 'step-users',
-                type: 'action',
-                action: 'act-load-users',
-              },
+              { id: 'step-users', type: 'action', action: 'act-load-users' },
             ],
           },
         ],

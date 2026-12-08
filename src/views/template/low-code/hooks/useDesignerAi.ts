@@ -1,22 +1,22 @@
-import { computed, ref, shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { tryOnScopeDispose } from '@vueuse/core'
-import { cloneComponent, createNodeId } from '../core/schema'
-import { generateLowCodePlan, lowCodeAiSuggestions } from '../core/ai'
-import type { LowCodeAiPlan } from '../core/ai'
+import { createNodeId } from '../core/schema'
+import {
+  generateLlmAiPlan,
+  generateLocalAiPlan,
+  LOW_CODE_AI_SUGGESTIONS,
+} from '../core/ai'
+import type { AiApplyMode, AiLlmConfig, LowCodeAiPlan } from '../core/ai'
+import { loadAiLlmConfig, saveAiLlmConfig } from '../core/persistence'
 import type { DesignerApi } from './useDesigner'
 
-/**
- * AI 对话消息
- */
 export interface LowCodeAiMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
   createdAt: string
-  /**
-   * @desc 关联的生成方案，仅助手消息可能携带
-   */
-  planId?: string
+  engine?: 'local' | 'llm'
+  isError?: boolean
 }
 
 function nowLabel() {
@@ -29,50 +29,62 @@ function nowLabel() {
 function createMessage(
   role: LowCodeAiMessage['role'],
   content: string,
-  planId?: string
+  extra: Pick<LowCodeAiMessage, 'engine' | 'isError'> = {}
 ): LowCodeAiMessage {
   return {
+    id: createNodeId(`ai-${role}`),
+    role,
     content,
     createdAt: nowLabel(),
-    id: createNodeId(`ai-${role}`),
-    planId,
-    role,
+    ...extra,
   }
 }
 
 /**
- * 低代码 AI 生成
- *
- * 页面内声明式消费：输入自然语言 → 生成 Schema 方案 → 一键写入当前页面。
- * 生成基于内置规则模板，过程中不产生网络请求。
- *
- * @param designer 设计器实例
- * @returns AI 生成状态与操作
+ * AI 自然语言生成低代码 Schema 状态与流程
+ * - 默认使用本地语义引擎（支持自定义字段提取、远程物料识别、自动生成数据源与动作）
+ * - 可选配置 OpenAI 兼容大模型接口实时生成 Schema v3
+ * - 支持「替换当前页」与「追加到画布/选中容器」两种落盘模式，均可一键撤销
  */
 export function useDesignerAi(designer: DesignerApi) {
-  const prompt = ref('')
-  const busy = ref(false)
+  const prompt = shallowRef('')
+  const busy = shallowRef(false)
+  const applyMode = shallowRef<AiApplyMode>('replace')
+  const llmConfig = shallowRef<AiLlmConfig>(loadAiLlmConfig())
+  const plan = shallowRef<LowCodeAiPlan | undefined>(undefined)
+
   const messages = shallowRef<LowCodeAiMessage[]>([
     createMessage(
       'assistant',
-      '用一句话描述你想要的页面，我会生成可直接编辑的低代码 Schema。例如「生成一个用户管理列表页，包含姓名、角色、状态」。'
+      '描述你想搭建的页面或模块，我将自动生成标准 Schema v3（含组件树、数据源与交互动作）。支持直接说明字段名、列数及已注册的远程物料。'
     ),
   ])
-  const plan = shallowRef<LowCodeAiPlan>()
 
   let timer: number | undefined
+  let abortController: AbortController | undefined
+
   tryOnScopeDispose(() => {
     if (timer) window.clearTimeout(timer)
+    abortController?.abort()
   })
 
-  const canApply = computed(
-    () => !!plan.value && plan.value.components.length > 0
+  const canApply = computed(() =>
+    Boolean(plan.value && plan.value.components.length > 0)
   )
 
-  /**
-   * 生成方案：写入对话并缓存结果，等待用户确认后再落库
-   */
-  function generate() {
+  const usingLlm = computed(
+    () =>
+      llmConfig.value.enabled &&
+      Boolean(llmConfig.value.baseUrl.trim() && llmConfig.value.apiKey.trim())
+  )
+
+  function updateLlmConfig(patch: Partial<AiLlmConfig>) {
+    const next = { ...llmConfig.value, ...patch }
+    llmConfig.value = next
+    saveAiLlmConfig(next)
+  }
+
+  async function generate() {
     const text = prompt.value.trim()
     if (!text || busy.value) return
 
@@ -81,70 +93,104 @@ export function useDesignerAi(designer: DesignerApi) {
     busy.value = true
     plan.value = undefined
 
+    if (usingLlm.value) {
+      abortController?.abort()
+      abortController = new AbortController()
+      try {
+        const result = await generateLlmAiPlan(
+          text,
+          llmConfig.value,
+          abortController.signal
+        )
+        plan.value = result
+        applyMode.value = result.kind === 'section' ? 'append' : 'replace'
+        messages.value = [
+          ...messages.value,
+          createMessage('assistant', result.summary, { engine: 'llm' }),
+        ]
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : '大模型调用失败'
+        // LLM 不可用时提供清晰报错并自动给出本地语义降级方案
+        const fallback = generateLocalAiPlan(text, (type) =>
+          designer.createNode(type)
+        )
+        fallback.warnings = [
+          `自定义 LLM 调用失败（${reason}），已自动降级为本地语义引擎生成`,
+          ...fallback.warnings,
+        ]
+        plan.value = fallback
+        messages.value = [
+          ...messages.value,
+          createMessage(
+            'assistant',
+            `LLM 调用异常，已切换本地语义引擎完成生成：${fallback.summary}`,
+            { engine: 'local', isError: true }
+          ),
+        ]
+      } finally {
+        busy.value = false
+      }
+      return
+    }
+
     if (timer) window.clearTimeout(timer)
-    // 模拟推理耗时，保持与真实接入大模型一致的交互节奏
     timer = window.setTimeout(() => {
-      const next = generateLowCodePlan(text, (type) =>
+      const next = generateLocalAiPlan(text, (type) =>
         designer.createNode(type)
       )
       plan.value = next
+      applyMode.value = next.kind === 'section' ? 'append' : 'replace'
       messages.value = [
         ...messages.value,
-        createMessage('assistant', next.summary, next.id),
+        createMessage('assistant', next.summary, { engine: 'local' }),
       ]
       busy.value = false
       timer = undefined
-    }, 520)
+    }, 320)
   }
 
-  /**
-   * 应用方案：替换当前页面的组件树，并记录到历史
-   */
-  function applyPlan() {
+  function applyPlan(mode: AiApplyMode = applyMode.value): boolean {
     const current = plan.value
-    if (!current?.components.length) return false
+    if (!current) return false
+    const applied = designer.applyAiPlan(current, mode)
+    if (!applied) return false
 
-    const components = current.components.map((node) => cloneComponent(node))
-    designer.editSection('pages', 'AI 生成页面', (pages) => {
-      const page = pages.find((item) => item.id === designer.activePageId.value)
-      if (page) page.components = components
-    })
-    designer.clearSelection()
     messages.value = [
       ...messages.value,
       createMessage(
         'assistant',
-        `已应用到「${designer.activePage.value.name}」，可在画布上继续拖拽调整。`
+        mode === 'append'
+          ? `已追加到当前画布（支持 Ctrl+Z 撤销），可继续拖拽微调。`
+          : `已替换「${designer.activePageMeta.value.name}」（支持 Ctrl+Z 撤销），可在画布继续编辑。`
       ),
     ]
     plan.value = undefined
     return true
   }
 
-  /**
-   * 使用提示词模板
-   *
-   * @param value 模板提示词
-   */
   function useSuggestion(value: string) {
     prompt.value = value
   }
 
+  function clearMessages() {
+    messages.value = [messages.value[0]]
+    plan.value = undefined
+  }
+
   return {
-    /** 提示词 */
     prompt,
-    /** 是否正在生成 */
     busy,
-    /** 对话消息 */
+    applyMode,
+    llmConfig,
+    usingLlm,
     messages,
-    /** 待应用的方案 */
     plan,
-    /** 是否可以应用 */
     canApply,
-    /** 提示词模板 */
-    suggestions: lowCodeAiSuggestions,
+    suggestions: LOW_CODE_AI_SUGGESTIONS,
+    updateLlmConfig,
     generate,
     applyPlan,
     useSuggestion,
+    clearMessages,
   }
 }

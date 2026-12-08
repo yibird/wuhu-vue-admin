@@ -3,20 +3,21 @@
     class="agent-main min-h-0 min-w-0 flex-1 grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-container"
   >
     <header
-      class="h-56 min-w-0 flex items-center justify-between gap-10 border-0 b-b-1-muted px-20 max-md:px-14"
+      class="h-52 min-w-0 flex items-center justify-between gap-10 border-0 b-b-1-muted px-20 max-md:px-14"
     >
       <a-popover
         v-model:open="chatInfoOpen"
-        :show-arrow="false"
+        :arrow="false"
         placement="bottomLeft"
         :trigger="['click']"
+        :styles="headerPopoverStyles"
       >
         <button
           type="button"
-          class="h-38 max-w-[min(520px,70vw)] min-w-0 inline-flex items-center justify-center gap-4 rounded-8 border-0 bg-transparent px-10 text-15px text-main font-600 cursor-pointer transition-colors hover:bg-hover"
+          class="h-36 max-w-[min(520px,70vw)] min-w-0 inline-flex items-center justify-center gap-6 rounded-9 border-0 bg-transparent px-10 text-14px text-main font-600 cursor-pointer transition-colors hover:bg-hover"
         >
           <span class="truncate">{{ currentTitle }}</span>
-          <Icon name="i-lucide:chevron-down" :size="16" />
+          <Icon name="i-lucide:chevron-down" :size="15" class="text-muted" />
         </button>
         <template #content>
           <div class="w-280 p-10">
@@ -41,111 +42,29 @@
       </a-popover>
 
       <div class="shrink-0 flex items-center gap-6">
-        <a-popover
-          v-model:open="configOpen"
-          :show-arrow="false"
-          placement="bottomRight"
-          :trigger="['click']"
-        >
-          <button
-            type="button"
-            data-agent-config-trigger
-            class="size-36 inline-flex items-center justify-center rounded-8 b-1-muted bg-transparent text-regular cursor-pointer transition-colors hover:(bg-hover text-main)"
-            :disabled="isRunning"
-            title="生成参数"
-          >
-            <Icon name="i-lucide:sliders-horizontal" :size="16" />
-          </button>
-          <template #content>
-            <div class="w-300 p-12">
-              <div class="mb-10 flex items-center justify-between">
-                <strong class="text-sm text-main">生成参数</strong>
-                <button
-                  type="button"
-                  data-agent-config-reset
-                  class="h-26 inline-flex items-center justify-center rounded-6 border-0 bg-transparent px-8 text-xs text-secondary cursor-pointer transition-colors hover:(bg-hover text-main)"
-                  @click="resetConfig"
-                >
-                  重置
-                </button>
-              </div>
-              <div class="grid gap-14">
-                <label class="grid gap-6">
-                  <span
-                    class="flex items-center justify-between text-xs text-secondary"
-                  >
-                    <span>创造性 Temperature</span>
-                    <span class="text-main">
-                      {{ configValue.temperature.toFixed(1) }}
-                    </span>
-                  </span>
-                  <a-slider
-                    :max="1"
-                    :min="0"
-                    :step="0.1"
-                    :value="configValue.temperature"
-                    @change="updateConfigValue('temperature', Number($event))"
-                  />
-                </label>
-                <label class="grid gap-6">
-                  <span
-                    class="flex items-center justify-between text-xs text-secondary"
-                  >
-                    <span>采样范围 Top P</span>
-                    <span class="text-main">{{
-                      configValue.topP.toFixed(1)
-                    }}</span>
-                  </span>
-                  <a-slider
-                    :max="1"
-                    :min="0"
-                    :step="0.1"
-                    :value="configValue.topP"
-                    @change="updateConfigValue('topP', Number($event))"
-                  />
-                </label>
-                <label class="grid gap-6">
-                  <span class="text-xs text-secondary"
-                    >最大输出 Max Tokens</span
-                  >
-                  <a-input-number
-                    class="w-full"
-                    :max="8192"
-                    :min="512"
-                    :step="256"
-                    :value="configValue.maxTokens"
-                    @change="
-                      updateConfigValue('maxTokens', Number($event ?? 2048))
-                    "
-                  />
-                </label>
-              </div>
-            </div>
-          </template>
-        </a-popover>
-
         <button
           type="button"
-          class="h-36 inline-flex items-center justify-center gap-6 rounded-8 b-1-muted bg-transparent px-12 text-13px text-regular cursor-pointer transition-colors hover:(bg-hover text-main) max-md:(w-36 px-0) max-md:text-[0]"
+          class="h-34 inline-flex items-center justify-center gap-6 rounded-8 b-1-muted bg-transparent px-11 text-13px text-regular cursor-pointer transition-colors hover:(bg-hover text-main) max-md:(w-34 px-0) max-md:text-[0]"
           @click="emits('copy-share')"
         >
-          <Icon name="i-lucide:share" :size="16" />
+          <Icon name="i-lucide:share" :size="15" />
           分享
         </button>
 
         <a-popover
           v-model:open="actionOpen"
-          :show-arrow="false"
+          :arrow="false"
           placement="bottomRight"
           :trigger="['click']"
+          :styles="headerPopoverStyles"
         >
           <button
             type="button"
             data-agent-actions-trigger
-            class="size-36 inline-flex items-center justify-center rounded-8 b-1-muted bg-transparent text-regular cursor-pointer transition-colors hover:(bg-hover text-main)"
+            class="size-34 inline-flex items-center justify-center rounded-8 border-0 bg-transparent text-secondary cursor-pointer transition-colors hover:(bg-hover text-main)"
             title="更多操作"
           >
-            <Icon name="i-lucide:ellipsis" :size="18" />
+            <Icon name="i-lucide:ellipsis" :size="17" />
           </button>
           <template #content>
             <div class="w-172 p-6">
@@ -168,72 +87,74 @@
       </div>
     </header>
 
-    <div class="agent-message-panel relative min-h-0 min-w-0">
+    <div class="agent-message-panel relative min-h-0 min-w-0 overflow-hidden">
       <div
         ref="messagePanelRef"
-        class="box-border mx-auto min-h-0 min-w-0 w-full h-full max-w-1680 overflow-x-hidden overflow-y-auto px-40 pb-28 pt-38 max-2xl:max-w-1480 max-xl:(max-w-none px-28) max-md:(px-16 pb-24 pt-24)"
+        class="box-border h-full w-full min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-36 pb-28 pt-28 max-xl:px-24 max-md:(px-14 pb-20 pt-20)"
       >
         <div
           v-if="messages.length === 0"
-          class="mx-auto mb-28 max-w-680 text-center"
+          class="mx-auto flex min-h-full max-w-780 flex-col items-center justify-center py-24"
         >
-          <span
-            class="size-52 inline-flex items-center justify-center rounded-14 b-1-muted bg-muted text-main"
-          >
-            <Icon name="i-lucide:bot" :size="28" />
-          </span>
-          <h1
-            class="mb-0 mt-18 text-28px text-main font-[650] leading-36px max-md:(text-24px leading-32px)"
-          >
-            今天想让 Agent 帮你做什么？
-          </h1>
-          <p
-            class="mx-auto mb-0 mt-10 max-w-620 text-sm text-secondary leading-24px"
-          >
-            {{ currentDescription }}
-          </p>
-        </div>
-
-        <div
-          v-if="messages.length === 0"
-          class="mb-34 grid grid-cols-4 gap-10 max-xl:grid-cols-2 max-md:grid-cols-1"
-          aria-label="任务模板"
-        >
-          <button
-            v-for="suggestion in suggestions"
-            :key="suggestion.id"
-            type="button"
-            class="min-w-0 flex items-start gap-10 rounded-12 b-1-muted bg-container p-12 text-left text-regular cursor-pointer transition-[background-color,border-color,transform] duration-100 hover:(-translate-y-1 border-main bg-hover)"
-            @click="useSuggestion(suggestion.prompt)"
-          >
-            <Icon
-              :name="suggestion.icon"
-              :size="18"
-              class="mt-2 shrink-0 text-main"
-            />
-            <span class="min-w-0">
-              <strong class="block truncate text-sm text-main leading-20px">
-                {{ suggestion.title }}
-              </strong>
-              <small
-                class="mt-2 block truncate text-xs text-secondary leading-18px"
-              >
-                {{ suggestion.desc }}
-              </small>
+          <div class="max-w-620 text-center">
+            <span
+              class="size-50 inline-flex items-center justify-center rounded-14 bg-[rgb(var(--w-text-main))] text-[rgb(var(--w-bg-container))] shadow-sm"
+            >
+              <Icon name="i-lucide:sparkles" :size="24" />
             </span>
-          </button>
+            <h1
+              class="mb-0 mt-16 text-26px text-main font-650 leading-34px max-md:(text-22px leading-30px)"
+            >
+              今天想让 Agent 帮你做什么？
+            </h1>
+            <p class="mx-auto mb-0 mt-8 text-14px text-secondary leading-22px">
+              支持深度思考追踪、工具调度与生成式交互看板，选择下方场景或直接提问。
+            </p>
+          </div>
+
+          <div
+            class="mt-28 w-full grid grid-cols-2 gap-10 max-sm:grid-cols-1"
+            aria-label="任务模板"
+          >
+            <button
+              v-for="suggestion in suggestions"
+              :key="suggestion.id"
+              type="button"
+              class="min-w-0 flex items-start gap-11 rounded-13 b-1-muted bg-container p-14 text-left text-regular cursor-pointer transition-[background-color,border-color,transform] duration-150 hover:(-translate-y-1 border-primary/40 bg-hover/60)"
+              @click="sendSuggestion(suggestion.prompt)"
+            >
+              <span
+                class="mt-1 size-32 shrink-0 inline-flex items-center justify-center rounded-9 bg-primary/10 text-primary"
+              >
+                <Icon :name="suggestion.icon" :size="16" />
+              </span>
+              <span class="min-w-0">
+                <strong class="block truncate text-13px text-main font-600">
+                  {{ suggestion.title }}
+                </strong>
+                <small
+                  class="mt-3 block truncate text-12px text-secondary leading-18px"
+                >
+                  {{ suggestion.desc }}
+                </small>
+              </span>
+            </button>
+          </div>
         </div>
 
-        <div v-else class="agent-message-list grid gap-22">
+        <div v-else class="agent-message-list mx-auto grid max-w-880 gap-28">
           <div
             v-for="item in messages"
             :key="item.id"
             :data-agent-message-id="item.id"
-            class="agent-message-anchor min-w-0"
+            class="agent-message-anchor min-w-0 p-4 -m-4"
           >
             <MessageItem
               :item="item"
+              :is-latest-assistant="item.id === latestAssistantId"
+              :is-running="isRunning"
               @ask="emits('ask', $event)"
+              @continue="emits('continue-generation')"
               @copy-code="emits('copy-code', $event)"
               @copy="emits('copy-message', $event)"
               @delete="emits('delete-message', $event)"
@@ -243,42 +164,43 @@
               @share="emits('share-message', $event)"
             />
           </div>
-
-          <div v-if="canContinue" class="flex justify-center pt-2">
-            <button
-              type="button"
-              class="h-34 inline-flex items-center gap-6 rounded-8 b-1-secondary bg-container px-12 text-13px text-main cursor-pointer transition-colors hover:bg-hover"
-              @click="emits('continue-generation')"
-            >
-              <Icon name="i-lucide:corner-down-right" :size="15" />
-              继续生成
-            </button>
-          </div>
         </div>
-
-        <Transition name="fade-slide-right">
-          <MessageMiniMap
-            v-if="miniMapItems.length > 1"
-            :messages="miniMapItems"
-            :container="miniMapContainer"
-            @select="handleMiniMapSelect"
-          />
-        </Transition>
       </div>
+
+      <Transition name="fade">
+        <MessageMiniMap
+          v-if="miniMapItems.length > 0"
+          :messages="miniMapItems"
+          :container="miniMapContainer"
+          @select="handleMiniMapSelect"
+        />
+      </Transition>
     </div>
 
     <section
-      class="box-border mx-auto min-w-0 w-full max-w-1320 px-40 pb-18 max-2xl:max-w-1180 max-xl:px-28 max-md:px-16 max-sm:(px-10 pb-10)"
+      class="box-border mx-auto min-w-0 w-full max-w-952 px-36 pb-16 pt-6 max-xl:px-24 max-md:px-14 max-sm:(px-10 pb-10)"
     >
+      <Queue
+        v-if="queuedTasks.length > 0"
+        :items="queuedTasks"
+        :is-running="isRunning"
+        @clear="emits('clear-queue')"
+        @delete="emits('delete-queue-item', $event)"
+        @edit="(id, text) => emits('edit-queue-item', id, text)"
+        @reorder="emits('reorder-queue', $event)"
+        @run-all="emits('run-queue')"
+        @run-item="emits('run-queue-item', $event)"
+      />
+
       <div
-        class="box-border min-w-0 w-full rounded-18 b-1-secondary bg-container p-12 shadow-lg"
+        class="composer-box box-border min-w-0 w-full rounded-10 bg-container p-12 transition-[border-color,box-shadow] duration-150"
       >
         <div v-if="attachments.length" class="mb-8 flex flex-wrap gap-6">
           <button
             v-for="attachment in attachments"
             :key="attachment.id"
             type="button"
-            class="max-w-220 inline-flex items-center gap-6 rounded-full b-1-secondary bg-container px-9 py-5 text-xs text-regular cursor-pointer transition-colors hover:bg-hover"
+            class="max-w-220 inline-flex items-center gap-6 rounded-6 b-1-secondary bg-container px-9 py-5 text-xs text-regular cursor-pointer transition-colors hover:bg-hover"
             :aria-label="`移除附件：${attachment.name}`"
             :title="attachment.name"
             @click="emits('remove-attachment', attachment.id)"
@@ -297,10 +219,10 @@
             v-for="suggestion in suggestions"
             :key="suggestion.id"
             type="button"
-            class="shrink-0 inline-flex items-center gap-6 rounded-full b-1-secondary bg-container px-10 py-6 text-xs text-regular cursor-pointer transition-colors hover:(border-primary bg-hover text-main)"
-            @click="useSuggestion(suggestion.prompt)"
+            class="shrink-0 inline-flex items-center gap-5 rounded-6 b-1-muted bg-[rgb(var(--w-bg-secondary)/60%)] px-10 py-4 text-12px text-secondary cursor-pointer transition-colors hover:(border-primary/45 bg-primary/8 text-primary)"
+            @click="sendSuggestion(suggestion.prompt)"
           >
-            <Icon :name="suggestion.icon" :size="14" />
+            <Icon :name="suggestion.icon" :size="13" />
             {{ suggestion.title }}
           </button>
         </div>
@@ -308,7 +230,6 @@
         <Editor
           ref="editorRef"
           v-model="prompt"
-          :disabled="isRunning"
           @add-files="emits('add-attachments', $event)"
           @submit="handleSend"
         />
@@ -316,11 +237,8 @@
         <div
           class="mt-8 min-w-0 flex items-center justify-between gap-8 max-md:items-stretch max-sm:flex-col"
         >
-          <div class="min-w-0 flex flex-wrap items-center gap-8 max-sm:w-full">
-            <Attachment
-              :disabled="isRunning"
-              @select="emits('add-attachments', $event)"
-            />
+          <div class="min-w-0 flex flex-wrap items-center gap-6 max-sm:w-full">
+            <Attachment @select="emits('add-attachments', $event)" />
             <Model
               :model="model"
               :models="models"
@@ -334,13 +252,19 @@
             />
           </div>
           <div
-            class="min-w-0 flex flex-wrap items-center gap-8 max-sm:(w-full justify-end)"
+            class="min-w-0 flex flex-wrap items-center gap-6 max-sm:(w-full justify-end)"
           >
-            <Issue
-              :disabled="isRunning"
-              :prompt="prompt"
-              @optimize="handleOptimizePrompt"
-            />
+            <Issue :prompt="prompt" @optimize="handleOptimizePrompt" />
+            <button
+              v-if="isRunning && hasPrompt"
+              type="button"
+              class="size-36 inline-flex items-center justify-center rounded-full border-0 bg-primary text-white cursor-pointer transition-opacity hover:opacity-90"
+              title="加入发送队列，当前回复完成后自动发送"
+              aria-label="加入发送队列"
+              @click="handleSend"
+            >
+              <Icon name="i-lucide:arrow-up" :size="20" />
+            </button>
             <Send
               :disabled="!canSend"
               :loading="isRunning"
@@ -350,9 +274,6 @@
           </div>
         </div>
       </div>
-      <p class="mb-0 mt-8 text-center text-xs text-secondary leading-18px">
-        Agent 可能会出错，请核对重要信息和执行结果。
-      </p>
     </section>
 
     <a-modal
@@ -373,6 +294,7 @@
 </template>
 
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
 import Editor from './editor.vue'
 import Model from './model.vue'
 import Tool from './tool.vue'
@@ -381,17 +303,15 @@ import Attachment from './attachment.vue'
 import MessageItem from './message-item.vue'
 import { MessageMiniMap, useAgentMessageMiniMap } from './message-mini-map'
 import Send from './send.vue'
-import type {
-  AgentGenerationConfig,
-  AgentMessage,
-  MainEmits,
-  MainProps,
-} from '../types'
+import type { AgentMessage, MainEmits, MainProps } from '../types'
+
+const Queue = defineAsyncComponent(() => import('./queue.vue'))
 
 const props = withDefaults(defineProps<MainProps>(), {
   attachments: () => [],
   messages: () => [],
   models: () => [],
+  queuedTasks: () => [],
   tools: () => [],
 })
 
@@ -400,7 +320,13 @@ const emits = defineEmits<MainEmits>()
 const prompt = shallowRef('')
 const chatInfoOpen = shallowRef(false)
 const actionOpen = shallowRef(false)
-const configOpen = shallowRef(false)
+const headerPopoverStyles = {
+  container: {
+    padding: 0,
+    borderRadius: '8px',
+    overflow: 'hidden',
+  },
+}
 const editingMessageId = shallowRef('')
 const editingContent = shallowRef('')
 const editModalOpen = shallowRef(false)
@@ -428,19 +354,19 @@ const statusLabel = computed(() => {
   return status === 'running' ? '运行中' : status === 'paused' ? '暂停' : '待命'
 })
 const isRunning = computed(() => props.chat?.status === 'running')
-const canSend = computed(
-  () => prompt.value.trim().length > 0 && !isRunning.value
-)
+const hasPrompt = computed(() => prompt.value.trim().length > 0)
+const canSend = computed(() => hasPrompt.value && !isRunning.value)
 const suggestions = computed(() => props.presets ?? [])
-const configValue = computed<AgentGenerationConfig>(() => {
-  return (
-    props.config ?? {
-      temperature: 0.7,
-      topP: 0.9,
-      maxTokens: 2048,
+
+const latestAssistantId = computed(() => {
+  for (let i = props.messages.length - 1; i >= 0; i -= 1) {
+    if (props.messages[i].role === 'assistant') {
+      return props.messages[i].id
     }
-  )
+  }
+  return ''
 })
+
 const canContinue = computed(() => {
   const lastMessage = props.messages.at(-1)
   return !isRunning.value && lastMessage?.role === 'assistant'
@@ -467,17 +393,25 @@ watch(
     props.messages.length,
     props.messages.at(-1)?.id,
     props.messages.at(-1)?.status,
-    props.messages.at(-1)?.content,
+    props.messages.at(-1)?.content.length,
   ],
-  ([chatId], previous) => {
+  ([chatId, msgCount], previous) => {
     const isChatSwitch = chatId !== previous?.[0]
+    const isNewMessage = msgCount !== previous?.[1]
     nextTick(() => {
       window.cancelAnimationFrame(scrollFrame)
       scrollFrame = window.requestAnimationFrame(() => {
         const target = messagePanelRef.value
         if (!target) return
+
+        const distanceToBottom =
+          target.scrollHeight - target.scrollTop - target.clientHeight
+        if (!isChatSwitch && !isNewMessage && distanceToBottom > 180) {
+          return
+        }
+
         target.scrollTo({
-          top: target.scrollHeight,
+          top: isChatSwitch ? 0 : target.scrollHeight,
           behavior: isChatSwitch ? 'auto' : 'smooth',
         })
       })
@@ -500,36 +434,23 @@ onBeforeUnmount(() => {
   window.cancelAnimationFrame(scrollFrame)
 })
 
-function useSuggestion(value: string) {
-  prompt.value = value
+function sendSuggestion(value: string) {
+  emits('send', value)
 }
 
 function handleOptimizePrompt(value: string) {
   const source = value.trim()
   prompt.value = source
-    ? `请以专业 Agent 的方式处理以下任务，并给出目标、步骤、风险和交付物：${source}`
-    : '请帮我拆解一个可执行任务，输出目标、关键步骤、风险点和下一步行动。'
+    ? `请以专业 Agent 的方式处理以下任务，并输出可视化看板、核心结论与可执行清单：${source}`
+    : '请帮我分析近 6 周的核心业务增长数据，并输出交互式趋势看板与优化清单。'
   emits('optimize-prompt', prompt.value)
 }
 
 function handleSend() {
-  if (!canSend.value) return
+  if (!hasPrompt.value) return
 
   emits('send', prompt.value)
   prompt.value = ''
-}
-
-function updateConfigValue(key: keyof AgentGenerationConfig, value: number) {
-  if (!Number.isFinite(value)) return
-  emits('update-config', { [key]: value })
-}
-
-function resetConfig() {
-  emits('update-config', {
-    temperature: 0.7,
-    topP: 0.9,
-    maxTokens: 2048,
-  })
 }
 
 function handleHeaderAction(key: 'clear' | 'continue') {
@@ -561,41 +482,42 @@ function saveEditingMessage() {
 
 <style scoped>
 .agent-main {
-  background-image:
-    radial-gradient(
-      560px 360px at 50% 100%,
-      rgb(var(--w-color-primary) / 10%),
-      transparent 72%
-    ),
-    linear-gradient(
-      to right,
-      rgb(var(--w-color-primary) / 12%),
-      rgb(var(--w-color-primary) / 4%) 220px,
-      transparent 560px
-    ),
-    linear-gradient(
-      to left,
-      rgb(var(--w-color-primary) / 12%),
-      rgb(var(--w-color-primary) / 4%) 220px,
-      transparent 560px
-    );
+  background-image: radial-gradient(
+    720px 320px at 50% 0%,
+    rgb(var(--w-color-primary) / 5%),
+    transparent 70%
+  );
   background-repeat: no-repeat;
 }
 
 .agent-message-list {
-  padding-right: 76px;
+  padding-right: 44px;
 }
 
 .agent-message-anchor {
-  border-radius: 8px;
+  border-radius: 14px;
   transition:
     background-color 300ms var(--w-motion-ease),
     box-shadow 300ms var(--w-motion-ease);
 }
 
 .agent-message-anchor.is-minimap-target {
-  background: rgb(var(--w-color-primary) / 7%);
-  box-shadow: 0 0 0 1px rgb(var(--w-color-primary) / 16%);
+  background: rgb(var(--w-color-primary) / 6%);
+  box-shadow: 0 0 0 1px rgb(var(--w-color-primary) / 20%);
+}
+
+.composer-box {
+  border: 1px solid rgb(var(--w-border-secondary) / 90%);
+  box-shadow:
+    0 8px 24px rgb(0 0 0 / 5%),
+    0 1px 3px rgb(0 0 0 / 4%);
+}
+
+.composer-box:focus-within {
+  border-color: rgb(var(--w-color-primary) / 48%);
+  box-shadow:
+    0 8px 28px rgb(var(--w-color-primary) / 8%),
+    0 0 0 3px rgb(var(--w-color-primary) / 10%);
 }
 
 @media (width <= 900px) {

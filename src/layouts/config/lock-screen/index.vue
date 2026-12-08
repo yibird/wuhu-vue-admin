@@ -255,6 +255,7 @@ async function handleSubmit() {
       return
     }
     if (result === 'exceeded') {
+      open.value = false
       clearPin()
       authStore().logout()
       await to('/login', true)

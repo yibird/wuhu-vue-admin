@@ -22,30 +22,31 @@
         v-if="activePaletteTab === 'components'"
         class="min-h-0 p-12 w-full h-full overflow-x-hidden overflow-y-auto"
       >
-        <div class="grid gap-10">
-          <a-button
+        <div class="grid grid-cols-3 gap-8">
+          <a-tooltip
             v-for="item in palette"
             :key="item.type"
-            class="h-auto min-h-58 w-full grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-10 rounded-8 b-1-secondary bg-container p-10 text-left transition hover:(border-primary bg-hover)"
-            :disabled="readonly"
-            @click="emits('add', item)"
+            :title="item.description"
           >
-            <span
-              class="size-32 flex items-center justify-center rounded-8 text-white"
-              :style="{ backgroundColor: item.accent }"
+            <button
+              type="button"
+              class="group aspect-square w-full flex flex-col cursor-pointer items-center justify-center gap-7 rounded-8 b-1-secondary bg-container px-6 text-center transition-[border-color,background-color,transform] duration-150 hover:(border-primary/50 bg-primary/5) active:scale-98 disabled:(cursor-not-allowed opacity-50)"
+              :disabled="readonly"
+              @click="emits('add', item)"
             >
-              <Icon :name="item.icon" :size="16" />
-            </span>
-            <span class="min-w-0">
-              <strong class="block truncate text-13px text-primary">{{
-                item.title
-              }}</strong>
-              <small class="mt-2 block truncate text-11px text-secondary">
-                {{ item.description }}
-              </small>
-            </span>
-            <Icon name="i-lucide:plus" :size="15" class="text-tertiary" />
-          </a-button>
+              <span
+                class="size-34 flex shrink-0 items-center justify-center rounded-9 text-white"
+                :style="{ backgroundColor: item.accent }"
+              >
+                <Icon :name="item.icon" :size="18" />
+              </span>
+              <span
+                class="max-w-full truncate text-12px text-main font-500 leading-16px group-hover:text-primary"
+              >
+                {{ item.title }}
+              </span>
+            </button>
+          </a-tooltip>
         </div>
       </div>
 
@@ -53,30 +54,30 @@
         v-else
         class="min-h-0 p-12 w-full h-full overflow-x-hidden overflow-y-auto"
       >
-        <div class="grid gap-8">
-          <a-button
+        <div class="grid grid-cols-3 gap-8">
+          <a-tooltip
             v-for="template in templates"
             :key="template.id"
-            class="block h-auto min-h-70 w-full rounded-8 b-1-secondary bg-container p-10 text-left hover:(border-primary bg-hover)"
-            :disabled="readonly"
-            @click="emits('applyTemplate', template.id)"
+            :title="template.description"
           >
-            <div class="flex items-center gap-7">
-              <span
-                class="size-26 inline-flex items-center justify-center rounded-7 bg-primary/10 text-primary"
-              >
-                <Icon :name="template.icon" :size="15" />
-              </span>
-              <strong class="text-12px text-primary">{{
-                template.title
-              }}</strong>
-            </div>
-            <p
-              class="m-0 mt-5 line-clamp-2 text-11px text-secondary leading-16px"
+            <button
+              type="button"
+              class="group aspect-square w-full flex flex-col cursor-pointer items-center justify-center gap-7 rounded-8 b-1-secondary bg-container px-6 text-center transition-[border-color,background-color,transform] duration-150 hover:(border-primary/50 bg-primary/5) active:scale-98 disabled:(cursor-not-allowed opacity-50)"
+              :disabled="readonly"
+              @click="emits('applyTemplate', template.id)"
             >
-              {{ template.description }}
-            </p>
-          </a-button>
+              <span
+                class="size-34 flex shrink-0 items-center justify-center rounded-9 bg-primary/10 text-primary"
+              >
+                <Icon :name="template.icon" :size="18" />
+              </span>
+              <span
+                class="max-w-full truncate text-12px text-main font-500 leading-16px group-hover:text-primary"
+              >
+                {{ template.title }}
+              </span>
+            </button>
+          </a-tooltip>
         </div>
       </div>
     </div>

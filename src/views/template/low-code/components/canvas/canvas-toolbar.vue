@@ -1,37 +1,43 @@
 <template>
-  <div class="flex w-full items-center justify-between gap-10">
-    <div class="flex-y-center gap-8">
-      <div
-        class="flex-y-center gap-4 rounded-8 b-1-secondary bg-overlay px-6 py-4 shadow-lg"
-      >
-        <a-select
-          :value="designer.previewDevice.value"
-          class="w-104px"
-          :options="deviceOptions"
-          @change="designer.setDevice($event as never)"
-        />
+  <div class="flex-between-center w-full gap-10">
+    <!-- 左侧：设备预设 + 尺寸控制 -->
+    <div class="flex-y-center gap-6">
+      <div class="lc-toolbar-group">
+        <a-tooltip
+          v-for="preset in quickPresets"
+          :key="preset.value"
+          :title="`${preset.label} (${preset.width}×${preset.height})`"
+        >
+          <button
+            class="lc-toolbar-btn"
+            :class="{
+              'is-active': designer.previewDevice.value === preset.value,
+            }"
+            type="button"
+            @click="designer.setDevice(preset.value)"
+          >
+            <Icon :name="preset.icon" :size="14" />
+          </button>
+        </a-tooltip>
+      </div>
+
+      <div class="lc-toolbar-group">
         <a-input-number
           :value="deviceSize.width"
-          class="w-76px"
+          class="w-72px"
           :controls="false"
           :min="240"
           :max="4000"
-          @change="
-            (value: number | null) =>
-              onSizeChange({ width: value ?? undefined })
-          "
+          @change="onWidthChange"
         />
-        <span class="text-xs text-muted">×</span>
+        <span class="text-12px text-muted">×</span>
         <a-input-number
           :value="deviceSize.height"
-          class="w-76px"
+          class="w-72px"
           :controls="false"
           :min="240"
           :max="4000"
-          @change="
-            (value: number | null) =>
-              onSizeChange({ height: value ?? undefined })
-          "
+          @change="onHeightChange"
         />
         <a-tooltip title="横竖屏切换">
           <button
@@ -39,23 +45,22 @@
             type="button"
             @click="designer.rotateDevice()"
           >
-            <Icon name="i-lucide:rotate-cw" :size="14" />
+            <Icon name="i-lucide:rotate-cw" :size="13" />
           </button>
         </a-tooltip>
       </div>
     </div>
 
-    <div
-      class="flex-y-center gap-4 rounded-8 b-1-secondary bg-overlay px-6 py-4 shadow-lg"
-    >
+    <!-- 右侧：缩放、网格、适应与全屏 -->
+    <div class="lc-toolbar-group">
       <a-tooltip title="缩小 (Ctrl+滚轮)">
         <button class="lc-toolbar-btn" type="button" @click="view.zoomOut()">
-          <Icon name="i-lucide:minus" :size="14" />
+          <Icon name="i-lucide:minus" :size="13" />
         </button>
       </a-tooltip>
       <a-tooltip title="恢复 100%">
         <button
-          class="lc-toolbar-btn min-w-44 text-xs"
+          class="lc-toolbar-btn min-w-44 text-11px font-500"
           type="button"
           @click="view.resetZoom()"
         >
@@ -64,31 +69,31 @@
       </a-tooltip>
       <a-tooltip title="放大">
         <button class="lc-toolbar-btn" type="button" @click="view.zoomIn()">
-          <Icon name="i-lucide:plus" :size="14" />
+          <Icon name="i-lucide:plus" :size="13" />
         </button>
       </a-tooltip>
 
       <span class="lc-toolbar-divider" />
 
-      <a-tooltip title="适应画布">
+      <a-tooltip title="适应视口">
         <button class="lc-toolbar-btn" type="button" @click="view.fit()">
-          <Icon name="i-lucide:maximize" :size="14" />
+          <Icon name="i-lucide:scan" :size="13" />
         </button>
       </a-tooltip>
-      <a-tooltip :title="view.showGrid.value ? '隐藏网格' : '显示网格'">
+      <a-tooltip :title="view.showGrid.value ? '隐藏点阵网格' : '显示点阵网格'">
         <button
           class="lc-toolbar-btn"
           :class="{ 'is-active': view.showGrid.value }"
           type="button"
           @click="view.showGrid.value = !view.showGrid.value"
         >
-          <Icon name="i-lucide:grid-3x3" :size="14" />
+          <Icon name="i-lucide:grid-3x3" :size="13" />
         </button>
       </a-tooltip>
 
       <span class="lc-toolbar-divider" />
 
-      <a-tooltip :title="fullscreen ? '退出全屏' : '全屏设计'">
+      <a-tooltip :title="fullscreen ? '退出专注画布' : '专注画布'">
         <button
           class="lc-toolbar-btn"
           :class="{ 'is-active': fullscreen }"
@@ -96,8 +101,8 @@
           @click="emits('toggle-fullscreen')"
         >
           <Icon
-            :name="fullscreen ? 'i-lucide:minimize' : 'i-lucide:expand'"
-            :size="14"
+            :name="fullscreen ? 'i-lucide:minimize-2' : 'i-lucide:maximize-2'"
+            :size="13"
           />
         </button>
       </a-tooltip>
@@ -117,36 +122,47 @@ const emits = defineEmits<{ 'toggle-fullscreen': [] }>()
 
 const designer = useDesignerContext()
 const deviceSize = computed(() => designer.deviceSize.value)
+const quickPresets = DEVICE_PRESETS.filter((item) => item.value !== 'custom')
 
-const deviceOptions = computed(() =>
-  DEVICE_PRESETS.map((preset) => ({
-    label:
-      preset.value === 'custom'
-        ? '自定义'
-        : `${preset.label} ${preset.width}×${preset.height}`,
-    value: preset.value,
-  }))
-)
+function onWidthChange(value: number | string | null) {
+  const num = Number(value)
+  if (!Number.isFinite(num) || num <= 0) return
+  designer.setDeviceSize({ width: num })
+}
 
-function onSizeChange(patch: { width?: number; height?: number }) {
-  if (patch.width === undefined && patch.height === undefined) return
-  designer.setDeviceSize(patch)
+function onHeightChange(value: number | string | null) {
+  const num = Number(value)
+  if (!Number.isFinite(num) || num <= 0) return
+  designer.setDeviceSize({ height: num })
 }
 </script>
 
 <style scoped lang="less">
+.lc-toolbar-group {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  padding: 3px 4px;
+  background: rgb(var(--w-bg-secondary));
+  border: 1px solid rgb(var(--w-border-secondary));
+  border-radius: 7px;
+}
+
 .lc-toolbar-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
-  height: 26px;
+  min-width: 28px;
+  height: 28px;
   padding: 0 6px;
   color: rgb(var(--w-text-secondary));
   cursor: pointer;
   background: transparent;
   border: 0;
   border-radius: 5px;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 
   &:hover {
     color: rgb(var(--w-color-primary));
@@ -155,14 +171,15 @@ function onSizeChange(patch: { width?: number; height?: number }) {
 
   &.is-active {
     color: rgb(var(--w-color-primary));
-    background: rgb(var(--w-color-primary) / 10%);
+    background: rgb(var(--w-bg-container));
+    box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
   }
 }
 
 .lc-toolbar-divider {
   width: 1px;
-  height: 16px;
-  margin: 0 4px;
+  height: 14px;
+  margin: 0 2px;
   background: rgb(var(--w-border-regular));
 }
 </style>

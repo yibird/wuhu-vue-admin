@@ -5,7 +5,6 @@
         type="button"
         aria-label="打开通知中心"
         class="w-layout-toolbar-item"
-        data-motion="ring"
       >
         <a-badge dot>
           <Icon name="i-lucide:bell" :size="20" />

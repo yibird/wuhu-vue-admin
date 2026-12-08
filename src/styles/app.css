@@ -8,7 +8,7 @@ body,
   margin: 0;
   overflow: hidden;
   font-family: var(--w-font-family, system-ui, sans-serif);
-  font-weight: var(--w-font-weight,);
+  font-weight: var(--w-font-weight, 400);
   font-synthesis: none;
   color: rgb(var(--w-text-main));
   letter-spacing: var(--w-letter-spacing, 0);
@@ -19,6 +19,7 @@ body,
 
 html {
   color-scheme: light;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 html[data-theme='dark'] {
@@ -60,7 +61,6 @@ html.w-color-weakness-mode.w-grey-mode {
 }
 
 * {
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   scrollbar-width: thin;
 }
 
@@ -92,4 +92,22 @@ html.w-color-weakness-mode.w-grey-mode {
 [skullet-reveal] > [skullet-pane],
 [skullet-reveal] > [skullet-pane] > div {
   height: 100%;
+}
+
+/* 骨架屏内的入场动画交由 skullet 统一接管，避免测量偏移 8px 及揭幕二次闪烁 */
+[skullet-reveal] .page-enter {
+  opacity: 1 !important;
+  transform: none !important;
+  animation: none !important;
+}
+
+/* 加载态屏蔽装饰性旋转流光边框，防止在灰色骨条上旋转穿帮或干扰测绘 */
+[skullet-loading] .ant-border-beam {
+  display: none !important;
+}
+
+/* 加载态收敛高饱和渐变底图与阴影，保持骨架卡片干净克制 */
+[skullet-loading] .workbench-hero {
+  background-color: rgb(var(--w-bg-container));
+  background-image: none !important;
 }

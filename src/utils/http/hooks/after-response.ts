@@ -1,6 +1,7 @@
 import { HTTP_STATUS, CONTENT_TYPE, HTTP_HEADER, API_STATUS } from '@/constants'
 import { ApiError } from '@/errors'
 import { notifySessionExpired } from '../sse'
+import { isWhiteListed } from '../util'
 
 import type { AfterResponseHook } from 'ky'
 
@@ -36,9 +37,10 @@ export function getParsedBodyCache(response: Response) {
 }
 
 const unauthorizedResponseHook: AfterResponseHook = async ({
+  request,
   response: res,
 }) => {
-  if (res.status === API_STATUS.Unauthorized) {
+  if (res.status === API_STATUS.Unauthorized && !isWhiteListed(request.url)) {
     notifySessionExpired()
   }
 }

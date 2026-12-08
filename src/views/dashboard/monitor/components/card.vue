@@ -1,6 +1,7 @@
 <template>
   <a-border-beam :duration="6" :line-width="3">
     <Card
+      v-bind="$attrs"
       class="overflow-hidden rounded-8 shadow-xs transition-[border-color,box-shadow,transform] duration-300 ease-[var(--w-motion-ease-enter)] hover:(-translate-y-2 shadow-lg)"
       variant="borderless"
       :body-class="bodyClass"
@@ -41,6 +42,8 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue'
 import { Card } from '@/components/card'
+
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{

@@ -1,4 +1,5 @@
-import { getComponentName } from '@/router'
+import { partition } from 'es-toolkit'
+import { getComponentName } from '@/router/utils/route'
 import type { IMenu, TabOption } from '#/config'
 import type { LocationQueryRaw } from 'vue-router'
 import type { ITab, TabTarget } from './types'
@@ -57,8 +58,8 @@ export function toRouteTab(option: TabOption, menu?: IMenu): ITab {
     rootId: menu?.rootId,
     icon: option.icon ?? menu?.icon,
     query: option.query,
-    pin: menu?.fixed,
-    keepAlive: menu?.keepAlive,
+    pin: menu?.fixed ?? false,
+    keepAlive: menu?.keepAlive ?? true,
     componentName: getComponentName(option.path),
   }
 }
@@ -85,7 +86,49 @@ export function getTabIndex(tabs: ITab[], target: TabTarget) {
  * @returns 返回排序后的 Tab 列表
  */
 export function sortPinTabs(tabs: ITab[]) {
-  const pinnedTabs = tabs.filter((tab) => tab.pin)
-  const unpinnedTabs = tabs.filter((tab) => !tab.pin)
+  const [pinnedTabs, unpinnedTabs] = partition(tabs, (tab) => Boolean(tab.pin))
   return [...pinnedTabs, ...unpinnedTabs]
+}
+
+/**
+ * 清洗从本地存储恢复的 Tab 列表，防御脏 JSON / 重复项 / 首页重复入列
+ */
+export function sanitizePersistedTabs(
+  raw: unknown,
+  homeKey?: string,
+  homePath?: string
+): ITab[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const valid: ITab[] = []
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const candidate = item as Partial<ITab>
+    if (
+      typeof candidate.key !== 'string' ||
+      !candidate.key ||
+      typeof candidate.path !== 'string' ||
+      !candidate.path
+    ) {
+      continue
+    }
+    if (
+      (homeKey && candidate.key === homeKey) ||
+      (homePath && candidate.key === homePath && !candidate.query)
+    ) {
+      continue
+    }
+    if (seen.has(candidate.key)) continue
+    seen.add(candidate.key)
+    valid.push({
+      ...(candidate as ITab),
+      pin: Boolean(candidate.pin),
+      keepAlive: candidate.keepAlive ?? true,
+      title:
+        typeof candidate.title === 'string' ? candidate.title : candidate.path,
+    })
+  }
+
+  return sortPinTabs(valid)
 }

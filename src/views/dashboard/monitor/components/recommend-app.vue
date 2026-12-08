@@ -1,6 +1,7 @@
 <template>
   <Skeleton :loading="loading">
     <Card
+      class="page-enter page-enter--4"
       title="应用中心"
       icon="i-lucide:package-plus"
       description="常用运维应用与可安装组件"

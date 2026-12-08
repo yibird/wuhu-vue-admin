@@ -1,17 +1,31 @@
-import type { Component } from 'vue'
+import type { Component, ShallowRef } from 'vue'
 import type { BundleSchema, ComponentDefinition } from '../schema/types'
 
-/** 组件注册项：定义（元数据）与实现（Vue Component）分离 */
+/**
+ * 物料加载生命周期状态
+ */
+export type MaterialStatus = 'idle' | 'loading' | 'ready' | 'error'
+
+/**
+ * 物料运行时加载诊断信息
+ */
+export interface MaterialLoadState {
+  status: MaterialStatus
+  error?: string
+  attempts: number
+  loadedAt?: number
+  durationMs?: number
+}
+
+/**
+ * 注册表中的组件条目
+ */
 export interface RegisteredComponent {
   definition: ComponentDefinition
   component?: Component
   bundle?: BundleSchema
-  status: 'ready' | 'loading' | 'error'
-  error?: string
-}
-
-/** 内置物料：定义 + 实现（远程物料只有定义，实现由 bundle 懒加载） */
-export interface MaterialEntry {
-  definition: ComponentDefinition
-  renderer?: Component
+  /**
+   * 细粒度响应式加载状态（供画布节点与物料中心实时感知）
+   */
+  state: ShallowRef<MaterialLoadState>
 }

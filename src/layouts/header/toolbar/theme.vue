@@ -3,7 +3,6 @@
     type="button"
     class="w-layout-toolbar-item"
     data-testid="theme-toggle"
-    data-motion="spin"
     @click="toggleThemeWithAnimation"
   >
     <Transition name="fade-spin" mode="out-in">

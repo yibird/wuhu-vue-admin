@@ -1,24 +1,17 @@
-import { computed, reactive, ref, shallowRef, toRaw } from 'vue'
-import type { ComputedRef, Ref } from 'vue'
+import { computed, reactive, shallowRef } from 'vue'
+import type { ComputedRef, ShallowRef } from 'vue'
 import {
-  cloneComponent,
+  cloneComponentTree,
+  clonePlain,
+  CommandHistory,
+  createDefaultApplication,
   createNodeId,
+  PageDocumentStore,
   ROOT_ID,
-  SchemaIndex,
-  structuredCloneSafe,
+  SCHEMA_VERSION,
+  validateAndMigrateSchema,
 } from '../core/schema'
-import { createDefaultApplication } from '../core/schema/defaults'
-import {
-  createBatchUpdateCommand,
-  createDuplicateCommand,
-  createInsertCommand,
-  createMoveCommand,
-  createRemoveCommand,
-  createReorderCommand,
-  createUpdateCommand,
-} from '../core/commands'
-import { HistoryManager } from '../core/history'
-import type { HistoryEntry } from '../core/history'
+import type { NodePatch } from '../core/schema'
 import {
   clearDraft,
   deletePublished,
@@ -32,18 +25,29 @@ import {
 import { componentRegistry } from '../core/registry'
 import { createRuntime } from '../core/runtime'
 import type { RuntimeApi } from '../core/runtime'
+import { restoreSchemaMaterials } from '../core/setup'
+import type { AiApplyMode, LowCodeAiPlan } from '../core/ai'
 import type {
+  ActionSchema,
   ApplicationSchema,
+  AppSchema,
   ComponentSchema,
-  ComponentKind,
+  DataSourceSchema,
+  FlatNodeRecord,
   PageSchema,
+  PermissionSchema,
+  QuerySchema,
   StyleSchema,
+  ThemeSchema,
+  VariableSchema,
+  WorkflowSchema,
 } from '../core/schema/types'
-import type { NodePatch } from '../core/commands'
 import { DEVICE_PRESETS } from '../types'
 import type { DesignerDevice } from '../types'
 
 const DEFAULT_APP_ID = 'low-code-demo'
+const MIN_DEVICE_SIZE = 240
+const MAX_DEVICE_SIZE = 4000
 
 export interface AddNodeOptions {
   parentId?: string
@@ -60,41 +64,69 @@ export interface PublishedVersion {
   snapshotSchema: ApplicationSchema
 }
 
+export interface PageMetaItem {
+  id: string
+  name: string
+  path: string
+}
+
 export interface DesignerApi {
-  schema: ApplicationSchema
-  pages: ComputedRef<PageSchema[]>
-  activePageId: Ref<string>
-  activePage: ComputedRef<PageSchema>
-  activeIndex: ComputedRef<SchemaIndex>
-  selectedIds: Ref<string[]>
-  selectedNodes: ComputedRef<ComponentSchema[]>
+  // 文档与状态
+  app: ShallowRef<AppSchema>
+  pagesMeta: ShallowRef<PageMetaItem[]>
+  activePageId: ShallowRef<string>
+  activePageMeta: ComputedRef<PageMetaItem>
+  activeDoc: ComputedRef<PageDocumentStore>
+  dataSources: ShallowRef<DataSourceSchema[]>
+  queries: ShallowRef<QuerySchema[]>
+  actions: ShallowRef<ActionSchema[]>
+  workflows: ShallowRef<WorkflowSchema[]>
+  variables: ShallowRef<VariableSchema[]>
+  theme: ShallowRef<ThemeSchema>
+  permissions: ShallowRef<PermissionSchema>
+  /**
+   * 完整应用 Schema（按需派生，用于 Runtime、导出与预览）
+   */
+  schemaSnapshot: ComputedRef<ApplicationSchema>
+  exportSchema: () => ApplicationSchema
+  importSchema: (raw: unknown) => { ok: boolean; errors: string[] }
+
+  // 节点 DOM 注册表（O(1) 定位，彻底消除 querySelector 扫描）
+  registerNodeElement: (id: string, el: HTMLElement | null) => void
+  getNodeElement: (id: string) => HTMLElement | undefined
+  overlayRevision: ShallowRef<number>
+  bumpOverlay: () => void
+
+  // 选区与悬浮
+  selectedIds: ShallowRef<string[]>
+  selectedNodes: ComputedRef<FlatNodeRecord[]>
   primarySelectedId: ComputedRef<string | undefined>
-  primarySelectedNode: ComputedRef<ComponentSchema | undefined>
-  hoveredId: Ref<string | undefined>
-  history: HistoryManager
-  historyVersion: Ref<number>
-  canUndo: ComputedRef<boolean>
-  canRedo: ComputedRef<boolean>
-  runtime: RuntimeApi
-  previewDevice: Ref<DesignerDevice>
-  deviceSize: ComputedRef<{ width: number; height: number }>
-  setDevice: (device: DesignerDevice) => void
-  setDeviceSize: (size: { width?: number; height?: number }) => void
-  rotateDevice: () => void
-  customDeviceSize: { width: number; height: number }
-  previewUser: Record<string, unknown>
-  clipboardSize: Ref<number>
-  versions: Ref<PublishedVersion[]>
-  // selection
+  primarySelectedNode: ComputedRef<FlatNodeRecord | undefined>
+  hoveredId: ShallowRef<string | undefined>
   select: (id: string, additive?: boolean) => void
   selectMany: (ids: string[]) => void
   toggleSelect: (id: string) => void
   clearSelection: () => void
   isSelected: (id: string) => boolean
-  // node crud
-  /**
-   * 按物料类型创建一个游离节点（未挂载到页面），用于程序化生成 Schema
-   */
+
+  // 撤销/重做
+  history: CommandHistory
+  canUndo: ComputedRef<boolean>
+  canRedo: ComputedRef<boolean>
+  undo: () => void
+  redo: () => void
+
+  // 设备与预览
+  runtime: RuntimeApi
+  previewDevice: ShallowRef<DesignerDevice>
+  deviceSize: ComputedRef<{ width: number; height: number }>
+  customDeviceSize: { width: number; height: number }
+  previewUser: Record<string, unknown>
+  setDevice: (device: DesignerDevice) => void
+  setDeviceSize: (size: { width?: number; height?: number }) => void
+  rotateDevice: () => void
+
+  // 节点 CRUD
   createNode: (type: string) => ComponentSchema | undefined
   addNode: (
     type: string,
@@ -112,7 +144,8 @@ export interface DesignerApi {
   moveOut: (id: string) => void
   moveIn: (id: string) => void
   wrapInContainer: (ids: string[], containerType: string) => void
-  // updates
+
+  // 节点更新
   updateNode: (
     id: string,
     patch: NodePatch,
@@ -125,30 +158,63 @@ export interface DesignerApi {
   toggleLock: (id: string) => void
   toggleHidden: (id: string) => void
   renameNode: (id: string, name: string) => void
-  recordHistory: (
-    entry: Omit<HistoryEntry, 'timestamp'>,
-    options?: { mergeKey?: string; structural?: boolean }
-  ) => void
-  markDirty: () => void
-  // clipboard
+
+  // 剪贴板
+  clipboardSize: ComputedRef<number>
   copySelection: () => void
   pasteClipboard: (targetId?: string) => void
-  // schema sections
-  editSection: <K extends keyof ApplicationSchema>(
-    key: K,
-    label: string,
-    mutator: (value: ApplicationSchema[K]) => void,
-    mergeKey?: string
+
+  // 分区更新（带可逆历史）
+  updateApp: (patch: Partial<AppSchema>) => void
+  updateTheme: (patch: Partial<ThemeSchema>) => void
+  updatePageMeta: (
+    pageId: string,
+    patch: Partial<Omit<PageMetaItem, 'id'>>
   ) => void
-  // pages
   addPage: (name: string, path: string) => void
   removePage: (id: string) => void
   setActivePage: (id: string) => void
-  // persistence
-  saveDraftNow: () => boolean
-  dirty: Ref<boolean>
-  lastSavedAt: Ref<number | undefined>
+  updateDataSources: (
+    next: DataSourceSchema[],
+    label?: string,
+    mergeKey?: string
+  ) => void
+  updateQueries: (
+    next: QuerySchema[],
+    label?: string,
+    mergeKey?: string
+  ) => void
+  updateActions: (
+    next: ActionSchema[],
+    label?: string,
+    mergeKey?: string
+  ) => void
+  updateWorkflows: (
+    next: WorkflowSchema[],
+    label?: string,
+    mergeKey?: string
+  ) => void
+  updateVariables: (
+    next: VariableSchema[],
+    label?: string,
+    mergeKey?: string
+  ) => void
+  updatePermissions: (
+    next: PermissionSchema,
+    label?: string,
+    mergeKey?: string
+  ) => void
+
+  // AI 生成应用
+  applyAiPlan: (plan: LowCodeAiPlan, mode: AiApplyMode) => boolean
+
+  // 持久化与版本发布
+  dirty: ShallowRef<boolean>
+  lastSavedAt: ShallowRef<number | undefined>
+  versions: ShallowRef<PublishedVersion[]>
   currentVersion: ComputedRef<PublishedVersion | undefined>
+  markDirty: () => void
+  saveDraftNow: () => boolean
   publish: (options: {
     version: string
     note?: string
@@ -161,24 +227,103 @@ export interface DesignerApi {
   refreshVersions: () => void
 }
 
+function clampDeviceSize(value: number) {
+  if (!Number.isFinite(value)) return MIN_DEVICE_SIZE
+  return Math.min(MAX_DEVICE_SIZE, Math.max(MIN_DEVICE_SIZE, Math.round(value)))
+}
+
 /**
- * useDesigner：页面设计器状态与命令入口。
- * Schema 是唯一事实来源，所有修改都通过 Command / History 系统。
+ * 设计器核心状态协调器：
+ * 以 PageDocumentStore（归一化 O(1) 节点表）+ CommandHistory（可逆命令栈）为核心，
+ * 避免全树深层 reactive 代理与每次编辑的整树重建。
  */
 export function useDesigner(): DesignerApi {
   const stored = loadDraft(DEFAULT_APP_ID)
   const initial = stored?.pages?.length ? stored : createDefaultApplication()
-  const schema = reactive<ApplicationSchema>(
-    structuredCloneSafe(initial)
-  ) as ApplicationSchema
+  restoreSchemaMaterials(initial.materials)
 
-  const activePageId = ref(schema.pages[0]?.id ?? '')
-  const selectedIds = ref<string[]>([])
-  const hoveredId = ref<string | undefined>(undefined)
-  const previewDevice = ref<DesignerDevice>('pc')
+  const app = shallowRef<AppSchema>(clonePlain(initial.app))
+  const pagesMeta = shallowRef<PageMetaItem[]>(
+    initial.pages.map((p) => ({ id: p.id, name: p.name, path: p.path }))
+  )
+  const pageDocs = new Map<string, PageDocumentStore>()
+  for (const page of initial.pages) {
+    pageDocs.set(page.id, new PageDocumentStore(page.components))
+  }
+
+  const dataSources = shallowRef<DataSourceSchema[]>(
+    clonePlain(initial.dataSources)
+  )
+  const queries = shallowRef<QuerySchema[]>(clonePlain(initial.queries))
+  const actions = shallowRef<ActionSchema[]>(clonePlain(initial.actions))
+  const workflows = shallowRef<WorkflowSchema[]>(clonePlain(initial.workflows))
+  const variables = shallowRef<VariableSchema[]>(clonePlain(initial.variables))
+  const theme = shallowRef<ThemeSchema>(
+    clonePlain(
+      initial.theme ?? {
+        primaryColor: '#1677ff',
+        borderRadius: 8,
+        mode: 'light',
+      }
+    )
+  )
+  const permissions = shallowRef<PermissionSchema>(
+    clonePlain(initial.permissions ?? { roles: [], pages: {} })
+  )
+
+  const activePageId = shallowRef<string>(initial.pages[0]?.id ?? '')
+  const selectedIds = shallowRef<string[]>([])
+  const hoveredId = shallowRef<string | undefined>(undefined)
+  const previewDevice = shallowRef<DesignerDevice>('pc')
   const customDeviceSize = reactive({ width: 1280, height: 800 })
-  const dirty = ref(false)
-  const lastSavedAt = ref<number | undefined>(loadDraftSavedAt(DEFAULT_APP_ID))
+  const previewUser = reactive<Record<string, unknown>>({
+    id: 'preview-user',
+    name: '预览用户',
+    role: 'admin',
+  })
+
+  const dirty = shallowRef(false)
+  const lastSavedAt = shallowRef<number | undefined>(
+    loadDraftSavedAt(app.value.id)
+  )
+  const clipboard = shallowRef<ComponentSchema[]>([])
+  const versions = shallowRef<PublishedVersion[]>([])
+  const overlayRevision = shallowRef(0)
+
+  const nodeElements = new Map<string, HTMLElement>()
+  const history = new CommandHistory()
+
+  function registerNodeElement(id: string, el: HTMLElement | null) {
+    if (el) {
+      nodeElements.set(id, el)
+    } else {
+      nodeElements.delete(id)
+    }
+  }
+
+  function getNodeElement(id: string) {
+    return nodeElements.get(id)
+  }
+
+  function bumpOverlay() {
+    overlayRevision.value += 1
+  }
+
+  const activePageMeta = computed<PageMetaItem>(
+    () =>
+      pagesMeta.value.find((p) => p.id === activePageId.value) ??
+      pagesMeta.value[0]
+  )
+
+  const activeDoc = computed<PageDocumentStore>(() => {
+    const id = activePageMeta.value?.id
+    let doc = pageDocs.get(id)
+    if (!doc) {
+      doc = new PageDocumentStore([])
+      if (id) pageDocs.set(id, doc)
+    }
+    return doc
+  })
 
   const deviceSize = computed(() => {
     if (previewDevice.value === 'custom') {
@@ -193,18 +338,125 @@ export function useDesigner(): DesignerApi {
     return { width: preset.width, height: preset.height }
   })
 
-  const MIN_DEVICE_SIZE = 240
-  const MAX_DEVICE_SIZE = 4000
-
-  function clampDeviceSize(value: number) {
-    if (!Number.isFinite(value)) return MIN_DEVICE_SIZE
-    return Math.min(
-      MAX_DEVICE_SIZE,
-      Math.max(MIN_DEVICE_SIZE, Math.round(value))
-    )
+  function exportSchema(): ApplicationSchema {
+    const pages: PageSchema[] = pagesMeta.value.map((meta) => ({
+      id: meta.id,
+      name: meta.name,
+      path: meta.path,
+      components: pageDocs.get(meta.id)?.toTree() ?? [],
+    }))
+    const remoteMaterials = componentRegistry.listRemoteMaterials()
+    return {
+      version: SCHEMA_VERSION,
+      app: clonePlain(app.value),
+      pages,
+      dataSources: clonePlain(dataSources.value),
+      queries: clonePlain(queries.value),
+      actions: clonePlain(actions.value),
+      workflows: clonePlain(workflows.value),
+      variables: clonePlain(variables.value),
+      theme: clonePlain(theme.value),
+      permissions: clonePlain(permissions.value),
+      materials: remoteMaterials.length ? remoteMaterials : undefined,
+    }
   }
 
-  /** 切换设备预设；切到自定义时以当前尺寸初始化 */
+  const schemaSnapshot = computed<ApplicationSchema>(() => {
+    // 仅订阅元数据与当前页结构变化，供 Runtime 与弹窗实时读取
+    pagesMeta.value
+    activeDoc.value.structureVersion.value
+    return exportSchema()
+  })
+
+  const activePageSchema = computed<PageSchema>(() => ({
+    id: activePageMeta.value.id,
+    name: activePageMeta.value.name,
+    path: activePageMeta.value.path,
+    components: activeDoc.value.toTree(),
+  }))
+
+  const runtime = createRuntime({
+    schema: schemaSnapshot,
+    page: activePageSchema,
+    device: previewDevice,
+    user: previewUser,
+    navigate: (path, query) => {
+      const search = query
+        ? `?${new URLSearchParams(query as Record<string, string>).toString()}`
+        : ''
+      window.open(`${path}${search}`, '_blank')
+    },
+  })
+
+  const selectedNodes = computed<FlatNodeRecord[]>(() => {
+    const doc = activeDoc.value
+    doc.structureVersion.value
+    return selectedIds.value
+      .map((id) => doc.getNodeRef(id)?.value)
+      .filter((node): node is FlatNodeRecord => Boolean(node))
+  })
+
+  const primarySelectedId = computed(() =>
+    selectedIds.value.length
+      ? selectedIds.value[selectedIds.value.length - 1]
+      : undefined
+  )
+
+  const primarySelectedNode = computed(() =>
+    primarySelectedId.value
+      ? activeDoc.value.getNodeRef(primarySelectedId.value)?.value
+      : undefined
+  )
+
+  const canUndo = computed(() => history.canUndo)
+  const canRedo = computed(() => history.canRedo)
+  const clipboardSize = computed(() => clipboard.value.length)
+
+  let saveTimer: number | undefined
+  function markDirty() {
+    dirty.value = true
+    if (saveTimer) window.clearTimeout(saveTimer)
+    saveTimer = window.setTimeout(() => {
+      saveDraft(exportSchema())
+      lastSavedAt.value = Date.now()
+      dirty.value = false
+      saveTimer = undefined
+    }, 800)
+  }
+
+  function saveDraftNow(): boolean {
+    if (saveTimer) {
+      window.clearTimeout(saveTimer)
+      saveTimer = undefined
+    }
+    const saved = saveDraft(exportSchema())
+    if (saved) {
+      lastSavedAt.value = Date.now()
+      dirty.value = false
+    }
+    return saved
+  }
+
+  function undo() {
+    if (!history.undo()) return
+    selectedIds.value = selectedIds.value.filter((id) =>
+      activeDoc.value.has(id)
+    )
+    bumpOverlay()
+    markDirty()
+  }
+
+  function redo() {
+    if (!history.redo()) return
+    selectedIds.value = selectedIds.value.filter((id) =>
+      activeDoc.value.has(id)
+    )
+    bumpOverlay()
+    markDirty()
+  }
+
+  // ---------------- 设备尺寸 ----------------
+
   function setDevice(device: DesignerDevice) {
     if (device === 'custom') {
       const current = deviceSize.value
@@ -214,7 +466,6 @@ export function useDesigner(): DesignerApi {
     previewDevice.value = device
   }
 
-  /** 手动修改画布尺寸（Chrome 移动端调试交互），自动进入自定义模式 */
   function setDeviceSize(size: { width?: number; height?: number }) {
     const current = deviceSize.value
     customDeviceSize.width = clampDeviceSize(size.width ?? current.width)
@@ -222,131 +473,17 @@ export function useDesigner(): DesignerApi {
     previewDevice.value = 'custom'
   }
 
-  /** 横竖屏切换 */
   function rotateDevice() {
     const current = deviceSize.value
     customDeviceSize.width = current.height
     customDeviceSize.height = current.width
     previewDevice.value = 'custom'
   }
-  const previewUser = reactive<Record<string, unknown>>({
-    id: 'preview-user',
-    name: '预览用户',
-    role: 'admin',
-  })
-  const clipboard = shallowRef<ComponentSchema[]>([])
-  const clipboardSize = ref(0)
-  const versions = ref<PublishedVersion[]>([])
 
-  const history = new HistoryManager()
-  const historyVersion = ref(0)
-  history.onChange = () => {
-    historyVersion.value += 1
-  }
-
-  const structureVersion = ref(0)
-  const indexCache = new Map<string, { version: number; index: SchemaIndex }>()
-
-  const activePage = computed<PageSchema>(
-    () =>
-      schema.pages.find((item) => item.id === activePageId.value) ??
-      schema.pages[0]
-  )
-
-  const activeIndex = computed<SchemaIndex>(() => {
-    const page = activePage.value
-    const version = structureVersion.value
-    const cached = indexCache.get(page?.id ?? ROOT_ID)
-    if (cached && cached.version === version) return cached.index
-    const index = new SchemaIndex(page?.components ?? [])
-    indexCache.set(page?.id ?? ROOT_ID, { version, index })
-    return index
-  })
-
-  const pages = computed(() => schema.pages)
-
-  const selectedNodes = computed(() =>
-    selectedIds.value
-      .map((id) => activeIndex.value.get(id))
-      .filter((node): node is ComponentSchema => !!node)
-  )
-
-  const primarySelectedId = computed(() =>
-    selectedIds.value.length
-      ? selectedIds.value[selectedIds.value.length - 1]
-      : undefined
-  )
-  const primarySelectedNode = computed(() =>
-    primarySelectedId.value
-      ? activeIndex.value.get(primarySelectedId.value)
-      : undefined
-  )
-
-  const canUndo = computed(() => {
-    historyVersion.value
-    return history.canUndo
-  })
-  const canRedo = computed(() => {
-    historyVersion.value
-    return history.canRedo
-  })
-
-  const runtime = createRuntime({
-    schema,
-    page: activePage,
-    device: previewDevice,
-    user: previewUser,
-    navigate: (path, query) => {
-      const search = query
-        ? `?${new URLSearchParams(query as Record<string, string>).toString()}`
-        : ''
-      window.open(`${path}${search}`, '_blank')
-    },
-    onWorkflowRun: (workflowId, result) => {
-      if (result.status === 'error') {
-        console.warn(`[low-code] 工作流 ${workflowId} 执行失败`, result)
-      }
-    },
-  })
-
-  let saveTimer: number | undefined
-  function markDirty() {
-    dirty.value = true
-    if (saveTimer) window.clearTimeout(saveTimer)
-    saveTimer = window.setTimeout(() => {
-      saveDraft(structuredCloneSafe(toRaw(schema)) as ApplicationSchema)
-      lastSavedAt.value = Date.now()
-      dirty.value = false
-      saveTimer = undefined
-    }, 800)
-  }
-
-  function bumpStructure() {
-    structureVersion.value += 1
-  }
-
-  function execute(
-    entry: HistoryEntry,
-    options: { mergeKey?: string; structural?: boolean } = {}
-  ) {
-    entry.redo()
-    history.push(entry, { mergeKey: options.mergeKey })
-    if (options.structural) bumpStructure()
-    markDirty()
-  }
-
-  /** 记录一个已实时应用的操作（如拖拽中已直接修改样式，结束时补记录） */
-  function recordHistory(
-    entry: Omit<HistoryEntry, 'timestamp'>,
-    options: { mergeKey?: string; structural?: boolean } = {}
-  ) {
-    history.push(entry, { mergeKey: options.mergeKey })
-    if (options.structural) bumpStructure()
-    markDirty()
-  }
+  // ---------------- 选区管理 ----------------
 
   function select(id: string, additive = false) {
-    if (!activeIndex.value.get(id)) return
+    if (!activeDoc.value.has(id)) return
     if (additive) {
       if (selectedIds.value.includes(id)) {
         selectedIds.value = selectedIds.value.filter((item) => item !== id)
@@ -359,9 +496,8 @@ export function useDesigner(): DesignerApi {
   }
 
   function selectMany(ids: string[]) {
-    selectedIds.value = [
-      ...new Set(ids.filter((id) => !!activeIndex.value.get(id))),
-    ]
+    const doc = activeDoc.value
+    selectedIds.value = [...new Set(ids.filter((id) => doc.has(id)))]
   }
 
   function toggleSelect(id: string) {
@@ -376,99 +512,154 @@ export function useDesigner(): DesignerApi {
     return selectedIds.value.includes(id)
   }
 
-  function createNode(
-    type: string,
-    kind?: ComponentKind
-  ): ComponentSchema | undefined {
+  // ---------------- 节点创建与结构操作 ----------------
+
+  function createNode(type: string): ComponentSchema | undefined {
     const definition = componentRegistry.getDefinition(type)
-    if (!definition) {
-      console.warn(`[low-code] 未注册的组件类型: ${type}`)
-      return undefined
-    }
+    if (!definition) return undefined
+
     const props: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(definition.defaultProps)) {
-      props[key] = structuredCloneSafe(value)
+      props[key] = clonePlain(value)
     }
     for (const field of definition.props) {
       if (field.defaultValue !== undefined && props[field.key] === undefined) {
-        props[field.key] = structuredCloneSafe(field.defaultValue)
+        props[field.key] = clonePlain(field.defaultValue)
       }
     }
+
     const node: ComponentSchema = {
       id: createNodeId(type),
-      __type: kind ?? definition.kind,
       type,
-      props,
+      props: Object.keys(props).length ? props : undefined,
       style: definition.defaultStyle
-        ? structuredCloneSafe(definition.defaultStyle)
+        ? clonePlain(definition.defaultStyle)
+        : undefined,
+      meta: definition.version
+        ? { materialVersion: definition.version }
         : undefined,
     }
+
     if (definition.defaultChildren) {
       const children =
         typeof definition.defaultChildren === 'function'
           ? definition.defaultChildren()
           : definition.defaultChildren
-      node.children = children.map((child) =>
-        cloneComponent(child, () => createNodeId(child.type))
-      )
+      node.children = children.map((child) => cloneComponentTree(child))
     }
     return node
   }
 
-  function resolveParentId(type: string, parentId?: string) {
-    const index = activeIndex.value
-    if (parentId) {
-      const parent = index.get(parentId)
-      const definition = parent
-        ? componentRegistry.getDefinition(parent.type)
-        : undefined
-      if (
-        parent &&
-        definition?.acceptsChildren &&
-        (!definition.allowedChildren?.length ||
-          definition.allowedChildren.includes(type))
-      ) {
-        return parentId
-      }
-      return ROOT_ID
+  function canAcceptChild(parentId: string, childType: string): boolean {
+    if (parentId === ROOT_ID) return true
+    const parent = activeDoc.value.getNode(parentId)
+    if (!parent) return false
+    const def = componentRegistry.getDefinition(parent.type)
+    if (!def?.acceptsChildren) return false
+    if (
+      def.allowedChildren?.length &&
+      !def.allowedChildren.includes(childType)
+    ) {
+      return false
+    }
+    return true
+  }
+
+  function resolveParentId(type: string, explicitParentId?: string): string {
+    if (explicitParentId && canAcceptChild(explicitParentId, type)) {
+      return explicitParentId
     }
     const primary = primarySelectedNode.value
-    if (primary) {
-      const definition = componentRegistry.getDefinition(primary.type)
-      if (
-        definition?.acceptsChildren &&
-        (!definition.allowedChildren?.length ||
-          definition.allowedChildren.includes(type))
-      ) {
-        return primary.id
-      }
+    if (primary && canAcceptChild(primary.id, type)) {
+      return primary.id
+    }
+    // 优先挂入页面第一个根容器（如页面根容器 Flex），体验更自然
+    const rootIds = activeDoc.value.getChildIds(ROOT_ID)
+    if (
+      !explicitParentId &&
+      rootIds.length === 1 &&
+      canAcceptChild(rootIds[0], type)
+    ) {
+      return rootIds[0]
     }
     return ROOT_ID
   }
 
-  function addNode(type: string, options: AddNodeOptions = {}) {
+  function addNode(
+    type: string,
+    options: AddNodeOptions = {}
+  ): ComponentSchema | undefined {
     const node = createNode(type)
     if (!node) return undefined
+
+    const doc = activeDoc.value
     const parentId = resolveParentId(type, options.parentId)
-    execute(
-      createInsertCommand(
-        activeIndex.value,
-        [node],
-        parentId,
-        options.index,
-        '添加组件'
-      ),
-      { structural: true }
-    )
-    if (options.select !== false) selectMany([node.id])
-    return node
+    const snapshot = clonePlain(node)
+    const insertIndex =
+      options.index !== undefined
+        ? options.index
+        : doc.getChildIds(parentId).length
+
+    doc.insertTree(snapshot, parentId, insertIndex)
+    history.push({
+      label: `添加 ${componentRegistry.getDefinition(type)?.title ?? type}`,
+      undo: () => {
+        doc.removeSubtree(snapshot.id)
+      },
+      redo: () => {
+        doc.insertTree(clonePlain(snapshot), parentId, insertIndex)
+      },
+    })
+    if (options.select !== false) selectMany([snapshot.id])
+    bumpOverlay()
+    markDirty()
+    return snapshot
   }
 
   function removeNodes(ids: string[]) {
-    const valid = ids.filter((id) => !!activeIndex.value.get(id))
-    if (!valid.length) return
-    execute(createRemoveCommand(activeIndex.value, valid), { structural: true })
-    selectedIds.value = selectedIds.value.filter((id) => !valid.includes(id))
+    const doc = activeDoc.value
+    // 过滤已被祖先覆盖的子节点，避免重复删除
+    const topIds = ids.filter(
+      (id) =>
+        doc.has(id) &&
+        !ids.some((other) => other !== id && doc.contains(other, id))
+    )
+    if (!topIds.length) return
+
+    const removedList: Array<{
+      tree: ComponentSchema
+      parentId: string
+      index: number
+    }> = []
+    for (const id of topIds) {
+      const removed = doc.removeSubtree(id)
+      if (removed) removedList.push(removed)
+    }
+    if (!removedList.length) return
+
+    history.push({
+      label:
+        removedList.length > 1
+          ? `删除 ${removedList.length} 个组件`
+          : '删除组件',
+      undo: () => {
+        // 逆序恢复以保证索引一致
+        for (const item of removedList.toReversed()) {
+          doc.insertTree(clonePlain(item.tree), item.parentId, item.index)
+        }
+      },
+      redo: () => {
+        for (const item of removedList) {
+          doc.removeSubtree(item.tree.id)
+        }
+      },
+    })
+    selectedIds.value = selectedIds.value.filter((id) => doc.has(id))
+    if (hoveredId.value && !doc.has(hoveredId.value)) {
+      hoveredId.value = undefined
+    }
+    bumpOverlay()
+    markDirty()
   }
 
   function removeSelected() {
@@ -476,156 +667,248 @@ export function useDesigner(): DesignerApi {
   }
 
   function duplicateNodes(ids: string[]) {
-    const created: string[] = []
-    for (const id of ids.toReversed()) {
-      const { entry, node } = createDuplicateCommand(
-        activeIndex.value,
-        id,
-        () => createNodeId(activeIndex.value.get(id)?.type ?? 'node')
-      )
-      execute(entry, { structural: true })
-      if (node) created.unshift(node.id)
+    const doc = activeDoc.value
+    const insertions: Array<{
+      tree: ComponentSchema
+      parentId: string
+      index: number
+    }> = []
+
+    for (const id of ids) {
+      const subtree = doc.toSubtree(id)
+      if (!subtree) continue
+      const parentId = doc.getParentId(id)
+      const index = doc.indexOf(id) + 1
+      const clone = cloneComponentTree(subtree)
+      doc.insertTree(clone, parentId, index)
+      insertions.push({ tree: clonePlain(clone), parentId, index })
     }
-    if (created.length) selectMany(created)
+    if (!insertions.length) return
+
+    history.push({
+      label: '复制组件',
+      undo: () => {
+        for (const item of insertions.toReversed()) {
+          doc.removeSubtree(item.tree.id)
+        }
+      },
+      redo: () => {
+        for (const item of insertions) {
+          doc.insertTree(clonePlain(item.tree), item.parentId, item.index)
+        }
+      },
+    })
+    selectMany(insertions.map((item) => item.tree.id))
+    bumpOverlay()
+    markDirty()
   }
 
   function duplicateSelected() {
     duplicateNodes(selectedIds.value)
   }
 
-  function moveNode(id: string, parentId: string, position: number) {
-    if (id === parentId) return
-    if (activeIndex.value.contains(id, parentId)) return
-    execute(createMoveCommand(activeIndex.value, id, parentId, position), {
-      structural: true,
-    })
+  function moveNode(id: string, parentId: string, index: number) {
+    moveNodes([id], parentId, index)
   }
 
-  /** 批量移动（多选拖拽），合并为一条历史记录 */
-  function moveNodes(ids: string[], parentId: string, position: number) {
-    const index = activeIndex.value
+  function moveNodes(
+    ids: string[],
+    targetParentId: string,
+    targetIndex: number
+  ) {
+    const doc = activeDoc.value
     const valid = ids.filter(
       (id) =>
-        !!index.get(id) && id !== parentId && !index.contains(id, parentId)
+        doc.has(id) &&
+        id !== targetParentId &&
+        !doc.contains(id, targetParentId)
     )
     if (!valid.length) return
-    const moves = valid.map((id, offset) => ({
-      entry: createMoveCommand(index, id, parentId, position + offset),
+
+    const beforeStates = valid.map((id) => ({
+      id,
+      parentId: doc.getParentId(id),
+      index: doc.indexOf(id),
     }))
-    execute(
-      {
-        label: '移动组件',
-        undo: () => {
-          for (const move of moves.toReversed()) move.entry.undo()
-        },
-        redo: () => {
-          for (const move of moves) move.entry.redo()
-        },
-        timestamp: 0,
+
+    let movedAny = false
+    valid.forEach((id, offset) => {
+      if (doc.moveNode(id, targetParentId, targetIndex + offset)) {
+        movedAny = true
+      }
+    })
+    if (!movedAny) return
+
+    const afterStates = valid.map((id) => ({
+      id,
+      parentId: doc.getParentId(id),
+      index: doc.indexOf(id),
+    }))
+
+    history.push({
+      label: '移动组件',
+      undo: () => {
+        for (const item of beforeStates.toReversed()) {
+          doc.moveNode(item.id, item.parentId, item.index)
+        }
       },
-      { structural: true }
-    )
+      redo: () => {
+        for (const item of afterStates) {
+          doc.moveNode(item.id, item.parentId, item.index)
+        }
+      },
+    })
+    bumpOverlay()
+    markDirty()
   }
 
   function reorderNode(id: string, direction: 'up' | 'down') {
-    const entry = createReorderCommand(activeIndex.value, id, direction)
-    if (entry) execute(entry, { structural: true })
+    const doc = activeDoc.value
+    const parentId = doc.getParentId(id)
+    const curIndex = doc.indexOf(id)
+    const siblings = doc.getChildIds(parentId)
+    const target = direction === 'up' ? curIndex - 1 : curIndex + 2
+    if (direction === 'up' && curIndex <= 0) return
+    if (direction === 'down' && curIndex >= siblings.length - 1) return
+    moveNode(id, parentId, target)
   }
 
   function bringToFront(id: string) {
-    const index = activeIndex.value
-    const parentId = index.getParentId(id)
-    moveNode(id, parentId, index.getChildren(parentId).length - 1)
+    const doc = activeDoc.value
+    const parentId = doc.getParentId(id)
+    moveNode(id, parentId, doc.getChildIds(parentId).length)
   }
 
   function sendToBack(id: string) {
-    moveNode(id, activeIndex.value.getParentId(id), 0)
+    const doc = activeDoc.value
+    moveNode(id, doc.getParentId(id), 0)
   }
 
   function moveOut(id: string) {
-    const index = activeIndex.value
-    const parentId = index.getParentId(id)
+    const doc = activeDoc.value
+    const parentId = doc.getParentId(id)
     if (parentId === ROOT_ID) return
-    moveNode(id, index.getParentId(parentId), index.indexOf(parentId) + 1)
+    const grandParentId = doc.getParentId(parentId)
+    moveNode(id, grandParentId, doc.indexOf(parentId) + 1)
   }
 
   function moveIn(id: string) {
-    const index = activeIndex.value
-    const parentId = index.getParentId(id)
-    const siblings = index.getChildren(parentId)
-    for (let i = index.indexOf(id) - 1; i >= 0; i -= 1) {
-      const candidate = siblings[i]
-      if (componentRegistry.getDefinition(candidate.type)?.acceptsChildren) {
-        moveNode(id, candidate.id, index.getChildren(candidate.id).length)
+    const doc = activeDoc.value
+    const parentId = doc.getParentId(id)
+    const siblings = doc.getChildIds(parentId)
+    const idx = doc.indexOf(id)
+    const node = doc.getNode(id)
+    if (!node) return
+    for (let i = idx - 1; i >= 0; i -= 1) {
+      const candidateId = siblings[i]
+      if (canAcceptChild(candidateId, node.type)) {
+        moveNode(id, candidateId, doc.getChildIds(candidateId).length)
         return
       }
     }
   }
 
-  /** 将选中节点包进一个新容器 */
   function wrapInContainer(ids: string[], containerType: string) {
-    const index = activeIndex.value
+    const doc = activeDoc.value
     const roots = ids.filter(
       (id) =>
-        !!index.get(id) &&
-        !ids.some((other) => other !== id && index.contains(other, id))
+        doc.has(id) &&
+        !ids.some((other) => other !== id && doc.contains(other, id))
     )
     const first = roots[0]
     if (!first) return
+
     const wrapper = createNode(containerType)
     if (!wrapper) return
-    const parentId = index.getParentId(first)
-    const position = index.indexOf(first)
-    const nodes = roots
-      .map((id) => index.get(id))
-      .filter((node): node is ComponentSchema => !!node)
 
-    const insert = createInsertCommand(
-      index,
-      [wrapper],
-      parentId,
-      position,
-      '添加容器'
-    )
-    const moves = nodes.map((node, offset) => ({
-      entry: createMoveCommand(index, node.id, wrapper.id, offset, '移入容器'),
+    const parentId = doc.getParentId(first)
+    const position = doc.indexOf(first)
+    const prevLocations = roots.map((id) => ({
+      id,
+      parentId: doc.getParentId(id),
+      index: doc.indexOf(id),
     }))
 
-    execute(
-      {
-        label: '创建容器',
-        undo: () => {
-          for (const move of moves.toReversed()) move.entry.undo()
-          insert.undo()
-        },
-        redo: () => {
-          insert.redo()
-          for (const move of moves) move.entry.redo()
-        },
-        timestamp: 0,
+    const wrapperSnap = clonePlain(wrapper)
+    doc.insertTree(wrapperSnap, parentId, position)
+    roots.forEach((id, offset) => {
+      doc.moveNode(id, wrapperSnap.id, offset)
+    })
+
+    history.push({
+      label: '包裹进容器',
+      undo: () => {
+        for (const loc of prevLocations.toReversed()) {
+          doc.moveNode(loc.id, loc.parentId, loc.index)
+        }
+        doc.removeSubtree(wrapperSnap.id)
       },
-      { structural: true }
-    )
-    selectMany([wrapper.id])
+      redo: () => {
+        doc.insertTree(clonePlain(wrapperSnap), parentId, position)
+        roots.forEach((id, offset) => {
+          doc.moveNode(id, wrapperSnap.id, offset)
+        })
+      },
+    })
+    selectMany([wrapperSnap.id])
+    bumpOverlay()
+    markDirty()
   }
+
+  // ---------------- 细粒度节点属性更新 ----------------
 
   function updateNode(
     id: string,
     patch: NodePatch,
     options: { label?: string; mergeKey?: string } = {}
   ) {
-    execute(createUpdateCommand(activeIndex.value, id, patch, options.label), {
-      mergeKey: options.mergeKey,
-    })
+    const doc = activeDoc.value
+    const prev = doc.patchNode(id, patch)
+    if (!prev) return
+    const next = doc.getNode(id)
+    if (!next) return
+
+    const prevSnap = clonePlain(prev)
+    const nextSnap = clonePlain(next)
+    history.push(
+      {
+        label: options.label ?? '更新属性',
+        undo: () => doc.restoreNodeRecord(prevSnap),
+        redo: () => doc.restoreNodeRecord(nextSnap),
+      },
+      { mergeKey: options.mergeKey }
+    )
+    if (patch.style || patch.meta) bumpOverlay()
+    markDirty()
   }
 
-  function updateNodes(ids: string[], patch: NodePatch, label?: string) {
-    if (!ids.length) return
-    execute(createBatchUpdateCommand(activeIndex.value, ids, patch, label))
+  function updateNodes(ids: string[], patch: NodePatch, label = '批量更新') {
+    const doc = activeDoc.value
+    const pairs: Array<{ prev: FlatNodeRecord; next: FlatNodeRecord }> = []
+    for (const id of ids) {
+      const prev = doc.patchNode(id, patch)
+      const next = doc.getNode(id)
+      if (prev && next) {
+        pairs.push({ prev: clonePlain(prev), next: clonePlain(next) })
+      }
+    }
+    if (!pairs.length) return
+
+    history.push({
+      label,
+      undo: () => {
+        for (const pair of pairs.toReversed()) doc.restoreNodeRecord(pair.prev)
+      },
+      redo: () => {
+        for (const pair of pairs) doc.restoreNodeRecord(pair.next)
+      },
+    })
+    bumpOverlay()
+    markDirty()
   }
 
   function updateStyle(id: string, style: Partial<StyleSchema>) {
-    updateNode(id, { style }, { label: '更新样式', mergeKey: `style:${id}` })
+    updateNode(id, { style }, { label: '修改样式', mergeKey: `style:${id}` })
   }
 
   function setBinding(
@@ -648,26 +931,24 @@ export function useDesigner(): DesignerApi {
   }
 
   function toggleLock(id: string) {
-    const node = activeIndex.value.get(id)
+    const node = activeDoc.value.getNode(id)
     if (!node) return
+    const nextLocked = !node.meta?.locked
     updateNode(
       id,
-      { locked: !node.locked },
-      {
-        label: node.locked ? '解锁' : '锁定',
-      }
+      { meta: { locked: nextLocked || undefined } },
+      { label: nextLocked ? '锁定组件' : '解锁组件' }
     )
   }
 
   function toggleHidden(id: string) {
-    const node = activeIndex.value.get(id)
+    const node = activeDoc.value.getNode(id)
     if (!node) return
+    const nextHidden = !node.meta?.hidden
     updateNode(
       id,
-      { hidden: !node.hidden },
-      {
-        label: node.hidden ? '显示' : '隐藏',
-      }
+      { meta: { hidden: nextHidden || undefined } },
+      { label: nextHidden ? '隐藏组件' : '显示组件' }
     )
   }
 
@@ -675,122 +956,389 @@ export function useDesigner(): DesignerApi {
     updateNode(id, { name }, { label: '重命名', mergeKey: `rename:${id}` })
   }
 
+  // ---------------- 剪贴板 ----------------
+
   function copySelection() {
-    const index = activeIndex.value
+    const doc = activeDoc.value
     const roots = selectedIds.value.filter(
       (id) =>
+        doc.has(id) &&
         !selectedIds.value.some(
-          (other) => other !== id && index.contains(other, id)
+          (other) => other !== id && doc.contains(other, id)
         )
     )
     clipboard.value = roots
-      .map((id) => index.get(id))
-      .filter((node): node is ComponentSchema => !!node)
-      .map((node) => structuredCloneSafe(node) as ComponentSchema)
-    clipboardSize.value = clipboard.value.length
+      .map((id) => doc.toSubtree(id))
+      .filter((item): item is ComponentSchema => Boolean(item))
   }
 
   function pasteClipboard(targetId?: string) {
     if (!clipboard.value.length) return
-    const index = activeIndex.value
-    const target = targetId ? index.get(targetId) : primarySelectedNode.value
+    const doc = activeDoc.value
+    const target = targetId ? doc.getNode(targetId) : primarySelectedNode.value
+
     let parentId = ROOT_ID
-    let position: number | undefined
+    let position = doc.getChildIds(ROOT_ID).length
     if (target) {
-      const definition = componentRegistry.getDefinition(target.type)
-      if (definition?.acceptsChildren) {
+      const def = componentRegistry.getDefinition(target.type)
+      if (def?.acceptsChildren) {
         parentId = target.id
-        position = index.getChildren(target.id).length
+        position = doc.getChildIds(target.id).length
       } else {
-        parentId = index.getParentId(target.id)
-        position = index.indexOf(target.id) + 1
+        parentId = doc.getParentId(target.id)
+        position = doc.indexOf(target.id) + 1
       }
     }
-    const clones = clipboard.value.map((node) =>
-      cloneComponent(node, () => createNodeId(node.type))
-    )
-    execute(
-      createInsertCommand(index, clones, parentId, position, '粘贴组件'),
-      {
-        structural: true,
-      }
-    )
-    selectMany(clones.map((node) => node.id))
+
+    const clones = clipboard.value.map((tree) => cloneComponentTree(tree))
+    clones.forEach((tree, offset) => {
+      doc.insertTree(clonePlain(tree), parentId, position + offset)
+    })
+
+    history.push({
+      label: '粘贴组件',
+      undo: () => {
+        for (const tree of clones.toReversed()) doc.removeSubtree(tree.id)
+      },
+      redo: () => {
+        clones.forEach((tree, offset) => {
+          doc.insertTree(clonePlain(tree), parentId, position + offset)
+        })
+      },
+    })
+    selectMany(clones.map((item) => item.id))
+    bumpOverlay()
+    markDirty()
   }
 
-  function editSection<K extends keyof ApplicationSchema>(
-    key: K,
+  // ---------------- 应用级分区更新（浅拷贝 + 可逆历史） ----------------
+
+  function pushSectionEdit<T>(
+    refBox: ShallowRef<T>,
+    next: T,
     label: string,
-    mutator: (value: ApplicationSchema[K]) => void,
     mergeKey?: string
   ) {
-    // 保留分区原引用：撤销时恢复同一对象图，避免更早入栈的节点命令
-    // 作用在已脱离 Schema 的旧数组/旧节点上，导致撤销静默失效。
-    const before = toRaw(schema[key]) as ApplicationSchema[K]
-    const next = structuredCloneSafe(before) as ApplicationSchema[K]
-    mutator(next)
-    ;(schema as unknown as Record<string, unknown>)[key as string] = next
+    const prevSnap = clonePlain(refBox.value)
+    const nextSnap = clonePlain(next)
+    refBox.value = nextSnap
     history.push(
       {
         label,
         undo: () => {
-          ;(schema as unknown as Record<string, unknown>)[key as string] =
-            before
-          bumpStructure()
+          refBox.value = clonePlain(prevSnap)
         },
         redo: () => {
-          ;(schema as unknown as Record<string, unknown>)[key as string] = next
-          bumpStructure()
+          refBox.value = clonePlain(nextSnap)
         },
       },
       { mergeKey }
     )
-    bumpStructure()
     markDirty()
   }
 
+  function updateApp(patch: Partial<AppSchema>) {
+    pushSectionEdit(
+      app,
+      { ...app.value, ...patch },
+      '修改应用信息',
+      `app:${Object.keys(patch).join(',')}`
+    )
+  }
+
+  function updateTheme(patch: Partial<ThemeSchema>) {
+    pushSectionEdit(
+      theme,
+      { ...theme.value, ...patch },
+      '修改主题',
+      `theme:${Object.keys(patch).join(',')}`
+    )
+  }
+
+  function updatePageMeta(
+    pageId: string,
+    patch: Partial<Omit<PageMetaItem, 'id'>>
+  ) {
+    const next = pagesMeta.value.map((page) =>
+      page.id === pageId ? { ...page, ...patch } : page
+    )
+    pushSectionEdit(pagesMeta, next, '修改页面信息', `page-meta:${pageId}`)
+  }
+
   function addPage(name: string, path: string) {
-    editSection('pages', '新增页面', (pages) => {
-      pages.push({ id: createNodeId('page'), name, path, components: [] })
+    const newPage: PageMetaItem = {
+      id: createNodeId('page'),
+      name,
+      path,
+    }
+    const prevMeta = clonePlain(pagesMeta.value)
+    const nextMeta = [...prevMeta, newPage]
+    pageDocs.set(newPage.id, new PageDocumentStore([]))
+    pagesMeta.value = nextMeta
+    activePageId.value = newPage.id
+    clearSelection()
+
+    history.push({
+      label: `新增页面 ${name}`,
+      undo: () => {
+        pagesMeta.value = clonePlain(prevMeta)
+        if (activePageId.value === newPage.id) {
+          activePageId.value = pagesMeta.value[0]?.id ?? ''
+          clearSelection()
+        }
+      },
+      redo: () => {
+        if (!pageDocs.has(newPage.id)) {
+          pageDocs.set(newPage.id, new PageDocumentStore([]))
+        }
+        pagesMeta.value = clonePlain(nextMeta)
+        activePageId.value = newPage.id
+        clearSelection()
+      },
     })
+    markDirty()
   }
 
   function removePage(id: string) {
-    if (schema.pages.length <= 1) return
-    editSection('pages', '删除页面', (pages) => {
-      const index = pages.findIndex((page) => page.id === id)
-      if (index >= 0) pages.splice(index, 1)
-    })
+    if (pagesMeta.value.length <= 1) return
+    const prevMeta = clonePlain(pagesMeta.value)
+    const removedTree = pageDocs.get(id)?.toTree() ?? []
+    const nextMeta = prevMeta.filter((p) => p.id !== id)
+    pagesMeta.value = nextMeta
     if (activePageId.value === id) {
-      activePageId.value = schema.pages[0]?.id ?? ''
+      activePageId.value = nextMeta[0]?.id ?? ''
       clearSelection()
     }
+
+    history.push({
+      label: '删除页面',
+      undo: () => {
+        pageDocs.set(id, new PageDocumentStore(clonePlain(removedTree)))
+        pagesMeta.value = clonePlain(prevMeta)
+      },
+      redo: () => {
+        pagesMeta.value = clonePlain(nextMeta)
+        if (activePageId.value === id) {
+          activePageId.value = nextMeta[0]?.id ?? ''
+          clearSelection()
+        }
+      },
+    })
+    markDirty()
   }
 
   function setActivePage(id: string) {
-    if (!schema.pages.some((page) => page.id === id)) return
+    if (!pagesMeta.value.some((p) => p.id === id)) return
     activePageId.value = id
     clearSelection()
+    hoveredId.value = undefined
+    bumpOverlay()
   }
 
-  /** 手动保存到草稿（未发布） */
-  function saveDraftNow() {
-    if (saveTimer) {
-      window.clearTimeout(saveTimer)
-      saveTimer = undefined
+  function updateDataSources(
+    next: DataSourceSchema[],
+    label = '修改数据源',
+    mergeKey?: string
+  ) {
+    pushSectionEdit(dataSources, next, label, mergeKey)
+  }
+
+  function updateQueries(
+    next: QuerySchema[],
+    label = '修改查询',
+    mergeKey?: string
+  ) {
+    pushSectionEdit(queries, next, label, mergeKey)
+  }
+
+  function updateActions(
+    next: ActionSchema[],
+    label = '修改动作',
+    mergeKey?: string
+  ) {
+    pushSectionEdit(actions, next, label, mergeKey)
+  }
+
+  function updateWorkflows(
+    next: WorkflowSchema[],
+    label = '修改工作流',
+    mergeKey?: string
+  ) {
+    pushSectionEdit(workflows, next, label, mergeKey)
+  }
+
+  function updateVariables(
+    next: VariableSchema[],
+    label = '修改变量',
+    mergeKey?: string
+  ) {
+    pushSectionEdit(variables, next, label, mergeKey)
+  }
+
+  function updatePermissions(
+    next: PermissionSchema,
+    label = '修改权限',
+    mergeKey?: string
+  ) {
+    pushSectionEdit(permissions, next, label, mergeKey)
+  }
+
+  // ---------------- AI 方案应用（支持替换整页 / 追加到容器，全量可撤销） ----------------
+
+  function applyAiPlan(plan: LowCodeAiPlan, mode: AiApplyMode): boolean {
+    if (!plan.components.length) return false
+    const doc = activeDoc.value
+    const freshTrees = plan.components.map((tree) => cloneComponentTree(tree))
+
+    const prevTree = doc.toTree()
+    const prevDs = clonePlain(dataSources.value)
+    const prevQueries = clonePlain(queries.value)
+    const prevVars = clonePlain(variables.value)
+    const prevActions = clonePlain(actions.value)
+
+    const nextDs = plan.dataSources?.length
+      ? [
+          ...prevDs.filter(
+            (d) => !plan.dataSources!.some((item) => item.id === d.id)
+          ),
+          ...clonePlain(plan.dataSources),
+        ]
+      : prevDs
+    const nextQueries = plan.queries?.length
+      ? [
+          ...prevQueries.filter(
+            (q) => !plan.queries!.some((item) => item.id === q.id)
+          ),
+          ...clonePlain(plan.queries),
+        ]
+      : prevQueries
+    const nextVars = plan.variables?.length
+      ? [
+          ...prevVars.filter(
+            (v) => !plan.variables!.some((item) => item.name === v.name)
+          ),
+          ...clonePlain(plan.variables),
+        ]
+      : prevVars
+    const nextActions = plan.actions?.length
+      ? [
+          ...prevActions.filter(
+            (a) => !plan.actions!.some((item) => item.id === a.id)
+          ),
+          ...clonePlain(plan.actions),
+        ]
+      : prevActions
+
+    let appendParent = ROOT_ID
+    let appendIndex = doc.getChildIds(ROOT_ID).length
+
+    if (mode === 'append') {
+      const selected = primarySelectedNode.value
+      if (
+        selected &&
+        componentRegistry.getDefinition(selected.type)?.acceptsChildren
+      ) {
+        appendParent = selected.id
+        appendIndex = doc.getChildIds(selected.id).length
+      } else {
+        const rootIds = doc.getChildIds(ROOT_ID)
+        if (
+          rootIds.length === 1 &&
+          componentRegistry.getDefinition(doc.getNode(rootIds[0])?.type ?? '')
+            ?.acceptsChildren
+        ) {
+          appendParent = rootIds[0]
+          appendIndex = doc.getChildIds(appendParent).length
+        }
+      }
+      freshTrees.forEach((tree, offset) => {
+        doc.insertTree(clonePlain(tree), appendParent, appendIndex + offset)
+      })
+    } else {
+      doc.replaceAll(clonePlain(freshTrees))
     }
-    const saved = saveDraft(
-      structuredCloneSafe(toRaw(schema)) as ApplicationSchema
+
+    dataSources.value = nextDs
+    queries.value = nextQueries
+    variables.value = nextVars
+    actions.value = nextActions
+
+    const afterTree = doc.toTree()
+    history.push({
+      label:
+        mode === 'append' ? `AI 追加：${plan.title}` : `AI 生成：${plan.title}`,
+      undo: () => {
+        doc.replaceAll(clonePlain(prevTree))
+        dataSources.value = clonePlain(prevDs)
+        queries.value = clonePlain(prevQueries)
+        variables.value = clonePlain(prevVars)
+        actions.value = clonePlain(prevActions)
+      },
+      redo: () => {
+        doc.replaceAll(clonePlain(afterTree))
+        dataSources.value = clonePlain(nextDs)
+        queries.value = clonePlain(nextQueries)
+        variables.value = clonePlain(nextVars)
+        actions.value = clonePlain(nextActions)
+      },
+    })
+
+    if (mode === 'append') {
+      selectMany(freshTrees.map((t) => t.id))
+    } else {
+      clearSelection()
+    }
+    runtime.refreshAutoQueries()
+    bumpOverlay()
+    markDirty()
+    return true
+  }
+
+  // ---------------- 导入 / 恢复 / 版本发布 ----------------
+
+  function hydrateApplication(nextSchema: ApplicationSchema) {
+    restoreSchemaMaterials(nextSchema.materials)
+    app.value = clonePlain(nextSchema.app)
+    pageDocs.clear()
+    pagesMeta.value = nextSchema.pages.map((p) => {
+      pageDocs.set(p.id, new PageDocumentStore(p.components))
+      return { id: p.id, name: p.name, path: p.path }
+    })
+    dataSources.value = clonePlain(nextSchema.dataSources)
+    queries.value = clonePlain(nextSchema.queries)
+    actions.value = clonePlain(nextSchema.actions)
+    workflows.value = clonePlain(nextSchema.workflows)
+    variables.value = clonePlain(nextSchema.variables)
+    theme.value = clonePlain(
+      nextSchema.theme ?? {
+        primaryColor: '#1677ff',
+        borderRadius: 8,
+        mode: 'light',
+      }
     )
-    if (saved) {
-      lastSavedAt.value = Date.now()
-      dirty.value = false
+    permissions.value = clonePlain(
+      nextSchema.permissions ?? { roles: [], pages: {} }
+    )
+    activePageId.value = nextSchema.pages[0]?.id ?? ''
+    clearSelection()
+    hoveredId.value = undefined
+    history.clear()
+    runtime.refreshAutoQueries()
+    bumpOverlay()
+  }
+
+  function importSchema(raw: unknown): { ok: boolean; errors: string[] } {
+    const result = validateAndMigrateSchema(raw)
+    if (!result.valid || !result.schema) {
+      return { ok: false, errors: result.errors }
     }
-    return saved
+    hydrateApplication(result.schema)
+    markDirty()
+    return { ok: true, errors: [] }
   }
 
   function refreshVersions() {
-    versions.value = listPublished(schema.app.id).map((item) => ({
+    versions.value = listPublished(app.value.id).map((item) => ({
       id: item.id,
       version: item.version,
       time: item.time,
@@ -800,122 +1348,98 @@ export function useDesigner(): DesignerApi {
     }))
   }
 
-  const currentVersion = computed(() =>
-    versions.value.find((item) => item.current)
+  const currentVersion = computed(
+    () => versions.value.find((item) => item.current) ?? versions.value[0]
   )
 
-  /** 发布新版本：写入版本记录、发布说明，并维护当前线上版本 */
   function publish(options: {
     version: string
     note?: string
     setCurrent?: boolean
-  }) {
-    const snapshot = publishApp(
-      structuredCloneSafe(toRaw(schema)) as ApplicationSchema,
-      options
-    )
-    // 应用版本号跟随发布版本，便于下一次自增
-    if (schema.app.version !== options.version) {
-      editSection(
-        'app',
-        '更新应用版本号',
-        (app) => {
-          app.version = options.version
-        },
-        undefined
-      )
-    }
-    refreshVersions()
+  }): PublishedVersion {
+    app.value = { ...app.value, version: options.version }
+    const snapshot = publishApp(exportSchema(), options)
     saveDraftNow()
-    return versions.value.find(
-      (item) => item.id === snapshot.id
-    ) as PublishedVersion
+    refreshVersions()
+    return {
+      id: snapshot.id,
+      version: snapshot.version,
+      time: snapshot.time,
+      note: snapshot.note,
+      current: snapshot.current,
+      snapshotSchema: snapshot.schema,
+    }
   }
 
   function setCurrentVersion(id: string) {
-    persistCurrentVersion(schema.app.id, id)
+    persistCurrentVersion(app.value.id, id)
     refreshVersions()
   }
 
   function deleteVersion(id: string) {
-    deletePublished(schema.app.id, id)
+    deletePublished(app.value.id, id)
     refreshVersions()
   }
 
-  function applySnapshot(snapshot: ApplicationSchema) {
-    const next = structuredCloneSafe(snapshot)
-    schema.version = next.version
-    schema.app = next.app
-    schema.pages = next.pages
-    schema.dataSources = next.dataSources
-    schema.queries = next.queries
-    schema.actions = next.actions
-    schema.workflows = next.workflows
-    schema.variables = next.variables
-    schema.theme = next.theme
-    schema.permissions = next.permissions
-    if (!schema.pages.length) {
-      schema.pages = createDefaultApplication().pages
-    }
-    activePageId.value = schema.pages[0]?.id ?? ''
-    clearSelection()
-    bumpStructure()
-  }
-
   function restoreVersion(snapshot: ApplicationSchema) {
-    const before = structuredCloneSafe(toRaw(schema)) as ApplicationSchema
-    const after = structuredCloneSafe(snapshot)
-    applySnapshot(after)
-    // applySnapshot 会整体替换 pages/app 等分区，旧历史命令已指向脱离
-    // Schema 的对象图，先清空避免撤销作用在旧数据上。
-    history.clear()
-    history.push({
-      label: '恢复版本',
-      undo: () => applySnapshot(before),
-      redo: () => applySnapshot(after),
-    })
+    const result = validateAndMigrateSchema(snapshot)
+    if (!result.valid || !result.schema) return
+    hydrateApplication(result.schema)
     markDirty()
   }
 
   function resetApplication() {
-    clearDraft(schema.app.id)
-    applySnapshot(createDefaultApplication())
-    history.clear()
-    saveDraftNow()
+    clearDraft(app.value.id)
+    hydrateApplication(createDefaultApplication())
+    dirty.value = false
+    lastSavedAt.value = undefined
   }
 
   refreshVersions()
 
   return {
-    schema,
-    pages,
+    app,
+    pagesMeta,
     activePageId,
-    activePage,
-    activeIndex,
+    activePageMeta,
+    activeDoc,
+    dataSources,
+    queries,
+    actions,
+    workflows,
+    variables,
+    theme,
+    permissions,
+    schemaSnapshot,
+    exportSchema,
+    importSchema,
+    registerNodeElement,
+    getNodeElement,
+    overlayRevision,
+    bumpOverlay,
     selectedIds,
     selectedNodes,
     primarySelectedId,
     primarySelectedNode,
     hoveredId,
-    history,
-    historyVersion,
-    canUndo,
-    canRedo,
-    runtime,
-    previewDevice,
-    deviceSize,
-    setDevice,
-    setDeviceSize,
-    rotateDevice,
-    customDeviceSize,
-    previewUser,
-    clipboardSize,
-    versions,
     select,
     selectMany,
     toggleSelect,
     clearSelection,
     isSelected,
+    history,
+    canUndo,
+    canRedo,
+    undo,
+    redo,
+    runtime,
+    previewDevice,
+    deviceSize,
+    customDeviceSize,
+    previewUser,
+    setDevice,
+    setDeviceSize,
+    rotateDevice,
     createNode,
     addNode,
     removeNodes,
@@ -938,18 +1462,28 @@ export function useDesigner(): DesignerApi {
     toggleLock,
     toggleHidden,
     renameNode,
-    recordHistory,
-    markDirty,
+    clipboardSize,
     copySelection,
     pasteClipboard,
-    editSection,
+    updateApp,
+    updateTheme,
+    updatePageMeta,
     addPage,
     removePage,
     setActivePage,
-    saveDraftNow,
+    updateDataSources,
+    updateQueries,
+    updateActions,
+    updateWorkflows,
+    updateVariables,
+    updatePermissions,
+    applyAiPlan,
     dirty,
     lastSavedAt,
+    versions,
     currentVersion,
+    markDirty,
+    saveDraftNow,
     publish,
     setCurrentVersion,
     deleteVersion,

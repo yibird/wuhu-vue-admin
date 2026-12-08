@@ -1,7 +1,7 @@
 import { markRaw } from 'vue'
 import { defineStore, storeToRefs } from 'pinia'
 import { treeToList } from '@zhouchengfeng/okay'
-import { isMenu, isMenuPermission } from '@/router/utils'
+import { isMenu, isMenuPermission, normalizePath } from '@/router/utils'
 import type { IMenu } from '#/config'
 import type { PermissionStoreState } from './types'
 
@@ -29,9 +29,13 @@ export const permissionStore = defineStore('wuhu-vue-admin:permission', {
      * 权限列表,由后端下发的权限码与菜单声明的权限合并而成
      */
     permissions(): string[] {
-      return this.flatMenus
-        .filter((item) => isMenuPermission(item))
-        .map((item) => item.permission)
+      const codes: string[] = []
+      for (const item of this.flatMenus) {
+        if (isMenuPermission(item)) {
+          codes.push(item.permission)
+        }
+      }
+      return codes
     },
     /**
      * 菜单缓存,提供根据id和path查找菜单的映射
@@ -43,6 +47,8 @@ export const permissionStore = defineStore('wuhu-vue-admin:permission', {
       for (const menu of this.flatMenus) {
         Reflect.set(idMap, menu.id, menu)
         if (isMenu(menu)) {
+          Reflect.set(pathMap, normalizePath(menu.path), menu)
+        } else if (menu.path) {
           Reflect.set(pathMap, menu.path, menu)
         }
       }

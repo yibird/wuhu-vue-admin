@@ -124,7 +124,13 @@ export function useThemeTransition(options: UseThemeTransitionOptions) {
     mode: typeof THEME_MODE.Light | typeof THEME_MODE.Dark
   ) {
     if (transitioning || options.currentThemeMode() === mode) return
-    if (typeof document.startViewTransition !== 'function') {
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (
+      prefersReducedMotion ||
+      typeof document.startViewTransition !== 'function'
+    ) {
       options.changeThemeMode(mode)
       return
     }

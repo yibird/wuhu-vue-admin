@@ -4,14 +4,14 @@ import type { DesignerApi } from './useDesigner'
 
 const DESIGNER_KEY: InjectionKey<DesignerApi> = Symbol('low-code-designer')
 
-export function provideDesigner(api: DesignerApi) {
-  provide(DESIGNER_KEY, api)
+export function provideDesigner(designer: DesignerApi) {
+  provide(DESIGNER_KEY, designer)
 }
 
 export function useDesignerContext(): DesignerApi {
-  const api = inject(DESIGNER_KEY)
-  if (!api) {
+  const designer = inject(DESIGNER_KEY)
+  if (!designer) {
     throw new Error('[low-code] Designer 上下文未注入')
   }
-  return api
+  return designer
 }
