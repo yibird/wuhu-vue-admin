@@ -3,17 +3,22 @@ import { apiErr, apiOk, getPageList } from '#mock/helper'
 import {
   appendCategory,
   appendDefinition,
+  appendDelegation,
   categoryDataSource,
   definitionDataSource,
+  delegationDataSource,
   deleteCategories,
   deleteDefinitions,
+  deleteDelegation,
   duplicateDefinition,
   findCategory,
   findDefinition,
   findInstance,
   getDefinitionVersions,
   instanceDataSource,
+  interveneInstance,
   publishDefinition,
+  toggleDelegation,
   updateCategory,
   updateDefinition,
 } from './data'
@@ -21,9 +26,11 @@ import {
 import type {
   ApprovalDefinitionResp,
   ApprovalInstanceResp,
+  ApprovalInterventionReq,
   ApprovalMonitorSummary,
   CreateApprovalCategoryReq,
   CreateApprovalDefinitionReq,
+  CreateApprovalDelegationReq,
   UpdateApprovalCategoryReq,
   UpdateApprovalDefinitionReq,
 } from '@/apis'
@@ -282,6 +289,59 @@ export default defineMock([
       const id = readString((query as Query).id)
       const instance = id ? findInstance(id) : undefined
       return instance ? apiOk(instance) : apiErr('审批实例不存在')
+    },
+  },
+  {
+    url: '/api/approval/instance/intervene',
+    method: 'POST',
+    body: ({ body }: MockRequest) => {
+      const input = body as ApprovalInterventionReq
+      if (!input?.instanceId) return apiErr('缺少审批实例 id')
+      const updated = interveneInstance(input)
+      return updated ? apiOk(updated) : apiErr('审批实例不存在')
+    },
+  },
+
+  // ============================================================
+  // 流程代理（出差委托）
+  // ============================================================
+  {
+    url: '/api/approval/delegation/getList',
+    method: 'GET',
+    body: () => apiOk([...delegationDataSource]),
+  },
+  {
+    url: '/api/approval/delegation/create',
+    method: 'POST',
+    body: ({ body }: MockRequest) => {
+      const input = body as CreateApprovalDelegationReq
+      if (!input?.delegatorName?.trim() || !input?.delegateeName?.trim()) {
+        return apiErr('请填写委托人与代理人')
+      }
+      if (input.delegatorName.trim() === input.delegateeName.trim()) {
+        return apiErr('委托人与代理人不能为同一人')
+      }
+      return apiOk(appendDelegation(input))
+    },
+  },
+  {
+    url: '/api/approval/delegation/toggle',
+    method: 'POST',
+    body: ({ body }: MockRequest) => {
+      const payload = (body ?? {}) as Query
+      const id = readString(payload.id)
+      const updated = id
+        ? toggleDelegation(id, Boolean(payload.enabled))
+        : undefined
+      return updated ? apiOk(updated) : apiErr('代理规则不存在')
+    },
+  },
+  {
+    url: '/api/approval/delegation/del',
+    method: 'POST',
+    body: ({ body }: MockRequest) => {
+      const id = readString((body as Query).id)
+      return id && deleteDelegation(id) ? apiOk(true) : apiErr('代理规则不存在')
     },
   },
 

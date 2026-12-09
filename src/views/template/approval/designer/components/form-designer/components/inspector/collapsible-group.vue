@@ -1,21 +1,20 @@
 <template>
-  <section>
+  <section ref="rootRef" class="inspector-group-card">
     <button
       type="button"
       class="inspector-group-trigger group"
+      :class="{ 'is-expanded': expanded }"
       :aria-expanded="expanded"
       @click="expanded = !expanded"
     >
-      <Icon
-        :name="icon"
-        :size="16"
-        class="shrink-0 text-muted transition-colors group-hover:text-main"
-      />
-      <span>{{ title }}</span>
+      <span class="inspector-group-icon">
+        <Icon :name="icon" :size="13" />
+      </span>
+      <span class="truncate">{{ title }}</span>
       <slot name="extra" />
       <Icon
         name="i-lucide:chevron-down"
-        :size="16"
+        :size="15"
         class="shrink-0 text-muted transition-[color,transform] duration-200 group-hover:text-main"
         :class="[$slots.extra ? '' : 'ml-auto', { '-rotate-90': !expanded }]"
       />
@@ -26,7 +25,7 @@
       :aria-hidden="!expanded"
     >
       <div class="overflow-hidden">
-        <div class="flex flex-col gap-12 px-2 pb-14 pt-6">
+        <div class="flex flex-col gap-12 p-12">
           <slot />
         </div>
       </div>
@@ -35,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { shallowRef } from 'vue'
+import { shallowRef, useTemplateRef } from 'vue'
 import { Icon } from '@/components/icon'
 
 const props = withDefaults(
@@ -57,35 +56,73 @@ const props = withDefaults(
   { defaultExpanded: true }
 )
 
+const rootRef = useTemplateRef<HTMLElement>('rootRef')
 const expanded = shallowRef(props.defaultExpanded)
+
+function expandAndScroll() {
+  expanded.value = true
+  rootRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+}
+
+defineExpose({
+  expand: () => {
+    expanded.value = true
+  },
+  expandAndScroll,
+})
 </script>
 
 <style scoped>
+.inspector-group-card {
+  overflow: hidden;
+  background: rgb(var(--w-bg-container));
+  border: 1px solid rgb(var(--w-border-secondary));
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
+}
+
 .inspector-group-trigger {
   display: flex;
-  gap: 7px;
+  gap: 8px;
   align-items: center;
   width: 100%;
-  padding: 9px 8px;
-  font-size: 14px;
+  padding: 9px 10px;
+  font-size: 13px;
   font-weight: 600;
   color: rgb(var(--w-text-main));
   text-align: left;
   cursor: pointer;
-  background: transparent;
+  background: rgb(var(--w-bg-secondary) / 60%);
   border: 0;
-  border-radius: 6px;
-  transition: background-color 0.15s ease;
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.inspector-group-trigger.is-expanded {
+  border-bottom-color: rgb(var(--w-border-muted));
 }
 
 .inspector-group-trigger:hover {
-  background: rgb(var(--w-bg-hover) / 65%);
+  background: rgb(var(--w-bg-hover) / 80%);
+}
+
+.inspector-group-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: rgb(var(--w-color-primary));
+  background: rgb(var(--w-color-primary) / 10%);
+  border-radius: 5px;
 }
 
 .inspector-group-collapse {
   display: grid;
   grid-template-rows: 0fr;
-  padding: 0 8px;
   pointer-events: none;
   opacity: 0;
   transition:

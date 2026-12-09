@@ -21,7 +21,6 @@ interface UseApprovalNodeMutationsOptions {
   schema: ShallowRef<ApprovalWorkflowSchema>
   flatNodes: ComputedRef<ApprovalNode[]>
   selectedNodeId: ShallowRef<string>
-  syncSource: () => void
 }
 
 function createDefaultConditionBranches(): ApprovalBranch[] {
@@ -30,13 +29,19 @@ function createDefaultConditionBranches(): ApprovalBranch[] {
       id: createId('branch'),
       title: '条件 1',
       priority: 1,
-      rules: [
+      conditionGroups: [
         {
-          id: createId('rule'),
-          field: 'amount',
-          label: '报销金额',
-          operator: 'gte',
-          value: '5000',
+          id: createId('group'),
+          logic: 'and',
+          rules: [
+            {
+              id: createId('rule'),
+              field: 'amount',
+              label: '报销金额',
+              operator: 'gte',
+              value: '5000',
+            },
+          ],
         },
       ],
       nodes: [createApprovalNode('approver', '条件审批人')],
@@ -45,7 +50,7 @@ function createDefaultConditionBranches(): ApprovalBranch[] {
       id: createId('branch'),
       title: '默认条件',
       priority: 99,
-      rules: [],
+      conditionGroups: [],
       nodes: [createApprovalNode('cc', '默认抄送')],
     },
   ]
@@ -55,7 +60,6 @@ export function useApprovalNodeMutations({
   schema,
   flatNodes,
   selectedNodeId,
-  syncSource,
 }: UseApprovalNodeMutationsOptions) {
   function addNodeAfter(targetId: string, type: ApprovalNodeType) {
     const nextNode = createApprovalNode(type)
@@ -68,7 +72,6 @@ export function useApprovalNodeMutations({
       nodes: insertNodeAfter(schema.value.nodes, targetId, nextNode),
     }
     selectedNodeId.value = nextNode.id
-    syncSource()
   }
 
   function addNodeFromPalette(item: ApprovalPaletteItem) {
@@ -89,7 +92,6 @@ export function useApprovalNodeMutations({
       nodes: insertNodeAfter(schema.value.nodes, id, copiedNode),
     }
     selectedNodeId.value = copiedNode.id
-    syncSource()
   }
 
   function moveNode(id: string, offset: -1 | 1) {
@@ -100,7 +102,6 @@ export function useApprovalNodeMutations({
     if (nextNodes === schema.value.nodes) return
 
     schema.value = { ...schema.value, nodes: nextNodes }
-    syncSource()
   }
 
   function removeNode(id: string) {
@@ -111,7 +112,6 @@ export function useApprovalNodeMutations({
     if (selectedNodeId.value === id) {
       selectedNodeId.value = flatNodes.value[0]?.id ?? ''
     }
-    syncSource()
   }
 
   function updateNode(id: string, patch: Partial<ApprovalNode>) {
@@ -122,7 +122,6 @@ export function useApprovalNodeMutations({
         ...patch,
       })),
     }
-    syncSource()
   }
 
   function updateNodeConfig(id: string, patch: Partial<ApprovalNodeConfig>) {
@@ -136,7 +135,6 @@ export function useApprovalNodeMutations({
         },
       })),
     }
-    syncSource()
   }
 
   function updateBranch(
@@ -153,7 +151,6 @@ export function useApprovalNodeMutations({
         ),
       })),
     }
-    syncSource()
   }
 
   function addBranch(nodeId: string) {
@@ -167,13 +164,12 @@ export function useApprovalNodeMutations({
             id: createId('branch'),
             title: `条件 ${(node.branches?.length ?? 0) + 1}`,
             priority: (node.branches?.length ?? 0) + 1,
-            rules: [],
+            conditionGroups: [],
             nodes: [createApprovalNode('approver', '分支审批人')],
           },
         ],
       })),
     }
-    syncSource()
   }
 
   return {

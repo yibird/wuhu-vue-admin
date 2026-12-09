@@ -11,6 +11,7 @@ import type {
   FormValidationPreset,
 } from '@/components/approval-designer'
 import {
+  createDefaultSerialNumberConfig,
   FORM_SCHEMA_URI,
   FORM_SCHEMA_VERSION,
 } from '@/components/approval-designer'
@@ -117,6 +118,7 @@ export function createDefaultFormConfig(): FormLayoutConfig {
     submitAlign: 'right',
     showResetButton: false,
     resetText: '重置',
+    serialNumber: createDefaultSerialNumberConfig(),
   }
 }
 
@@ -342,6 +344,50 @@ export function normalizeFormConfig(raw: unknown): FormLayoutConfig {
       typeof obj.resetText === 'string' && obj.resetText.trim()
         ? obj.resetText.trim()
         : defaults.resetText,
+    serialNumber:
+      obj.serialNumber && typeof obj.serialNumber === 'object'
+        ? normalizeSerialNumberConfig(
+            obj.serialNumber as Record<string, unknown>
+          )
+        : defaults.serialNumber,
+  }
+}
+
+function normalizeSerialNumberConfig(raw: Record<string, unknown>) {
+  const defaults = createDefaultSerialNumberConfig()
+  const dateFormat =
+    raw.dateFormat === 'YYYY' ||
+    raw.dateFormat === 'YYYYMM' ||
+    raw.dateFormat === 'YYYYMMDD' ||
+    raw.dateFormat === 'none'
+      ? raw.dateFormat
+      : defaults.dateFormat
+  const resetCycle =
+    raw.resetCycle === 'never' ||
+    raw.resetCycle === 'yearly' ||
+    raw.resetCycle === 'monthly' ||
+    raw.resetCycle === 'daily'
+      ? raw.resetCycle
+      : defaults.resetCycle
+  const separator =
+    raw.separator === '-' || raw.separator === '' || raw.separator === '/'
+      ? raw.separator
+      : defaults.separator
+  const digits =
+    typeof raw.digits === 'number' && raw.digits >= 3 && raw.digits <= 8
+      ? Math.round(raw.digits)
+      : defaults.digits
+
+  return {
+    enabled: typeof raw.enabled === 'boolean' ? raw.enabled : defaults.enabled,
+    prefix:
+      typeof raw.prefix === 'string'
+        ? raw.prefix.slice(0, 12)
+        : defaults.prefix,
+    dateFormat,
+    digits,
+    resetCycle,
+    separator,
   }
 }
 

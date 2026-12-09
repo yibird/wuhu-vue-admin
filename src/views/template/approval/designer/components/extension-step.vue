@@ -1,57 +1,189 @@
 <template>
   <section class="grid gap-12 xl:grid-cols-2">
-    <!-- 表单权限 -->
-    <article class="rounded-10 b-1-secondary bg-container p-14">
-      <header class="mb-12 flex flex-wrap items-center gap-8">
+    <!-- 节点级表单字段权限矩阵（泛微 OA 风格：按实际流程节点配置字段与明细表行权限） -->
+    <article class="rounded-10 b-1-secondary bg-container p-14 xl:col-span-2">
+      <header class="mb-12 flex flex-wrap items-center justify-between gap-8">
         <div class="min-w-0 flex-1">
-          <h2 class="m-0 text-sm text-main font-700">表单权限</h2>
+          <h2 class="m-0 text-sm text-main font-700">节点字段权限矩阵</h2>
           <p class="m-0 mt-2 text-xs text-secondary">
-            配置不同角色在各节点对表单字段的查看、编辑与必填权限
+            按流程具体节点配置表单字段的只读、编辑、隐藏与必填权限（明细子表支持行增删控制），与流程设计器实时同步
           </p>
         </div>
-        <a-segmented
-          v-model:value="permissionRole"
-          :options="permissionRoleOptions"
-        />
+        <div class="flex flex-wrap items-center gap-6">
+          <a-select
+            v-model:value="activeNodeId"
+            class="min-w-180"
+            :options="nodeSelectOptions"
+            placeholder="选择流程节点"
+          />
+          <a-button
+            v-for="preset in batchModePresets"
+            :key="preset.mode"
+            :disabled="!activeNode || permissionFields.length === 0"
+            @click="applyBatchNodePermission(preset.mode)"
+          >
+            {{ preset.label }}
+          </a-button>
+        </div>
       </header>
 
-      <div class="grid gap-8">
+      <a-empty
+        v-if="permissionFields.length === 0"
+        description="请先在「表单设计」中添加字段"
+      />
+      <a-empty
+        v-else-if="!activeNode"
+        description="请先在「流程设计」中添加节点"
+      />
+      <div
+        v-else
+        class="grid grid-cols-1 gap-8 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+      >
         <div
-          v-for="field in permissionFields"
-          :key="field.key"
-          class="grid grid-cols-[minmax(0,1fr)_110px_80px] items-center gap-8 rounded-7 bg-fill px-9 py-7"
+          v-for="entry in resolvedPermissionRows"
+          :key="entry.field.key"
+          class="rounded-8 b-1-secondary/70 bg-fill/55 px-10 py-8"
         >
-          <span class="min-w-0 truncate text-xs text-main">
-            {{ field.label }}
-          </span>
-          <a-select
-            size="small"
-            :options="fieldPermissionOptions"
-            :value="getPermission(field).mode"
-            @change="
-              (value: unknown) =>
-                updatePermission(field, {
-                  mode: value as FieldPermissionMode,
-                })
-            "
-          />
-          <span
-            class="flex items-center justify-end gap-6 text-11px text-secondary"
+          <div
+            class="grid grid-cols-[minmax(0,1fr)_96px_78px] items-center gap-6"
           >
-            必填
-            <a-switch
-              :checked="getPermission(field).required"
-              @update:checked="
-                (checked: boolean) =>
-                  updatePermission(field, { required: checked })
+            <div class="min-w-0 flex items-center gap-6">
+              <span class="truncate text-xs text-main font-500">
+                {{ entry.field.label }}
+              </span>
+              <a-tag v-if="entry.isSubform" color="blue" class="m-0!">
+                明细表
+              </a-tag>
+            </div>
+            <a-select
+              :options="fieldPermissionOptions"
+              :value="entry.perm.mode"
+              @change="
+                (value: unknown) =>
+                  updateNodeFieldPermission(entry.field.key, {
+                    mode: value as FieldPermissionMode,
+                    ...(value !== 'editable' ? { required: false } : {}),
+                  })
               "
             />
-          </span>
+            <span
+              class="flex items-center justify-end gap-4 text-xs text-secondary whitespace-nowrap"
+              :class="{
+                'opacity-45': entry.perm.mode !== 'editable',
+              }"
+            >
+              必填
+              <a-switch
+                :disabled="entry.perm.mode !== 'editable'"
+                :checked="entry.perm.required"
+                @update:checked="
+                  (checked: boolean) =>
+                    updateNodeFieldPermission(entry.field.key, {
+                      required: checked,
+                    })
+                "
+              />
+            </span>
+          </div>
+
+          <div
+            v-if="entry.isSubform && entry.perm.mode === 'editable'"
+            class="mt-6 flex flex-wrap items-center gap-12 b-t-1-secondary/60 pt-6 text-11px text-secondary"
+          >
+            <a-checkbox
+              :checked="entry.subform.allowAdd"
+              @update:checked="
+                (checked: boolean) =>
+                  updateSubformPermission(entry.field.key, {
+                    allowAdd: checked,
+                  })
+              "
+            >
+              允许增行
+            </a-checkbox>
+            <a-checkbox
+              :checked="entry.subform.allowDelete"
+              @update:checked="
+                (checked: boolean) =>
+                  updateSubformPermission(entry.field.key, {
+                    allowDelete: checked,
+                  })
+              "
+            >
+              允许删行
+            </a-checkbox>
+            <a-checkbox
+              :checked="entry.subform.requireAtLeastOne"
+              @update:checked="
+                (checked: boolean) =>
+                  updateSubformPermission(entry.field.key, {
+                    requireAtLeastOne: checked,
+                  })
+              "
+            >
+              至少填写 1 行
+            </a-checkbox>
+          </div>
         </div>
-        <a-empty
-          v-if="schema.formFields.length === 0"
-          description="请先在「表单设计」中添加字段"
-        />
+      </div>
+    </article>
+
+    <!-- 部门 × 角色 审批矩阵（泛微 OA 核心选人能力） -->
+    <article class="rounded-10 b-1-secondary bg-container p-14 xl:col-span-2">
+      <header class="mb-12 flex flex-wrap items-center gap-8">
+        <div class="min-w-0 flex-1">
+          <h2 class="m-0 text-sm text-main font-700">
+            审批矩阵（部门 × 角色）
+          </h2>
+          <p class="m-0 mt-2 text-xs text-secondary">
+            在流程审批节点选择「审批矩阵」选人规则时，将自动按单据/发起人部门与矩阵角色匹配对应审批人（部门填
+            * 表示全局兜底）
+          </p>
+        </div>
+        <a-button @click="addMatrixRow">
+          <template #icon><Icon name="i-lucide:plus" /></template>
+          新增矩阵行
+        </a-button>
+      </header>
+
+      <a-empty
+        v-if="approvalMatrix.length === 0"
+        description="暂无审批矩阵配置"
+      />
+      <div v-else class="grid gap-8">
+        <div
+          v-for="(row, index) in approvalMatrix"
+          :key="row.id"
+          class="grid items-center gap-8 rounded-7 b-1-secondary bg-fill/55 p-10 md:grid-cols-[160px_150px_minmax(0,1fr)_32px]"
+        >
+          <a-input
+            placeholder="部门名称（* 兜底）"
+            :value="row.department"
+            @update:value="
+              (v: string) => updateMatrixRow(index, { department: String(v) })
+            "
+          />
+          <a-select
+            :options="matrixRoleOptions"
+            :value="row.role"
+            @change="
+              (v: unknown) => updateMatrixRow(index, { role: String(v) })
+            "
+          />
+          <a-select
+            mode="multiple"
+            :max-tag-count="3"
+            placeholder="选择命中的审批人"
+            :options="userOptions"
+            :value="row.approvers.map((u) => u.id)"
+            @change="
+              (ids: unknown) => updateMatrixApprovers(index, ids as string[])
+            "
+          />
+          <a-button danger type="text" @click="removeMatrixRow(index)">
+            <Icon name="i-lucide:trash-2" :size="14" />
+          </a-button>
+        </div>
       </div>
     </article>
 
@@ -298,10 +430,9 @@
     <article class="rounded-10 b-1-secondary bg-container p-14 xl:col-span-2">
       <header class="mb-12 flex flex-wrap items-center gap-8">
         <div class="min-w-0 flex-1">
-          <h2 class="m-0 text-sm text-main font-700">自动化动作</h2>
+          <h2 class="m-0 text-sm text-main font-700">全局自动化动作</h2>
           <p class="m-0 mt-2 text-xs text-secondary">
-            配置流程开始、节点完成、流程结束时触发的业务动作。配置会随 Schema
-            保存，待后端执行引擎接入后生效。
+            配置流程开始、节点完成、流程结束时触发的全局业务动作；单节点精细动作请在「流程设计」节点面板中配置
           </p>
         </div>
         <a-button @click="addAutomation">
@@ -319,10 +450,9 @@
         <div
           v-for="(action, index) in extensions.automation"
           :key="action.id"
-          class="grid gap-8 rounded-7 b-1-secondary bg-fill p-10 md:grid-cols-[minmax(0,1fr)_120px_110px_minmax(0,1fr)_80px_32px]"
+          class="grid items-center gap-8 rounded-7 b-1-secondary bg-fill p-10 md:grid-cols-[minmax(0,1fr)_120px_110px_minmax(0,1fr)_84px_32px]"
         >
           <a-input
-            size="small"
             placeholder="动作名称"
             :value="action.name"
             @update:value="
@@ -331,7 +461,6 @@
             "
           />
           <a-select
-            size="small"
             :options="automationTriggerOptions"
             :value="action.trigger"
             @change="
@@ -342,7 +471,6 @@
             "
           />
           <a-select
-            size="small"
             :options="automationTypeOptions"
             :value="action.type"
             @change="
@@ -353,7 +481,6 @@
             "
           />
           <a-input
-            size="small"
             :placeholder="
               action.type === 'webhook' ? 'Webhook URL' : '目标状态值'
             "
@@ -364,7 +491,7 @@
             "
           />
           <span
-            class="flex items-center justify-end gap-6 text-11px text-secondary"
+            class="flex items-center justify-end gap-6 text-xs text-secondary"
           >
             启用
             <a-switch
@@ -375,12 +502,7 @@
               "
             />
           </span>
-          <a-button
-            danger
-            size="small"
-            type="text"
-            @click="removeAutomation(index)"
-          >
+          <a-button danger type="text" @click="removeAutomation(index)">
             <Icon name="i-lucide:trash-2" :size="14" />
           </a-button>
         </div>
@@ -391,16 +513,21 @@
 
 <script setup lang="ts">
 import { Icon } from '@/components/icon'
+import {
+  collectNodes,
+  DEFAULT_APPROVAL_MATRIX_ROLES,
+  updateNodeTree,
+} from '@/components/approval-designer'
 import type {
   ApprovalAutomationAction,
   ApprovalAutomationTrigger,
   ApprovalAutomationType,
   ApprovalDataPermission,
   ApprovalExceptionPolicy,
-  ApprovalFormField,
+  ApprovalFieldPermission,
   ApprovalGlobalTimeoutSettings,
-  ApprovalPermissionRole,
-  ApprovalRoleFieldPermission,
+  ApprovalMatrixRow,
+  ApprovalSubformPermission,
   ApprovalUserRef,
   ApprovalWorkflowExtensions,
   ApprovalWorkflowSchema,
@@ -416,18 +543,61 @@ const emits = defineEmits<{
   'update:schema': [schema: ApprovalWorkflowSchema]
 }>()
 
-const permissionRole = shallowRef<ApprovalPermissionRole>('applicant')
-
 const extensions = computed(() => props.schema.extensions)
 
 const permissionFields = computed(() =>
-  props.schema.formFields.filter((field) => field.type !== 'divider')
+  props.schema.formFields.filter(
+    (field) => field.type !== 'divider' && field.type !== 'alert'
+  )
 )
 
-const permissionRoleOptions = [
-  { label: '申请人', value: 'applicant' },
-  { label: '审批人', value: 'approver' },
-  { label: '办理人', value: 'handler' },
+const configurableNodes = computed(() =>
+  collectNodes(props.schema.nodes).filter(
+    (node) =>
+      node.type === 'start' ||
+      node.type === 'approver' ||
+      node.type === 'handler' ||
+      node.type === 'cc'
+  )
+)
+
+const activeNodeId = shallowRef<string>('')
+
+watch(
+  configurableNodes,
+  (nodes) => {
+    if (!nodes.some((n) => n.id === activeNodeId.value)) {
+      activeNodeId.value = nodes[0]?.id ?? ''
+    }
+  },
+  { immediate: true }
+)
+
+const activeNode = computed(() =>
+  configurableNodes.value.find((node) => node.id === activeNodeId.value)
+)
+
+const nodeKindTag: Record<string, string> = {
+  start: '发起',
+  approver: '审批',
+  handler: '办理',
+  cc: '抄送',
+}
+
+const nodeSelectOptions = computed(() =>
+  configurableNodes.value.map((node) => ({
+    label: `[${nodeKindTag[node.type] ?? node.type}] ${node.title}`,
+    value: node.id,
+  }))
+)
+
+const batchModePresets: readonly {
+  label: string
+  mode: FieldPermissionMode
+}[] = [
+  { label: '全可编辑', mode: 'editable' },
+  { label: '全只读', mode: 'readonly' },
+  { label: '全隐藏', mode: 'hidden' },
 ]
 
 const fieldPermissionOptions: { label: string; value: FieldPermissionMode }[] =
@@ -436,6 +606,149 @@ const fieldPermissionOptions: { label: string; value: FieldPermissionMode }[] =
     { label: '可编辑', value: 'editable' },
     { label: '隐藏', value: 'hidden' },
   ]
+
+const DEFAULT_SUBFORM_PERM: ApprovalSubformPermission = {
+  allowAdd: true,
+  allowDelete: true,
+  requireAtLeastOne: false,
+}
+
+const resolvedPermissionRows = computed(() => {
+  const node = activeNode.value
+  const savedMap = new Map(
+    (node?.config.fieldPermissions ?? []).map((item) => [item.field, item])
+  )
+  const defaultMode: FieldPermissionMode =
+    node?.type === 'start' ? 'editable' : 'readonly'
+
+  return permissionFields.value.map((field) => {
+    const saved = savedMap.get(field.key)
+    const isSubform = field.type === 'subform'
+    const subform: ApprovalSubformPermission = saved?.subform
+      ? { ...DEFAULT_SUBFORM_PERM, ...saved.subform }
+      : { ...DEFAULT_SUBFORM_PERM }
+    const perm: ApprovalFieldPermission = saved
+      ? {
+          ...saved,
+          label: field.label,
+          ...(isSubform ? { subform } : {}),
+        }
+      : {
+          field: field.key,
+          label: field.label,
+          mode: defaultMode,
+          required: defaultMode === 'editable' ? field.required : false,
+          ...(isSubform ? { subform } : {}),
+        }
+    return { field, perm, isSubform, subform }
+  })
+})
+
+function commitActiveNodePermissions(
+  nextPermissions: ApprovalFieldPermission[]
+) {
+  const targetId = activeNode.value?.id
+  if (!targetId) return
+  emits('update:schema', {
+    ...props.schema,
+    nodes: updateNodeTree(props.schema.nodes, targetId, (node) => ({
+      ...node,
+      config: {
+        ...node.config,
+        fieldPermissions: nextPermissions,
+      },
+    })),
+  })
+}
+
+function updateNodeFieldPermission(
+  fieldKey: string,
+  patch: Partial<ApprovalFieldPermission>
+) {
+  commitActiveNodePermissions(
+    resolvedPermissionRows.value.map((entry) =>
+      entry.field.key === fieldKey ? { ...entry.perm, ...patch } : entry.perm
+    )
+  )
+}
+
+function updateSubformPermission(
+  fieldKey: string,
+  patch: Partial<ApprovalSubformPermission>
+) {
+  commitActiveNodePermissions(
+    resolvedPermissionRows.value.map((entry) =>
+      entry.field.key === fieldKey
+        ? {
+            ...entry.perm,
+            subform: { ...entry.subform, ...patch },
+          }
+        : entry.perm
+    )
+  )
+}
+
+function applyBatchNodePermission(mode: FieldPermissionMode) {
+  commitActiveNodePermissions(
+    resolvedPermissionRows.value.map((entry) => ({
+      ...entry.perm,
+      mode,
+      ...(mode !== 'editable' ? { required: false } : {}),
+    }))
+  )
+}
+
+/* ==================== 审批矩阵 ==================== */
+
+const approvalMatrix = computed<ApprovalMatrixRow[]>(
+  () => extensions.value.approvalMatrix
+)
+
+const propsUserMap = computed(
+  () => new Map(props.users.map((user) => [user.id, user]))
+)
+
+const matrixRoleOptions = computed(() => {
+  const set = new Set<string>(DEFAULT_APPROVAL_MATRIX_ROLES)
+  for (const row of approvalMatrix.value) {
+    if (row.role) set.add(row.role)
+  }
+  return Array.from(set).map((role) => ({ label: role, value: role }))
+})
+
+function addMatrixRow() {
+  const next: ApprovalMatrixRow = {
+    id: `matrix-${Date.now().toString(36)}`,
+    department: '*',
+    role: DEFAULT_APPROVAL_MATRIX_ROLES[0],
+    approvers: [],
+  }
+  patchExtensions({ approvalMatrix: [...approvalMatrix.value, next] })
+}
+
+function updateMatrixRow(index: number, patch: Partial<ApprovalMatrixRow>) {
+  patchExtensions({
+    approvalMatrix: approvalMatrix.value.map((item, idx) =>
+      idx === index ? { ...item, ...patch } : item
+    ),
+  })
+}
+
+function updateMatrixApprovers(index: number, userIds: string[]) {
+  const existingMap = new Map(
+    (approvalMatrix.value[index]?.approvers ?? []).map((u) => [u.id, u])
+  )
+  const nextApprovers = userIds
+    .map((id) => propsUserMap.value.get(id) ?? existingMap.get(id))
+    .filter((u): u is ApprovalUserRef => Boolean(u))
+  updateMatrixRow(index, { approvers: nextApprovers })
+}
+
+function removeMatrixRow(index: number) {
+  patchExtensions({
+    approvalMatrix: approvalMatrix.value.filter((_, idx) => idx !== index),
+  })
+}
 
 const channelOptions = [
   { label: '站内信', value: '站内信' },
@@ -500,12 +813,19 @@ const automationTypeOptions = [
   { label: '更新状态', value: 'status' },
 ]
 
-const userOptions = computed(() =>
-  props.users.map((user) => ({
+const userOptions = computed(() => {
+  const seen = new Map<string, ApprovalUserRef>()
+  for (const user of props.users) seen.set(user.id, user)
+  for (const row of approvalMatrix.value) {
+    for (const approver of row.approvers) {
+      if (!seen.has(approver.id)) seen.set(approver.id, approver)
+    }
+  }
+  return Array.from(seen.values()).map((user) => ({
     label: user.dept ? `${user.name} / ${user.dept}` : user.name,
     value: user.id,
   }))
-)
+})
 
 function patchExtensions(patch: Partial<ApprovalWorkflowExtensions>) {
   emits('update:schema', {
@@ -515,30 +835,6 @@ function patchExtensions(patch: Partial<ApprovalWorkflowExtensions>) {
       ...patch,
     },
   })
-}
-
-function getPermission(field: ApprovalFormField): ApprovalRoleFieldPermission {
-  return (
-    extensions.value.roleFieldPermissions.find(
-      (item) => item.role === permissionRole.value && item.field === field.key
-    ) ?? {
-      role: permissionRole.value,
-      field: field.key,
-      mode: field.required ? 'readonly' : 'editable',
-      required: field.required,
-    }
-  )
-}
-
-function updatePermission(
-  field: ApprovalFormField,
-  patch: Partial<ApprovalRoleFieldPermission>
-) {
-  const next = extensions.value.roleFieldPermissions.filter(
-    (item) => !(item.role === permissionRole.value && item.field === field.key)
-  )
-  next.push({ ...getPermission(field), ...patch })
-  patchExtensions({ roleFieldPermissions: next })
 }
 
 function patchNotifications(

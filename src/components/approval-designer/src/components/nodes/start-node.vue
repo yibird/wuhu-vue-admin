@@ -14,10 +14,15 @@ import type { ApprovalNodeViewProps } from './types'
 
 const props = defineProps<ApprovalNodeViewProps>()
 
-const summaryItems = computed(() => [
-  `${props.node.config.formRequiredFields.length} 个必填字段`,
-  props.node.config.fieldPermissions.some((field) => field.mode === 'hidden')
-    ? '包含隐藏字段'
-    : '字段可见',
-])
+const summaryItems = computed(() => {
+  const requiredCount = props.node.config.fieldPermissions.filter(
+    (field) => field.required
+  ).length
+  return [
+    `${requiredCount} 个必填字段`,
+    props.node.config.fieldPermissions.some((field) => field.mode === 'hidden')
+      ? '包含隐藏字段'
+      : '字段可见',
+  ]
+})
 </script>

@@ -1,10 +1,13 @@
 <template>
-  <div class="flex flex-col gap-12 pt-8">
-    <div class="flex items-center justify-center">
-      <a-button type="primary" ghost @click="emits('add-rule', selectedNodeId)">
-        + 新增规则
-      </a-button>
-    </div>
+  <div class="flex flex-col gap-10">
+    <a-button
+      block
+      type="primary"
+      ghost
+      @click="emits('add-rule', selectedNodeId)"
+    >
+      + 新增联动规则
+    </a-button>
 
     <div
       v-if="rules.length > 0 && selectedNodeId"

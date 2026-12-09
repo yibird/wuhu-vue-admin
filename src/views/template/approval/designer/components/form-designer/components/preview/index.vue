@@ -51,7 +51,17 @@
             重置
           </a-button>
           <a-button
-            v-if="
+            v-if="device === 'print'"
+            type="primary"
+            @click="handlePrintSheet"
+          >
+            <template #icon>
+              <Icon name="i-lucide:printer" :size="14" />
+            </template>
+            打印 / 导出 PDF
+          </a-button>
+          <a-button
+            v-else-if="
               formSchema.fields.length > 0 &&
               !formSchema.config.showSubmitButton
             "
@@ -68,13 +78,29 @@
 
       <!-- 预览画布 + 可选 JSON 数据侧栏 -->
       <div
-        class="grid h-[70vh] min-h-420 grid-rows-[minmax(0,1fr)] gap-12 overflow-hidden"
-        :class="showPayload ? 'grid-cols-[minmax(0,1fr)_280px]' : 'grid-cols-1'"
+        class="grid h-[80vh] min-h-520 grid-rows-[minmax(0,1fr)] gap-12 overflow-hidden"
+        :class="showPayload ? 'grid-cols-[minmax(0,1fr)_360px]' : 'grid-cols-1'"
       >
         <div
-          class="preview-canvas-viewport min-h-0 flex items-center justify-center overflow-hidden rounded-8 b-1-secondary p-18"
+          class="preview-canvas-viewport min-h-0 flex justify-center rounded-8 b-1-secondary p-18"
+          :class="
+            device === 'print'
+              ? 'items-start overflow-y-auto'
+              : 'items-center overflow-hidden'
+          "
         >
+          <PrintSheet
+            v-if="device === 'print'"
+            ref="printSheetRef"
+            :form-schema="formSchema"
+            :form-title="formTitle"
+            :form-data="formData"
+            :serial-number="serialNumberPreview"
+            :workflow-nodes="workflowNodes"
+          />
+
           <div
+            v-else
             class="mx-auto h-full min-h-0 w-full flex flex-col transition-[max-width] duration-200"
             :class="device === 'desktop' ? 'justify-start' : 'justify-center'"
             :style="{ maxWidth: previewMaxWidth }"
@@ -83,9 +109,26 @@
               :mode="device"
               :title="formTitle"
               :body-class="previewBodyClass"
+              :grow-height="device === 'desktop'"
               scrollable-screen
-              :max-height-class="device === 'desktop' ? '' : 'max-h-660'"
+              :max-height-class="
+                device === 'desktop'
+                  ? ''
+                  : device === 'mobile'
+                    ? 'max-h-760'
+                    : 'max-h-full'
+              "
             >
+              <div
+                v-if="serialNumberPreview"
+                class="mb-14 flex items-center justify-between gap-8 rounded-6 b-1-secondary bg-fill/55 px-12 py-7 text-12px"
+              >
+                <span class="text-secondary">自动单据编号</span>
+                <strong class="font-mono text-13px text-primary">
+                  {{ serialNumberPreview }}
+                </strong>
+              </div>
+
               <a-empty
                 v-if="formSchema.fields.length === 0"
                 description="当前表单暂无组件"
@@ -202,12 +245,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { message } from 'antdv-next'
 import { cloneDeep } from 'es-toolkit'
 import { Icon } from '@/components/icon'
+import { formatSerialNumberPreview } from '@/components/approval-designer'
 import type {
   ApprovalFormSchema,
+  ApprovalNode,
   FormNodeSchema,
 } from '@/components/approval-designer'
 import { computeFormulas } from '../../formula'
@@ -219,18 +264,23 @@ import {
 } from '../../schema'
 import DeviceFrame from '../device-frame.vue'
 import PreviewNode from './preview-node.vue'
+import PrintSheet from './print-sheet.vue'
 
 const props = withDefaults(
   defineProps<{
     formSchema: ApprovalFormSchema
     formTitle?: string
+    workflowNodes?: readonly ApprovalNode[]
   }>(),
-  { formTitle: '审批表单预览' }
+  { formTitle: '审批表单预览', workflowNodes: () => [] }
 )
 
 const open = defineModel<boolean>('open', { required: true })
 
-const device = shallowRef<'desktop' | 'tablet' | 'mobile'>('desktop')
+const device = shallowRef<'desktop' | 'tablet' | 'mobile' | 'print'>('desktop')
+const printSheetRef = useTemplateRef<{ printSheet?: () => void }>(
+  'printSheetRef'
+)
 const showPayload = shallowRef(false)
 const formData = reactive<Record<string, unknown>>({})
 const fieldErrors = reactive<Record<string, string>>({})
@@ -241,15 +291,28 @@ const deviceOptions = [
   { label: '桌面端', value: 'desktop' },
   { label: '平板', value: 'tablet' },
   { label: '移动端', value: 'mobile' },
+  { label: '打印单据', value: 'print' },
 ]
 
-const modalWidth = computed(() => (showPayload.value ? 1120 : 940))
+const serialNumberPreview = computed(() =>
+  props.formSchema.config.serialNumber.enabled
+    ? formatSerialNumberPreview(props.formSchema.config.serialNumber, 1)
+    : ''
+)
+
+function handlePrintSheet() {
+  printSheetRef.value?.printSheet?.()
+}
+
+const modalWidth = computed(() =>
+  showPayload.value ? 'min(1680px, 96vw)' : 'min(1440px, 94vw)'
+)
 const previewMaxWidth = computed(() =>
   device.value === 'mobile'
-    ? '396px'
+    ? '400px'
     : device.value === 'tablet'
-      ? '744px'
-      : '860px'
+      ? '900px'
+      : '1320px'
 )
 const previewBodyClass = computed(() =>
   device.value === 'mobile'

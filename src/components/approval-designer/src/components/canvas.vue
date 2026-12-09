@@ -21,6 +21,20 @@
       </div>
       <div class="hidden items-center gap-7 text-11px text-secondary xl:flex">
         <div
+          v-if="simulatedCount > 0"
+          class="mr-4 flex items-center gap-6 rounded-7 b-1-success/35 bg-success/10 px-8 py-4 text-success"
+        >
+          <Icon name="i-lucide:route" :size="13" />
+          <span>仿真路径已高亮 {{ simulatedCount }} 个节点</span>
+          <button
+            type="button"
+            class="cursor-pointer border-0 bg-transparent p-0 text-11px text-success underline"
+            @click="emits('clearSimulation')"
+          >
+            清除
+          </button>
+        </div>
+        <div
           v-if="activeSelectedCount > 1"
           class="mr-4 flex items-center gap-6 rounded-7 b-1-primary/25 bg-primary/8 px-7 py-4 text-primary"
         >
@@ -99,6 +113,8 @@
             :node="node"
             :readonly="readonly"
             :selected-ids="activeSelectedIds"
+            :simulated-branch-ids="simulatedBranchIds"
+            :simulated-node-status-map="simulatedNodeStatusMap"
             @add-after="(id, type) => emits('addAfter', id, type)"
             @duplicate="emits('duplicate', $event)"
             @move-node="(id, offset) => emits('moveNode', id, offset)"
@@ -131,6 +147,7 @@ import NodeCard from './node-card.vue'
 import type {
   ApprovalNode,
   ApprovalNodeType,
+  ApprovalSimulationStep,
   ApprovalWorkflowSettings,
 } from '../types'
 
@@ -140,12 +157,22 @@ const props = withDefaults(
     selectedIds: readonly string[]
     settings: ApprovalWorkflowSettings
     readonly?: boolean
+    simulatedNodeStatusMap?: ReadonlyMap<
+      string,
+      ApprovalSimulationStep['status']
+    >
+    simulatedBranchIds?: ReadonlySet<string>
   }>(),
-  { readonly: false }
+  {
+    readonly: false,
+    simulatedNodeStatusMap: () => new Map(),
+    simulatedBranchIds: () => new Set(),
+  }
 )
 
 const emits = defineEmits<{
   addAfter: [id: string, type: ApprovalNodeType]
+  clearSimulation: []
   duplicate: [id: string]
   duplicateSelected: []
   moveNode: [id: string, offset: -1 | 1]
@@ -154,6 +181,8 @@ const emits = defineEmits<{
   select: [id: string]
   selectMany: [ids: string[]]
 }>()
+
+const simulatedCount = computed(() => props.simulatedNodeStatusMap.size)
 
 const canvasRef = useTemplateRef<HTMLElement>('canvas')
 const canvasScrollbarRef = useTemplateRef<HTMLElement>('canvasScrollbar')

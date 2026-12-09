@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-0 flex-1 overflow-y-auto p-10 flex flex-col gap-4">
+  <div class="flex flex-col gap-10">
     <CollapsibleGroup title="排版与外观" icon="i-lucide:layout-template">
       <div class="inspector-field">
         <span class="inspector-label">标签布局方式</span>
@@ -114,6 +114,98 @@
       </div>
     </CollapsibleGroup>
 
+    <CollapsibleGroup title="单据编号规则" icon="i-lucide:hash">
+      <div class="inspector-switch-row">
+        <span>启用自动单据编号</span>
+        <a-switch
+          :checked="serialConfig.enabled"
+          @update:checked="(c: boolean) => updateSerialNumber({ enabled: c })"
+        />
+      </div>
+
+      <template v-if="serialConfig.enabled">
+        <div
+          class="flex items-center justify-between gap-8 rounded-6 primary-tinted px-10 py-7 text-12px"
+        >
+          <span class="text-secondary">编号预览</span>
+          <strong class="font-mono text-13px text-primary">
+            {{ serialPreview }}
+          </strong>
+        </div>
+
+        <div class="grid grid-cols-2 gap-8">
+          <label class="inspector-field">
+            <span class="inspector-label">固定前缀</span>
+            <a-input
+              :value="serialConfig.prefix"
+              :maxlength="12"
+              placeholder="如 BX / CG"
+              @update:value="
+                (v: string) =>
+                  updateSerialNumber({ prefix: String(v) }, 'serialPrefix')
+              "
+            />
+          </label>
+          <div class="inspector-field">
+            <span class="inspector-label">分隔符</span>
+            <a-select
+              :options="separatorOptions"
+              :value="serialConfig.separator"
+              @change="
+                (v: unknown) =>
+                  updateSerialNumber({
+                    separator: v as FormSerialNumberConfig['separator'],
+                  })
+              "
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-8">
+          <div class="inspector-field">
+            <span class="inspector-label">日期段格式</span>
+            <a-select
+              :options="dateFormatOptions"
+              :value="serialConfig.dateFormat"
+              @change="
+                (v: unknown) =>
+                  updateSerialNumber({
+                    dateFormat: v as FormSerialNumberConfig['dateFormat'],
+                  })
+              "
+            />
+          </div>
+          <label class="inspector-field">
+            <span class="inspector-label">流水号位数</span>
+            <a-input-number
+              class="w-full"
+              :min="3"
+              :max="8"
+              :value="serialConfig.digits"
+              @update:value="
+                (v: number | null) => updateSerialNumber({ digits: v ?? 4 })
+              "
+            />
+          </label>
+        </div>
+
+        <div class="inspector-field">
+          <span class="inspector-label">流水重置周期</span>
+          <a-segmented
+            block
+            :options="resetCycleOptions"
+            :value="serialConfig.resetCycle"
+            @change="
+              (v: unknown) =>
+                updateSerialNumber({
+                  resetCycle: v as FormSerialNumberConfig['resetCycle'],
+                })
+            "
+          />
+        </div>
+      </template>
+    </CollapsibleGroup>
+
     <CollapsibleGroup title="提交按钮" icon="i-lucide:send-horizontal">
       <div class="inspector-switch-row">
         <span>显示提交按钮</span>
@@ -179,6 +271,31 @@
       </template>
     </CollapsibleGroup>
 
+    <!-- 条件联动规则 -->
+    <CollapsibleGroup
+      ref="linkageGroupRef"
+      title="条件联动"
+      icon="i-lucide:git-branch"
+      :default-expanded="rules.length > 0"
+    >
+      <template v-if="rules.length > 0" #extra>
+        <a-tag color="blue" class="ml-auto mr-4!">
+          {{ rules.length }} 条
+        </a-tag>
+      </template>
+
+      <LinkageRulesTab
+        :all-nodes="allNodes"
+        :data-nodes="dataNodes"
+        :rules="rules"
+        @add-rule="emits('add-rule', $event)"
+        @update-rule="
+          (ruleId, updater, key) => emits('update-rule', ruleId, updater, key)
+        "
+        @remove-rule="emits('remove-rule', $event)"
+      />
+    </CollapsibleGroup>
+
     <!-- 表单校验体检 -->
     <CollapsibleGroup title="表单体检" icon="i-lucide:clipboard-check">
       <template #extra>
@@ -224,13 +341,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { formatSerialNumberPreview } from '@/components/approval-designer'
 import type {
   FormGridSpan,
   FormLayoutConfig,
+  FormLinkageRule,
+  FormNodeSchema,
+  FormSerialNumberConfig,
 } from '@/components/approval-designer'
 import type { FormSchemaValidationIssue } from '../../schema'
 import CollapsibleGroup from './collapsible-group.vue'
+import LinkageRulesTab from './linkage-rules-tab.vue'
 
 const props = defineProps<{
   /**
@@ -241,20 +363,40 @@ const props = defineProps<{
    * @desc 全表校验诊断问题列表
    */
   validationIssues: readonly FormSchemaValidationIssue[]
+  /**
+   * @desc 全量节点列表（供联动动作选择目标）
+   */
+  allNodes: readonly FormNodeSchema[]
+  /**
+   * @desc 顶层数据字段列表（供联动条件选择字段）
+   */
+  dataNodes: readonly FormNodeSchema[]
+  /**
+   * @desc 表单条件联动规则列表
+   */
+  rules: readonly FormLinkageRule[]
 }>()
 
 const emits = defineEmits<{
   'select-node': [id: string | null]
-  'open-rules': []
   'update-config': [patch: Partial<FormLayoutConfig>, coalesceKey?: string]
   'apply-uniform-span': [span: FormGridSpan]
+  'add-rule': [targetId?: string]
+  'update-rule': [
+    ruleId: string,
+    updater: (rule: FormLinkageRule) => FormLinkageRule,
+    coalesceKey?: string,
+  ]
+  'remove-rule': [ruleId: string]
 }>()
+
+const linkageGroupRef = ref<InstanceType<typeof CollapsibleGroup>>()
 
 function handleIssueClick(issue: FormSchemaValidationIssue) {
   if (issue.nodeId) {
     emits('select-node', issue.nodeId)
   } else if (issue.ruleId) {
-    emits('open-rules')
+    linkageGroupRef.value?.expandAndScroll()
   }
 }
 
@@ -290,6 +432,50 @@ const submitAlignOptions = [
 const errorCount = computed(
   () => props.validationIssues.filter((i) => i.level === 'error').length
 )
+
+const serialConfig = computed<FormSerialNumberConfig>(
+  () => props.formConfig.serialNumber
+)
+
+const serialPreview = computed(() =>
+  formatSerialNumberPreview(serialConfig.value, 1)
+)
+
+const dateFormatOptions = [
+  { label: '年月 (YYYYMM)', value: 'YYYYMM' },
+  { label: '年月日 (YYYYMMDD)', value: 'YYYYMMDD' },
+  { label: '年份 (YYYY)', value: 'YYYY' },
+  { label: '不带日期', value: 'none' },
+]
+
+const separatorOptions = [
+  { label: '短横线 (-)', value: '-' },
+  { label: '斜杠 (/)', value: '/' },
+  { label: '无分隔符', value: '' },
+]
+
+const resetCycleOptions = [
+  { label: '按月', value: 'monthly' },
+  { label: '按年', value: 'yearly' },
+  { label: '按日', value: 'daily' },
+  { label: '不重置', value: 'never' },
+]
+
+function updateSerialNumber(
+  patch: Partial<FormSerialNumberConfig>,
+  coalesceKey?: string
+) {
+  emits(
+    'update-config',
+    {
+      serialNumber: {
+        ...serialConfig.value,
+        ...patch,
+      },
+    },
+    coalesceKey
+  )
+}
 </script>
 
 <style scoped>
@@ -300,7 +486,8 @@ const errorCount = computed(
 }
 
 .inspector-label {
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 500;
   color: rgb(var(--w-text-secondary));
 }
 

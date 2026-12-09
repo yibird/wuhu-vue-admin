@@ -12,6 +12,10 @@
       <a-tag :color="errors.length ? 'error' : 'success'">
         {{ errors.length ? `${errors.length} 个问题` : '校验通过' }}
       </a-tag>
+      <a-button @click="openSimulator">
+        <template #icon><Icon name="i-lucide:play" /></template>
+        路径仿真
+      </a-button>
       <a-button @click="previewOpen = true">
         <template #icon><Icon name="i-lucide:eye" /></template>
         流程预览
@@ -32,6 +36,7 @@
 
     <div class="min-h-0 flex-1 overflow-hidden">
       <ApprovalDesigner
+        ref="designerRef"
         v-model="schemaModel"
         embedded
         :initial-selected-node-id="'approver'"
@@ -83,10 +88,10 @@ import { Icon } from '@/components/icon'
 import {
   ApprovalDesigner,
   collectNodes,
+  formatBranchSummary,
   validateApprovalWorkflow,
 } from '@/components/approval-designer'
 import type {
-  ApprovalBranch,
   ApprovalNode,
   ApprovalTemplateItem,
   ApprovalUserRef,
@@ -104,6 +109,13 @@ const emits = defineEmits<{
 }>()
 
 const previewOpen = shallowRef(false)
+const designerRef = useTemplateRef<{ openSimulator?: () => void }>(
+  'designerRef'
+)
+
+function openSimulator() {
+  designerRef.value?.openSimulator?.()
+}
 
 const schemaModel = computed({
   get: () => props.schema,
@@ -126,13 +138,6 @@ interface PreviewItem {
   icon: string
   detail?: string
   depth: number
-}
-
-function getBranchDetail(branch: ApprovalBranch) {
-  if (!branch.rules.length) return '默认分支'
-  return branch.rules
-    .map((rule) => `${rule.label} ${rule.operator} ${rule.value}`)
-    .join(' 或 ')
 }
 
 function getNodeDetail(node: ApprovalNode) {
@@ -161,7 +166,7 @@ const previewItems = computed(() => {
           kind: 'branch',
           kindLabel: '条件分支',
           icon: 'i-lucide:git-branch',
-          detail: getBranchDetail(branch),
+          detail: formatBranchSummary(branch),
           depth: depth + 1,
         })
         walk(branch.nodes, depth + 2)

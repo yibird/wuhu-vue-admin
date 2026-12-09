@@ -1,16 +1,157 @@
+import dayjs from 'dayjs'
 import type {
   ApprovalAssigneeConfig,
+  ApprovalAssigneeMode,
+  ApprovalAssigneeRule,
   ApprovalFieldPermission,
   ApprovalFormField,
   ApprovalFormSchema,
+  ApprovalMatrixRow,
   ApprovalNode,
   ApprovalNodeConfig,
+  ApprovalNodeRoutingPolicy,
   ApprovalNodeType,
   ApprovalPaletteItem,
   ApprovalTimeoutRule,
   ApprovalWorkflowExtensions,
   ApprovalWorkflowSchema,
+  FormSerialNumberConfig,
 } from './types'
+
+/**
+ * 流程条件分支内置发起人系统字段（泛微 OA 风格：支持按发起人/部门/角色分流）
+ */
+export const SYSTEM_CONDITION_FIELDS = [
+  { key: '__initiator__', label: '发起人（系统）' },
+  { key: '__initiatorDept__', label: '发起人部门（系统）' },
+  { key: '__initiatorRole__', label: '发起人角色（系统）' },
+] as const
+
+export const SYSTEM_CONDITION_FIELD_KEYS = new Set<string>(
+  SYSTEM_CONDITION_FIELDS.map((item) => item.key)
+)
+
+/**
+ * 内置审批矩阵角色清单
+ */
+export const DEFAULT_APPROVAL_MATRIX_ROLES = [
+  '部门负责人',
+  '财务初审',
+  '财务总监',
+  '法务复核',
+  '分管副总',
+  '人事专员',
+] as const
+
+/**
+ * 创建单条选人规则默认值
+ */
+export function createAssigneeRule(
+  mode: ApprovalAssigneeMode = 'initiatorSelect',
+  patch?: Partial<Omit<ApprovalAssigneeRule, 'mode'>>
+): ApprovalAssigneeRule {
+  return {
+    id: `assignee-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    mode,
+    users: [],
+    roles: [],
+    formField: '',
+    supervisorLevel: 1,
+    matrixRole: DEFAULT_APPROVAL_MATRIX_ROLES[1],
+    matrixDeptField: '__initiatorDept__',
+    ...patch,
+  }
+}
+
+/**
+ * 创建默认单据编号规则
+ */
+export function createDefaultSerialNumberConfig(): FormSerialNumberConfig {
+  return {
+    enabled: false,
+    prefix: 'APV',
+    dateFormat: 'YYYYMM',
+    digits: 4,
+    resetCycle: 'monthly',
+    separator: '-',
+  }
+}
+
+/**
+ * 根据单据编号规则生成实时预览示例
+ */
+export function formatSerialNumberPreview(
+  config: FormSerialNumberConfig,
+  sequence = 1,
+  now = new Date()
+): string {
+  const parts: string[] = []
+  const prefix = config.prefix.trim().toUpperCase()
+  if (prefix) parts.push(prefix)
+  if (config.dateFormat !== 'none') {
+    parts.push(dayjs(now).format(config.dateFormat))
+  }
+  const digits = Math.max(3, Math.min(8, Math.round(config.digits || 4)))
+  parts.push(String(sequence).padStart(digits, '0'))
+  return parts.join(config.separator)
+}
+
+/**
+ * 创建节点精细化流转策略默认值
+ */
+export function createDefaultNodeRoutingPolicy(): ApprovalNodeRoutingPolicy {
+  return {
+    rollbackTarget: 'previous',
+    rollbackResubmitMode: 'stepByStep',
+    addSignModes: ['before', 'after', 'consult'],
+    revokePolicy: 'beforeRead',
+    commentRequiredOnApprove: false,
+    commentRequiredOnReject: true,
+    quickComments: ['同意', '请补充附件后重新提交', '已阅，按制度执行'],
+  }
+}
+
+/**
+ * 创建默认企业审批矩阵（部门 × 矩阵角色 → 审批人）
+ */
+export function createDefaultApprovalMatrix(): ApprovalMatrixRow[] {
+  return [
+    {
+      id: 'matrix-sales-fin',
+      department: '销售一部',
+      role: '财务初审',
+      approvers: [{ id: 'matrix-u-1', name: '王芳', dept: '财务部' }],
+    },
+    {
+      id: 'matrix-sales-vp',
+      department: '销售一部',
+      role: '分管副总',
+      approvers: [{ id: 'matrix-u-2', name: '李明', dept: '总经办' }],
+    },
+    {
+      id: 'matrix-rd-lead',
+      department: '研发部',
+      role: '部门负责人',
+      approvers: [{ id: 'matrix-u-3', name: '陈涛', dept: '研发部' }],
+    },
+    {
+      id: 'matrix-default-fin',
+      department: '*',
+      role: '财务初审',
+      approvers: [{ id: 'matrix-u-1', name: '王芳', dept: '财务部' }],
+    },
+    {
+      id: 'matrix-default-legal',
+      department: '*',
+      role: '法务复核',
+      approvers: [{ id: 'matrix-u-4', name: '周宁', dept: '法务部' }],
+    },
+  ]
+}
+
+/** 审批流 Schema 协议标识（v2） */
+export const WORKFLOW_SCHEMA_URI =
+  'https://wuhu.dev/schemas/approval-workflow/v2.json'
 
 /** 表单 Schema 协议标识 */
 export const FORM_SCHEMA_URI = 'https://wuhu.dev/schemas/approval-form/v2.json'
@@ -50,6 +191,7 @@ export function createDefaultApprovalFormSchema(): ApprovalFormSchema {
       gutter: 16,
       colon: true,
       submitText: '提交审批',
+      serialNumber: createDefaultSerialNumberConfig(),
     },
     fields: [
       {
@@ -147,18 +289,16 @@ const defaultFieldPermissions: ApprovalFieldPermission[] =
     field: field.key,
     label: field.label,
     mode: field.required ? 'readonly' : 'editable',
+    required: field.required,
   }))
 
-const defaultAssignee: ApprovalAssigneeConfig = {
-  mode: 'initiatorSelect',
-  users: [],
-  roles: [],
-  supervisorLevel: 1,
+const defaultAssigneeBase: Omit<ApprovalAssigneeConfig, 'rules'> = {
   multiMode: 'sequential',
   percent: 100,
   emptyStrategy: 'admin',
   allowSelfApproval: false,
   deduplicate: true,
+  skipAdjacentSameApprover: false,
 }
 
 const defaultTimeout: ApprovalTimeoutRule = {
@@ -237,29 +377,25 @@ export const approvalPalette: ApprovalPaletteItem[] = [
 export function createNodeConfig(type: ApprovalNodeType): ApprovalNodeConfig {
   return {
     assignee: {
-      ...defaultAssignee,
-      mode: type === 'cc' ? 'user' : defaultAssignee.mode,
-      users: [],
-      roles: [],
+      ...defaultAssigneeBase,
+      rules: [createAssigneeRule(type === 'cc' ? 'user' : 'initiatorSelect')],
     },
     actions:
       type === 'cc'
         ? ['comment']
         : ['agree', 'reject', 'transfer', 'addSigner', 'rollback', 'comment'],
-    conditionRules: [],
     fieldPermissions: defaultFieldPermissions.map((item) => ({ ...item })),
     timeout: {
       ...defaultTimeout,
       escalateTo: [],
     },
     ccUsers: [],
-    formRequiredFields: approvalFormFields
-      .filter((field) => field.required)
-      .map((field) => field.key),
     messageTemplate: '您有一条审批任务待处理：${workflowName}',
     webhookUrl: '',
     subProcessId: '',
     script: 'return { approved: true }',
+    routing: createDefaultNodeRoutingPolicy(),
+    nodeActions: [],
   }
 }
 
@@ -299,12 +435,6 @@ export function createApprovalNode(
  */
 export function createDefaultApprovalExtensions(): ApprovalWorkflowExtensions {
   return {
-    roleFieldPermissions: approvalFormFields.map((field) => ({
-      role: 'applicant',
-      field: field.key,
-      mode: field.required ? 'readonly' : 'editable',
-      required: field.required,
-    })),
     notifications: {
       channels: ['站内信'],
       onSubmit: true,
@@ -337,6 +467,7 @@ export function createDefaultApprovalExtensions(): ApprovalWorkflowExtensions {
       adminUserIds: [],
     },
     automation: [],
+    approvalMatrix: createDefaultApprovalMatrix(),
   }
 }
 
@@ -346,7 +477,7 @@ export function createDefaultApprovalExtensions(): ApprovalWorkflowExtensions {
  */
 export function createEmptyApprovalSchema(): ApprovalWorkflowSchema {
   return {
-    $schema: 'https://wuhu.dev/schemas/approval-workflow/v1.json',
+    $schema: WORKFLOW_SCHEMA_URI,
     settings: {
       id: '',
       name: '未命名审批流',

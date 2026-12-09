@@ -1,8 +1,8 @@
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-10">
     <div
       v-if="nodeIssues.length > 0"
-      class="my-8 rounded-7 b-1-error/30 bg-error/6 px-10 py-8 text-12px text-error"
+      class="rounded-8 b-1-error/30 bg-error/6 px-10 py-8 text-12px text-error"
     >
       <div v-for="issue in nodeIssues" :key="issue.id" class="leading-18px">
         • {{ issue.title }}
@@ -502,6 +502,36 @@
         </label>
       </template>
     </CollapsibleGroup>
+
+    <!-- 分组 5：条件联动 -->
+    <CollapsibleGroup
+      title="条件联动"
+      icon="i-lucide:git-branch"
+      :default-expanded="relatedRuleCount > 0"
+    >
+      <template v-if="rules.length > 0" #extra>
+        <a-tag color="blue" class="ml-auto mr-4!">
+          {{
+            relatedRuleCount > 0
+              ? `${relatedRuleCount} 条关联`
+              : `${rules.length} 条`
+          }}
+        </a-tag>
+      </template>
+
+      <LinkageRulesTab
+        :selected-node-id="node.id"
+        :selected-node-name="node.name"
+        :all-nodes="allNodes"
+        :data-nodes="dataNodes"
+        :rules="rules"
+        @add-rule="emits('add-rule', $event)"
+        @update-rule="
+          (ruleId, updater, key) => emits('update-rule', ruleId, updater, key)
+        "
+        @remove-rule="emits('remove-rule', $event)"
+      />
+    </CollapsibleGroup>
   </div>
 </template>
 
@@ -513,6 +543,7 @@ import type {
   FormFieldState,
   FormFieldValidation,
   FormGridSpan,
+  FormLinkageRule,
   FormNodeLayout,
   FormNodeSchema,
   FormOptionItem,
@@ -524,6 +555,7 @@ import type { FieldWidgetDefinition } from '../../widgets'
 import { normalizeOptions, sanitizeFieldName } from '../../schema'
 import type { FormSchemaValidationIssue } from '../../schema'
 import CollapsibleGroup from './collapsible-group.vue'
+import LinkageRulesTab from './linkage-rules-tab.vue'
 import OptionsEditor from './options-editor.vue'
 
 const props = withDefaults(
@@ -545,6 +577,18 @@ const props = withDefaults(
      */
     nodeIssues: readonly FormSchemaValidationIssue[]
     /**
+     * @desc 全量节点列表（供条件联动选择动作目标）
+     */
+    allNodes: readonly FormNodeSchema[]
+    /**
+     * @desc 顶层数据字段列表（供条件联动选择监听字段）
+     */
+    dataNodes: readonly FormNodeSchema[]
+    /**
+     * @desc 表单联动规则列表
+     */
+    rules: readonly FormLinkageRule[]
+    /**
      * @desc 当前节点是否位于明细子表内
      */
     inSubform?: boolean
@@ -558,7 +602,24 @@ const emits = defineEmits<{
     updater: (node: FormNodeSchema) => FormNodeSchema,
     coalesceKey?: string,
   ]
+  'add-rule': [targetId?: string]
+  'update-rule': [
+    ruleId: string,
+    updater: (rule: FormLinkageRule) => FormLinkageRule,
+    coalesceKey?: string,
+  ]
+  'remove-rule': [ruleId: string]
 }>()
+
+const relatedRuleCount = computed(
+  () =>
+    props.rules.filter(
+      (rule) =>
+        rule.actions.some((act) => act.targetId === props.node.id) ||
+        (Boolean(props.node.name) &&
+          rule.when.conditions.some((cond) => cond.field === props.node.name))
+    ).length
+)
 
 const QUICK_SPAN_PRESETS: readonly { label: string; span: FormGridSpan }[] = [
   { label: '1/4', span: 6 },
@@ -747,7 +808,8 @@ function patchValidation(
 }
 
 .inspector-label {
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 500;
   color: rgb(var(--w-text-secondary));
 }
 

@@ -11,10 +11,10 @@
 <script setup lang="ts">
 import BaseNode from './base-node.vue'
 import {
-  assigneeModeText,
   formatActionCount,
+  formatAssigneeDetail,
+  formatPrimaryAssigneeMode,
   formatTimeout,
-  formatUsers,
 } from './node-formatters'
 import type { ApprovalNodeViewProps } from './types'
 
@@ -22,12 +22,12 @@ const props = defineProps<ApprovalNodeViewProps>()
 
 const summaryItems = computed(() => [
   '业务办理',
-  assigneeModeText[props.node.config.assignee.mode],
+  formatPrimaryAssigneeMode(props.node),
   formatTimeout(props.node),
 ])
 
 const detailItems = computed(() => [
-  formatUsers(props.node.config.assignee.users),
+  formatAssigneeDetail(props.node),
   formatActionCount(props.node),
 ])
 </script>

@@ -404,3 +404,122 @@ export interface ApprovalMonitorSummary {
    */
   averageDurationMs: number
 }
+
+/**
+ * 管理员流程干预动作类型
+ */
+export type ApprovalInterventionAction =
+  | 'reassign'
+  | 'jump'
+  | 'forceApprove'
+  | 'terminate'
+
+/**
+ * 管理员流程干预请求参数
+ */
+export interface ApprovalInterventionReq {
+  /**
+   * @desc 审批实例 id
+   */
+  instanceId: string
+  /**
+   * @desc 干预动作类型
+   */
+  action: ApprovalInterventionAction
+  /**
+   * @desc 目标处理人名称（reassign 时必填）
+   */
+  targetApproverName?: string
+  /**
+   * @desc 目标节点名称（jump 时必填）
+   */
+  targetNodeName?: string
+  /**
+   * @desc 干预原因（写入流转审计记录）
+   */
+  reason: string
+  /**
+   * @desc 干预操作人名称
+   */
+  operatorName?: string
+}
+
+/**
+ * 流程代理（出差委托）记录
+ */
+export interface ApprovalDelegationResp {
+  /**
+   * @desc 代理规则 id
+   */
+  id: string
+  /**
+   * @desc 委托人名称
+   */
+  delegatorName: string
+  /**
+   * @desc 代理人名称
+   */
+  delegateeName: string
+  /**
+   * @desc 代理范围（'all' 表示全部审批流，否则为指定审批流 id）
+   */
+  definitionId: string
+  /**
+   * @desc 代理范围展示名称
+   */
+  definitionName: string
+  /**
+   * @desc 生效开始日期（YYYY-MM-DD）
+   */
+  startDate: string
+  /**
+   * @desc 生效结束日期（YYYY-MM-DD）
+   */
+  endDate: string
+  /**
+   * @desc 委托原因
+   */
+  reason?: string
+  /**
+   * @desc 是否启用
+   */
+  enabled: boolean
+  /**
+   * @desc 创建时间
+   */
+  createdAt: string
+}
+
+/**
+ * 新建流程代理请求参数
+ */
+export interface CreateApprovalDelegationReq {
+  /**
+   * @desc 委托人名称
+   */
+  delegatorName: string
+  /**
+   * @desc 代理人名称
+   */
+  delegateeName: string
+  /**
+   * @desc 代理范围（'all' 或审批流 id）
+   */
+  definitionId: string
+  /**
+   * @desc 代理范围展示名称
+   */
+  definitionName: string
+  /**
+   * @desc 生效开始日期
+   */
+  startDate: string
+  /**
+   * @desc 生效结束日期
+   */
+  endDate: string
+  /**
+   * @desc 委托原因
+   */
+  reason?: string
+}

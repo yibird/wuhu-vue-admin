@@ -20,6 +20,7 @@ export type ApprovalAssigneeMode =
   | 'user'
   | 'formUser'
   | 'continuousSupervisor'
+  | 'matrix'
 
 export type ApprovalMultiMode =
   | 'sequential'
@@ -37,6 +38,10 @@ export type ConditionOperator =
   | 'lte'
   | 'contains'
   | 'between'
+  | 'in'
+  | 'notIn'
+  | 'empty'
+  | 'notEmpty'
 export type ApprovalActionKey =
   | 'agree'
   | 'reject'
@@ -46,6 +51,86 @@ export type ApprovalActionKey =
   | 'comment'
 export type ApprovalValidationLevel = 'error' | 'warning' | 'success'
 export type ApprovalPublishState = 'draft' | 'testing' | 'published'
+
+/**
+ * 退回目标策略
+ */
+export type ApprovalRollbackTarget = 'start' | 'previous' | 'any'
+
+/**
+ * 退回重新提交后的流转方式
+ */
+export type ApprovalRollbackResubmitMode = 'stepByStep' | 'directToRejector'
+
+/**
+ * 加签细分模式（前加签 / 后加签 / 意见征询）
+ */
+export type ApprovalAddSignMode = 'before' | 'after' | 'consult'
+
+/**
+ * 节点撤回条件策略
+ */
+export type ApprovalRevokePolicy = 'none' | 'beforeRead' | 'beforeSubmit'
+
+/**
+ * 审批节点精细化流转与批示策略
+ */
+export interface ApprovalNodeRoutingPolicy {
+  /**
+   * @desc 允许退回的目标节点范围
+   * @default 'previous'
+   */
+  rollbackTarget: ApprovalRollbackTarget
+  /**
+   * @desc 退回后再次提交的流转方式
+   * @default 'stepByStep'
+   */
+  rollbackResubmitMode: ApprovalRollbackResubmitMode
+  /**
+   * @desc 允许使用的加签模式集合
+   */
+  addSignModes: ApprovalAddSignMode[]
+  /**
+   * @desc 节点提交后撤回规则
+   * @default 'beforeRead'
+   */
+  revokePolicy: ApprovalRevokePolicy
+  /**
+   * @desc 同意操作时是否必填审批意见
+   * @default false
+   */
+  commentRequiredOnApprove: boolean
+  /**
+   * @desc 拒绝或退回时是否必填审批意见
+   * @default true
+   */
+  commentRequiredOnReject: boolean
+  /**
+   * @desc 节点常用批示语
+   */
+  quickComments: string[]
+}
+
+/**
+ * 明细子表节点级行操作权限
+ */
+export interface ApprovalSubformPermission {
+  /**
+   * @desc 是否允许新增明细行
+   * @default true
+   */
+  allowAdd: boolean
+  /**
+   * @desc 是否允许删除明细行
+   * @default true
+   */
+  allowDelete: boolean
+  /**
+   * @desc 提交时是否至少包含一行有效明细
+   * @default false
+   */
+  requireAtLeastOne: boolean
+}
 
 export interface ApprovalUserRef {
   id: string
@@ -58,6 +143,14 @@ export interface ApprovalFieldPermission {
   field: string
   label: string
   mode: FieldPermissionMode
+  /**
+   * @desc 节点级字段必填覆盖
+   */
+  required: boolean
+  /**
+   * @desc 当字段为明细子表时的行操作权限
+   */
+  subform?: ApprovalSubformPermission
 }
 
 export interface ApprovalConditionRule {
@@ -69,6 +162,137 @@ export interface ApprovalConditionRule {
   secondValue?: string
 }
 
+/**
+ * 条件分支中的条件组（组内按 logic 组合，组间按 OR 组合）
+ */
+export interface ApprovalConditionGroup {
+  /**
+   * @desc 条件组唯一标识
+   */
+  id: string
+  /**
+   * @desc 组内逻辑关系
+   * @default 'and'
+   */
+  logic: 'and' | 'or'
+  /**
+   * @desc 组内条件规则列表
+   */
+  rules: ApprovalConditionRule[]
+}
+
+/**
+ * 节点选人规则（多条规则取并集生效）
+ */
+export interface ApprovalAssigneeRule {
+  /**
+   * @desc 规则唯一标识
+   */
+  id: string
+  /**
+   * @desc 选人模式
+   */
+  mode: ApprovalAssigneeMode
+  /**
+   * @desc 指定成员列表（mode 为 user 时使用）
+   */
+  users: ApprovalUserRef[]
+  /**
+   * @desc 指定角色列表（mode 为 role 时使用）
+   */
+  roles: string[]
+  /**
+   * @desc 表单人员字段名（mode 为 formUser 时使用）
+   */
+  formField: string
+  /**
+   * @desc 主管层级（mode 为 supervisor / continuousSupervisor 时使用）
+   */
+  supervisorLevel: number
+  /**
+   * @desc 审批矩阵角色名（mode 为 matrix 时使用）
+   */
+  matrixRole: string
+  /**
+   * @desc 审批矩阵部门来源（__initiatorDept__ 或表单部门字段 key）
+   */
+  matrixDeptField: string
+}
+
+/**
+ * 审批矩阵映射行（部门 × 矩阵角色 → 审批人）
+ */
+export interface ApprovalMatrixRow {
+  /**
+   * @desc 矩阵行唯一标识
+   */
+  id: string
+  /**
+   * @desc 匹配部门名称（支持 '*' 作为全局兜底）
+   */
+  department: string
+  /**
+   * @desc 矩阵角色名称（如 财务初审、分管副总、法务复核）
+   */
+  role: string
+  /**
+   * @desc 命中的审批人列表
+   */
+  approvers: ApprovalUserRef[]
+}
+
+/**
+ * 节点附加动作触发时机
+ */
+export type ApprovalNodeActionTiming = 'beforeEnter' | 'afterSubmit'
+
+/**
+ * 节点附加动作类型
+ */
+export type ApprovalNodeHookActionType = 'setField' | 'webhook' | 'notify'
+
+/**
+ * 节点前 / 节点后附加动作
+ */
+export interface ApprovalNodeHookAction {
+  /**
+   * @desc 动作唯一标识
+   */
+  id: string
+  /**
+   * @desc 动作名称
+   */
+  name: string
+  /**
+   * @desc 触发时机（进入节点前 / 节点提交后）
+   */
+  timing: ApprovalNodeActionTiming
+  /**
+   * @desc 动作类型
+   */
+  type: ApprovalNodeHookActionType
+  /**
+   * @desc 是否启用
+   */
+  enabled: boolean
+  /**
+   * @desc 字段赋值目标字段名（type 为 setField 时使用）
+   */
+  targetField?: string
+  /**
+   * @desc 赋值表达式或常量（支持 ${currentUser}、${currentDate}、${nodeTitle}）
+   */
+  valueExpr?: string
+  /**
+   * @desc 回调接口 URL（type 为 webhook 时使用）
+   */
+  webhookUrl?: string
+  /**
+   * @desc 通知文案模板（type 为 notify 时使用）
+   */
+  notifyContent?: string
+}
+
 export interface ApprovalTimeoutRule {
   enabled: boolean
   hours: number
@@ -78,30 +302,40 @@ export interface ApprovalTimeoutRule {
 }
 
 export interface ApprovalAssigneeConfig {
-  mode: ApprovalAssigneeMode
-  users: ApprovalUserRef[]
-  roles: string[]
-  formField?: string
-  supervisorLevel: number
+  /**
+   * @desc 选人规则列表（多条规则取并集生效，至少包含一条规则）
+   */
+  rules: ApprovalAssigneeRule[]
   multiMode: ApprovalMultiMode
   percent: number
   emptyStrategy: EmptyApproverStrategy
   allowSelfApproval: boolean
   deduplicate: boolean
+  /**
+   * @desc 相邻审批节点同一审批人自动跳过
+   * @default false
+   */
+  skipAdjacentSameApprover: boolean
 }
 
 export interface ApprovalNodeConfig {
   assignee: ApprovalAssigneeConfig
   actions: ApprovalActionKey[]
-  conditionRules: ApprovalConditionRule[]
   fieldPermissions: ApprovalFieldPermission[]
   timeout: ApprovalTimeoutRule
   ccUsers: ApprovalUserRef[]
-  formRequiredFields: string[]
   messageTemplate: string
   webhookUrl: string
   subProcessId: string
   script: string
+  /**
+   * @desc 精细化流转策略（退回、加签、撤回、批示意见约束）
+   */
+  routing: ApprovalNodeRoutingPolicy
+  /**
+   * @desc 节点前 / 节点后附加动作列表
+   */
+  nodeActions: ApprovalNodeHookAction[]
 }
 
 export interface ApprovalNode {
@@ -121,7 +355,10 @@ export interface ApprovalBranch {
   id: string
   title: string
   priority: number
-  rules: ApprovalConditionRule[]
+  /**
+   * @desc 嵌套条件组列表（组间 OR，组内按 group.logic 组合；空数组表示默认兜底分支）
+   */
+  conditionGroups: ApprovalConditionGroup[]
   nodes: ApprovalNode[]
 }
 
@@ -163,6 +400,42 @@ export interface FormOptionItem {
    * @desc 实际提交值
    */
   value: string
+}
+
+/**
+ * 表单自动单据编号规则配置
+ */
+export interface FormSerialNumberConfig {
+  /**
+   * @desc 是否启用自动单据编号
+   * @default false
+   */
+  enabled: boolean
+  /**
+   * @desc 单据编号固定前缀（如 BX、CG、QJ）
+   * @default 'APV'
+   */
+  prefix: string
+  /**
+   * @desc 日期段格式
+   * @default 'YYYYMM'
+   */
+  dateFormat: 'YYYY' | 'YYYYMM' | 'YYYYMMDD' | 'none'
+  /**
+   * @desc 流水号位数（3 ~ 8 位）
+   * @default 4
+   */
+  digits: number
+  /**
+   * @desc 流水号重置周期
+   * @default 'monthly'
+   */
+  resetCycle: 'never' | 'yearly' | 'monthly' | 'daily'
+  /**
+   * @desc 分段连接符
+   * @default '-'
+   */
+  separator: '-' | '' | '/'
 }
 
 /**
@@ -224,6 +497,10 @@ export interface FormLayoutConfig {
    * @default '重置'
    */
   resetText?: string
+  /**
+   * @desc 自动单据编号规则
+   */
+  serialNumber: FormSerialNumberConfig
 }
 
 /**
@@ -546,18 +823,6 @@ export interface ApprovalFormField {
   preset?: string
 }
 
-/**
- * 扩展配置中的字段权限角色
- */
-export type ApprovalPermissionRole = 'applicant' | 'approver' | 'handler'
-
-export interface ApprovalRoleFieldPermission {
-  role: ApprovalPermissionRole
-  field: string
-  mode: FieldPermissionMode
-  required: boolean
-}
-
 export interface ApprovalNotificationSettings {
   channels: string[]
   onSubmit: boolean
@@ -607,13 +872,16 @@ export interface ApprovalAutomationAction {
 }
 
 export interface ApprovalWorkflowExtensions {
-  roleFieldPermissions: ApprovalRoleFieldPermission[]
   notifications: ApprovalNotificationSettings
   timeout: ApprovalGlobalTimeoutSettings
   exception: ApprovalExceptionPolicy
   initiation: ApprovalInitiationRules
   dataPermission: ApprovalDataPermission
   automation: ApprovalAutomationAction[]
+  /**
+   * @desc 部门 × 角色 审批矩阵配置表
+   */
+  approvalMatrix: ApprovalMatrixRow[]
 }
 
 export interface ApprovalWorkflowSettings {
@@ -675,11 +943,22 @@ export interface ApprovalValidationIssue {
 }
 
 export interface ApprovalSimulationInput {
-  amount: number
-  leaveDays: number
-  department: string
+  /**
+   * @desc 模拟发起人姓名（对应系统维度 __initiator__）
+   */
   applicant: string
-  assetType: string
+  /**
+   * @desc 模拟发起人部门（对应系统维度 __initiatorDept__）
+   */
+  department: string
+  /**
+   * @desc 模拟发起人角色 / 职级（对应系统维度 __initiatorRole__）
+   */
+  initiatorRole: string
+  /**
+   * @desc 表单字段测试值映射（按表单真实字段 key 索引）
+   */
+  formValues: Record<string, unknown>
 }
 
 export interface ApprovalSimulationStep {
@@ -688,4 +967,12 @@ export interface ApprovalSimulationStep {
   status: 'pending' | 'passed' | 'skipped'
   actor: string
   reason: string
+  /**
+   * @desc 命中的条件分支 id（条件节点有效，供画布路径高亮）
+   */
+  branchId?: string
+  /**
+   * @desc 节点触发的前/后附加动作执行摘要
+   */
+  actionsTriggered?: string[]
 }

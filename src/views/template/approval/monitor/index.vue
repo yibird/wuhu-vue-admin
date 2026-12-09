@@ -15,10 +15,23 @@
             审批实例运行情况，每 15 秒自动刷新
           </p>
         </div>
-        <a-button :loading="loading" @click="refreshAll">
-          <template #icon><Icon name="i-lucide:refresh-cw" /></template>
-          刷新
-        </a-button>
+        <div class="flex items-center gap-8">
+          <a-button @click="delegationOpen = true">
+            <template #icon><Icon name="i-lucide:user-round-cog" /></template>
+            流程代理
+            <a-tag
+              v-if="activeDelegationCount > 0"
+              color="processing"
+              class="ml-4! mr-0!"
+            >
+              {{ activeDelegationCount }}
+            </a-tag>
+          </a-button>
+          <a-button :loading="loading" @click="refreshAll">
+            <template #icon><Icon name="i-lucide:refresh-cw" /></template>
+            刷新
+          </a-button>
+        </div>
       </header>
 
       <main
@@ -94,6 +107,57 @@
       >
         <a-spin :spinning="detailLoading">
           <template v-if="detail">
+            <!-- 管理员在途流程干预（泛微 OA 运维治理能力） -->
+            <div
+              v-if="canIntervene"
+              class="mb-14 rounded-8 b-1-warning/35 bg-warning/8 p-10"
+            >
+              <div class="mb-8 flex items-center justify-between gap-8">
+                <strong class="text-12px text-main">管理员流程干预</strong>
+                <span class="text-11px text-secondary">
+                  干预操作将实时留痕
+                </span>
+              </div>
+              <div class="flex flex-wrap gap-6">
+                <a-button
+                  size="small"
+                  @click="openInterventionModal('reassign')"
+                >
+                  <template #icon>
+                    <Icon name="i-lucide:user-round-pen" :size="13" />
+                  </template>
+                  更换处理人
+                </a-button>
+                <a-button size="small" @click="openInterventionModal('jump')">
+                  <template #icon>
+                    <Icon name="i-lucide:corner-up-right" :size="13" />
+                  </template>
+                  强制跳转
+                </a-button>
+                <a-button
+                  size="small"
+                  type="primary"
+                  ghost
+                  @click="openInterventionModal('forceApprove')"
+                >
+                  <template #icon>
+                    <Icon name="i-lucide:check-check" :size="13" />
+                  </template>
+                  强制归档
+                </a-button>
+                <a-button
+                  size="small"
+                  danger
+                  @click="openInterventionModal('terminate')"
+                >
+                  <template #icon>
+                    <Icon name="i-lucide:octagon-x" :size="13" />
+                  </template>
+                  强制终止
+                </a-button>
+              </div>
+            </div>
+
             <a-descriptions :column="1" bordered size="small">
               <a-descriptions-item label="审批流">
                 {{ detail.definitionName }}
@@ -147,31 +211,108 @@
           </template>
         </a-spin>
       </a-drawer>
+
+      <!-- 流程代理（出差委托）抽屉 -->
+      <DelegationDrawer
+        v-model:open="delegationOpen"
+        :delegations="delegations"
+        :definition-options="definitionOptions"
+        :submitting="delegationBusy"
+        @create="createDelegation"
+        @toggle="toggleDelegation"
+        @remove="removeDelegation"
+      />
+
+      <!-- 管理员流程干预弹窗 -->
+      <a-modal
+        v-model:open="interventionModalOpen"
+        :title="interventionTitle"
+        :confirm-loading="interventionBusy"
+        ok-text="确认执行"
+        cancel-text="取消"
+        :width="460"
+        @ok="submitIntervention"
+      >
+        <div class="grid gap-10 pt-6">
+          <label
+            v-if="
+              interventionForm.action === 'reassign' ||
+              interventionForm.action === 'jump'
+            "
+            class="block text-12px text-secondary"
+          >
+            {{
+              interventionForm.action === 'reassign'
+                ? '新处理人名称'
+                : '目标节点处理人（可选）'
+            }}
+            <a-input
+              v-model:value="interventionForm.targetApproverName"
+              class="mt-4"
+              placeholder="例如：李明"
+            />
+          </label>
+
+          <label
+            v-if="interventionForm.action === 'jump'"
+            class="block text-12px text-secondary"
+          >
+            跳转目标节点名称
+            <a-input
+              v-model:value="interventionForm.targetNodeName"
+              class="mt-4"
+              placeholder="例如：财务复核 / 总经理审批"
+            />
+          </label>
+
+          <label class="block text-12px text-secondary">
+            干预原因（将写入审批流转审计日志）
+            <a-textarea
+              v-model:value="interventionForm.reason"
+              class="mt-4"
+              :auto-size="{ minRows: 3, maxRows: 5 }"
+              placeholder="请填写管理员干预原因"
+            />
+          </label>
+        </div>
+      </a-modal>
     </div>
   </View>
 </template>
 
 <script setup lang="ts">
 import { h } from 'vue'
-import { Button, Progress, Tag } from 'antdv-next'
+import { Button, message, Progress, Tag } from 'antdv-next'
 import { Icon } from '@/components/icon'
+import { useAuthStore } from '@/store'
 import {
   formatDateTime,
   formatDuration,
   instanceStatusMeta,
   instanceStatusOptions,
 } from '../shared'
+import DelegationDrawer from './components/delegation-drawer.vue'
 import { useApprovalMonitor } from './hooks'
-import type { ApprovalInstanceResp, ApprovalInstanceStepStatus } from '@/apis'
+import type {
+  ApprovalInstanceResp,
+  ApprovalInstanceStepStatus,
+  ApprovalInterventionAction,
+} from '@/apis'
 import type { TableColumnsType, TablePaginationConfig } from 'antdv-next'
 
+const { userInfo } = useAuthStore()
+
 const {
+  activeDelegationCount,
   current,
   definitionId,
   definitionOptions,
+  delegationBusy,
+  delegations,
   detail,
   detailLoading,
   drawerOpen,
+  interventionBusy,
   keyword,
   list,
   loading,
@@ -180,12 +321,88 @@ const {
   summary,
   total,
   closeDetail,
+  createDelegation,
+  interveneDetail,
   onPageChange,
   openDetail,
   refreshAll,
+  removeDelegation,
   reset,
   search,
+  toggleDelegation,
 } = useApprovalMonitor()
+
+const delegationOpen = shallowRef(false)
+const interventionModalOpen = shallowRef(false)
+const interventionForm = reactive<{
+  action: ApprovalInterventionAction
+  targetApproverName: string
+  targetNodeName: string
+  reason: string
+}>({
+  action: 'reassign',
+  targetApproverName: '',
+  targetNodeName: '',
+  reason: '',
+})
+
+const canIntervene = computed(() => {
+  const s = detail.value?.status
+  return s === 'running' || s === 'pending' || s === 'timeout'
+})
+
+const interventionTitleMap: Record<ApprovalInterventionAction, string> = {
+  reassign: '管理员干预：更换处理人',
+  jump: '管理员干预：强制跳转节点',
+  forceApprove: '管理员干预：强制通过并归档',
+  terminate: '管理员干预：强制终止流程',
+}
+
+const interventionTitle = computed(
+  () => interventionTitleMap[interventionForm.action]
+)
+
+function openInterventionModal(action: ApprovalInterventionAction) {
+  interventionForm.action = action
+  interventionForm.targetApproverName = ''
+  interventionForm.targetNodeName = ''
+  interventionForm.reason = ''
+  interventionModalOpen.value = true
+}
+
+async function submitIntervention() {
+  if (!detail.value) return
+  if (
+    interventionForm.action === 'reassign' &&
+    !interventionForm.targetApproverName.trim()
+  ) {
+    message.error('请输入新的处理人名称')
+    return
+  }
+  if (
+    interventionForm.action === 'jump' &&
+    !interventionForm.targetNodeName.trim()
+  ) {
+    message.error('请输入跳转目标节点名称')
+    return
+  }
+  if (!interventionForm.reason.trim()) {
+    message.error('请填写干预原因')
+    return
+  }
+
+  const ok = await interveneDetail({
+    instanceId: detail.value.id,
+    action: interventionForm.action,
+    targetApproverName: interventionForm.targetApproverName.trim() || undefined,
+    targetNodeName: interventionForm.targetNodeName.trim() || undefined,
+    reason: interventionForm.reason.trim(),
+    operatorName: userInfo.value?.name ?? '系统管理员',
+  })
+  if (ok) {
+    interventionModalOpen.value = false
+  }
+}
 
 const statusOptions = instanceStatusOptions.map((item) => ({
   label: item.label,

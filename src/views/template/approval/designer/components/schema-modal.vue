@@ -4,7 +4,8 @@
     destroy-on-hidden
     :footer="null"
     :width="920"
-    title="Schema 数据"
+    :z-index="1020"
+    title="表单 Schema"
   >
     <div class="grid gap-10">
       <div class="flex flex-wrap items-center justify-between gap-8">
@@ -12,25 +13,22 @@
           表单 Schema 支持直接编辑导入或导出持久化
         </span>
         <div class="flex items-center gap-8">
-          <a-button
-            v-if="activeTab === 'form' && !editMode"
-            @click="enterEditMode"
-          >
+          <a-button v-if="!editMode" @click="enterEditMode">
             <template #icon><Icon name="i-lucide:pencil" /></template>
             编辑 / 导入
           </a-button>
-          <template v-if="activeTab === 'form' && editMode">
+          <template v-else>
             <a-button @click="cancelEdit">取消</a-button>
             <a-button type="primary" @click="applyFormDraft">
               <template #icon><Icon name="i-lucide:check" /></template>
               校验并应用
             </a-button>
           </template>
-          <a-button v-if="!editMode" @click="copyCurrent">
+          <a-button v-if="!editMode" @click="copyFormSchema">
             <template #icon><Icon name="i-lucide:copy" /></template>
             复制
           </a-button>
-          <a-button v-if="!editMode" type="primary" @click="downloadCurrent">
+          <a-button v-if="!editMode" type="primary" @click="downloadFormSchema">
             <template #icon><Icon name="i-lucide:download" /></template>
             下载 JSON
           </a-button>
@@ -39,32 +37,15 @@
 
       <a-alert v-if="editError" type="error" show-icon :title="editError" />
 
-      <a-tabs v-model:active-key="activeTab">
-        <a-tab-pane key="form" tab="表单 Schema">
-          <div class="h-460 overflow-hidden rounded-8 b-1-secondary">
-            <CodeEditor
-              v-if="editMode"
-              v-model="draftFormJson"
-              language="json"
-            />
-            <CodeEditor
-              v-else
-              :model-value="formSchemaText"
-              language="json"
-              readonly
-            />
-          </div>
-        </a-tab-pane>
-        <a-tab-pane key="workflow" tab="流程 Schema">
-          <div class="h-460 overflow-hidden rounded-8 b-1-secondary">
-            <CodeEditor
-              :model-value="workflowSchemaText"
-              language="json"
-              readonly
-            />
-          </div>
-        </a-tab-pane>
-      </a-tabs>
+      <div class="h-460 overflow-hidden rounded-8 b-1-secondary">
+        <CodeEditor v-if="editMode" v-model="draftFormJson" language="json" />
+        <CodeEditor
+          v-else
+          :model-value="formSchemaText"
+          language="json"
+          readonly
+        />
+      </div>
     </div>
   </a-modal>
 </template>
@@ -93,7 +74,6 @@ const emits = defineEmits<{
 
 const open = defineModel<boolean>('open', { required: true })
 
-const activeTab = shallowRef<'form' | 'workflow'>('form')
 const editMode = shallowRef(false)
 const draftFormJson = shallowRef('')
 const editError = shallowRef('')
@@ -105,37 +85,10 @@ watch(open, (visible) => {
   }
 })
 
-watch(activeTab, () => {
-  editMode.value = false
-  editError.value = ''
-})
-
 const formSchema = computed(() => props.schema.formSchema)
-
-const workflowSchema = computed(() => ({
-  $schema: 'https://wuhu.dev/schemas/approval-workflow/v1.json',
-  version: props.schema.settings.version,
-  workflowId: props.schema.settings.id,
-  settings: props.schema.settings,
-  nodes: props.schema.nodes,
-  extensions: props.schema.extensions,
-}))
-
 const formSchemaText = computed(() => JSON.stringify(formSchema.value, null, 2))
-const workflowSchemaText = computed(() =>
-  JSON.stringify(workflowSchema.value, null, 2)
-)
-
-const currentSchema = computed(() =>
-  activeTab.value === 'form' ? formSchema.value : workflowSchema.value
-)
-const currentSchemaText = computed(() =>
-  activeTab.value === 'form' ? formSchemaText.value : workflowSchemaText.value
-)
-const currentFileName = computed(() =>
-  activeTab.value === 'form'
-    ? `${props.schema.settings.id || 'approval'}.form.schema.json`
-    : `${props.schema.settings.id || 'approval'}.workflow.schema.json`
+const formFileName = computed(
+  () => `${props.schema.settings.id || 'approval'}.form.schema.json`
 )
 
 function enterEditMode() {
@@ -169,21 +122,19 @@ function applyFormDraft() {
   message.success('表单 Schema 已校验并应用')
 }
 
-async function copyCurrent() {
-  await navigator.clipboard.writeText(currentSchemaText.value)
-  message.success(
-    activeTab.value === 'form' ? '表单 Schema 已复制' : '流程 Schema 已复制'
-  )
+async function copyFormSchema() {
+  await navigator.clipboard.writeText(formSchemaText.value)
+  message.success('表单 Schema 已复制')
 }
 
-function downloadCurrent() {
-  const blob = new Blob([JSON.stringify(currentSchema.value, null, 2)], {
+function downloadFormSchema() {
+  const blob = new Blob([formSchemaText.value], {
     type: 'application/json',
   })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = currentFileName.value
+  link.download = formFileName.value
   link.click()
   URL.revokeObjectURL(url)
 }

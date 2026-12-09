@@ -6,7 +6,7 @@
     <header class="border-b border-regular px-12 py-10">
       <h2 class="m-0 text-14px font-800 text-primary">节点属性</h2>
       <p class="m-0 mt-3 text-12px text-secondary">
-        审批人、字段权限、动作、超时和异常策略
+        审批人、流转策略、附加动作、字段权限与条件分支
       </p>
     </header>
 
@@ -15,6 +15,7 @@
       class="min-h-0 p-12 w-full h-full overflow-x-hidden overflow-y-auto"
     >
       <div :class="readonly ? 'pointer-events-none' : ''">
+        <!-- 基础名称与说明 -->
         <div class="grid gap-10">
           <label class="block text-12px text-secondary">
             节点名称
@@ -28,61 +29,48 @@
             节点说明
             <a-textarea
               class="mt-5"
-              :auto-size="{ minRows: 3, maxRows: 5 }"
+              :auto-size="{ minRows: 2, maxRows: 4 }"
               :value="node.description"
               @update:value="updateNodeDescription"
             />
           </label>
         </div>
 
-        <div class="my-13 h-1px bg-border"></div>
+        <div class="my-12 h-1px bg-border" />
 
+        <!-- 抄送节点专属配置 -->
         <div
-          v-if="node.type !== 'start' && node.type !== 'end'"
+          v-if="node.type === 'cc'"
+          class="rounded-7 bg-fill p-10 grid gap-8"
+        >
+          <strong class="text-12px text-primary">抄送接收人</strong>
+          <a-select
+            size="small"
+            mode="multiple"
+            :max-tag-count="3"
+            placeholder="选择抄送成员"
+            :options="userOptions"
+            :value="node.config.ccUsers.map((u) => u.id)"
+            @change="updateCcUsers"
+          />
+        </div>
+
+        <!-- 审批 / 办理等执行节点配置 -->
+        <div
+          v-else-if="
+            node.type !== 'start' &&
+            node.type !== 'end' &&
+            node.type !== 'condition'
+          "
           class="grid gap-10"
         >
-          <label class="block text-12px text-secondary">
-            处理人规则
-            <a-select
-              class="mt-5 w-full"
-              :value="node.config.assignee.mode"
-              :options="assigneeModes"
-              @change="updateAssigneeMode"
-            />
-          </label>
-
-          <label class="block text-12px text-secondary">
-            指定成员
-            <a-select
-              class="mt-5 w-full"
-              mode="multiple"
-              :max-tag-count="2"
-              :options="userOptions"
-              :value="node.config.assignee.users.map((user) => user.id)"
-              @change="updateAssigneeUsers"
-            />
-          </label>
-
-          <div class="grid grid-cols-2 gap-8">
-            <label class="block text-12px text-secondary">
-              多人审批
-              <a-select
-                class="mt-5 w-full"
-                :value="node.config.assignee.multiMode"
-                :options="multiModes"
-                @change="updateMultiMode"
-              />
-            </label>
-            <label class="block text-12px text-secondary">
-              主管层级
-              <a-input-number
-                class="mt-5 w-full"
-                :min="1"
-                :value="node.config.assignee.supervisorLevel"
-                @update:value="updateSupervisorLevel"
-              />
-            </label>
-          </div>
+          <NodeAssigneePanel
+            :assignee="node.config.assignee"
+            :users="users"
+            :form-fields="formFields"
+            :approval-matrix="approvalMatrix"
+            @update="updateAssigneeConfig"
+          />
 
           <div class="rounded-7 bg-fill p-10">
             <strong class="text-12px text-primary">允许动作</strong>
@@ -94,9 +82,15 @@
             />
           </div>
 
+          <NodeRoutingPanel
+            :routing="node.config.routing"
+            :actions="node.config.actions"
+            @update="updateRoutingPolicy"
+          />
+
           <div class="rounded-7 bg-fill p-10">
             <div class="flex items-center justify-between gap-8">
-              <strong class="text-12px text-primary">超时与异常</strong>
+              <strong class="text-12px text-primary">超时督办</strong>
               <a-checkbox
                 :checked="node.config.timeout.enabled"
                 @update:checked="updateTimeoutEnabled"
@@ -108,6 +102,7 @@
               <label class="block text-12px text-secondary">
                 超时小时
                 <a-input-number
+                  size="small"
                   class="mt-5 w-full"
                   :min="1"
                   :value="node.config.timeout.hours"
@@ -117,6 +112,7 @@
               <label class="block text-12px text-secondary">
                 提醒间隔
                 <a-input-number
+                  size="small"
                   class="mt-5 w-full"
                   :min="1"
                   :value="node.config.timeout.remindEveryHours"
@@ -124,158 +120,37 @@
                 />
               </label>
             </div>
-
-            <label class="mt-8 block text-12px text-secondary">
-              空审批人策略
-              <a-select
-                class="mt-5 w-full"
-                :options="emptyStrategyOptions"
-                :value="node.config.assignee.emptyStrategy"
-                @change="
-                  (value: unknown) =>
-                    updateAssigneePolicy({
-                      emptyStrategy:
-                        value as ApprovalNode['config']['assignee']['emptyStrategy'],
-                    })
-                "
-              />
-            </label>
-
-            <div class="mt-8 flex items-center justify-between gap-8">
-              <span class="text-12px text-secondary">重复审批人自动去重</span>
-              <a-switch
-                :checked="node.config.assignee.deduplicate"
-                @update:checked="
-                  (checked: boolean) =>
-                    updateAssigneePolicy({ deduplicate: checked })
-                "
-              />
-            </div>
-            <div class="mt-6 flex items-center justify-between gap-8">
-              <span class="text-12px text-secondary"
-                >允许审批自己提交的单据</span
-              >
-              <a-switch
-                :checked="node.config.assignee.allowSelfApproval"
-                @update:checked="
-                  (checked: boolean) =>
-                    updateAssigneePolicy({ allowSelfApproval: checked })
-                "
-              />
-            </div>
           </div>
         </div>
 
-        <div
+        <!-- 条件节点嵌套分支配置 -->
+        <BranchConditionsPanel
           v-if="node.type === 'condition'"
-          class="mt-12 rounded-7 bg-fill p-10"
-        >
-          <div class="mb-8 flex items-center justify-between gap-8">
-            <strong class="text-12px text-primary">条件分支</strong>
-            <a-button
-              size="small"
-              type="primary"
-              @click="emits('addBranch', node.id)"
-            >
-              新增分支
-            </a-button>
-          </div>
-          <div
-            v-for="branch in node.branches ?? []"
-            :key="branch.id"
-            class="mb-10 rounded-6 b-1-secondary bg-container p-10"
-          >
-            <label class="block text-12px text-secondary">
-              分支名称
-              <a-input
-                class="mt-5"
-                :value="branch.title"
-                @update:value="
-                  (value: string) => updateBranchTitle(branch.id, value)
-                "
-              />
-            </label>
+          :branches="node.branches ?? []"
+          :form-fields="formFields"
+          @add-branch="handleAddBranch"
+          @update-branch="handleUpdateBranch"
+        />
 
-            <div class="mt-8 grid gap-6">
-              <div
-                v-for="rule in branch.rules"
-                :key="rule.id"
-                class="rounded-6 bg-fill p-8"
-              >
-                <div class="grid grid-cols-2 gap-6">
-                  <a-select
-                    size="small"
-                    :options="fieldOptions"
-                    :value="rule.field"
-                    @change="
-                      (value: unknown) =>
-                        updateConditionField(branch, rule.id, String(value))
-                    "
-                  />
-                  <a-select
-                    size="small"
-                    :options="operatorOptions"
-                    :value="rule.operator"
-                    @change="
-                      (value: unknown) =>
-                        updateConditionRule(branch, rule.id, {
-                          operator: value as ConditionOperator,
-                        })
-                    "
-                  />
-                </div>
-                <div class="mt-6 flex items-center gap-6">
-                  <a-input
-                    size="small"
-                    :value="rule.value"
-                    placeholder="条件值"
-                    @update:value="
-                      (value: string) =>
-                        updateConditionRule(branch, rule.id, {
-                          value: String(value),
-                        })
-                    "
-                  />
-                  <a-input
-                    v-if="rule.operator === 'between'"
-                    size="small"
-                    :value="rule.secondValue"
-                    placeholder="结束值"
-                    @update:value="
-                      (value: string) =>
-                        updateConditionRule(branch, rule.id, {
-                          secondValue: String(value),
-                        })
-                    "
-                  />
-                  <a-button
-                    danger
-                    size="small"
-                    type="text"
-                    @click="removeConditionRule(branch, rule.id)"
-                  >
-                    <Icon name="i-lucide:trash-2" :size="14" />
-                  </a-button>
-                </div>
-              </div>
-            </div>
+        <!-- 节点前后附加动作（发起、审批、办理节点均支持） -->
+        <NodeActionsPanel
+          v-if="
+            node.type === 'start' ||
+            node.type === 'approver' ||
+            node.type === 'handler'
+          "
+          :actions="node.config.nodeActions"
+          :form-fields="formFields"
+          @update="updateNodeActions"
+        />
 
-            <a-button
-              block
-              class="mt-8"
-              size="small"
-              type="dashed"
-              @click="addConditionRule(branch)"
-            >
-              新增条件
-            </a-button>
-          </div>
-        </div>
-
+        <!-- 节点级字段权限（含明细表增删行权限） -->
         <FieldPermissions
+          v-if="node.type !== 'end' && node.type !== 'condition'"
           :fields="node.config.fieldPermissions"
+          :form-fields="formFields"
           :options="fieldPermissionOptions"
-          @update="updateFieldPermissionFromSelect"
+          @replace="replaceFieldPermissions"
         />
       </div>
     </div>
@@ -289,18 +164,22 @@
 <script setup lang="ts">
 import { APPROVAL_WORKFLOW_SELECTORS } from '../constants'
 import { useApprovalInspectorActions } from '../hooks'
-import { createId } from '../utils/node-tree'
+import BranchConditionsPanel from './branch-conditions-panel.vue'
 import FieldPermissions from './field-permissions.vue'
+import NodeActionsPanel from './node-actions-panel.vue'
+import NodeAssigneePanel from './node-assignee-panel.vue'
+import NodeRoutingPanel from './node-routing-panel.vue'
 import type {
-  ApprovalAssigneeMode,
+  ApprovalAssigneeConfig,
   ApprovalBranch,
-  ApprovalConditionRule,
+  ApprovalFieldPermission,
   ApprovalFormField,
-  ApprovalMultiMode,
+  ApprovalMatrixRow,
   ApprovalNode,
   ApprovalNodeConfig,
+  ApprovalNodeHookAction,
+  ApprovalNodeRoutingPolicy,
   ApprovalUserRef,
-  ConditionOperator,
   FieldPermissionMode,
 } from '../types'
 
@@ -309,9 +188,14 @@ const props = withDefaults(
     node?: ApprovalNode
     users: readonly ApprovalUserRef[]
     formFields?: readonly ApprovalFormField[]
+    approvalMatrix?: readonly ApprovalMatrixRow[]
     readonly?: boolean
   }>(),
-  { formFields: () => [], readonly: false }
+  {
+    formFields: () => [],
+    approvalMatrix: () => [],
+    readonly: false,
+  }
 )
 
 const emits = defineEmits<{
@@ -324,24 +208,6 @@ const emits = defineEmits<{
   updateConfig: [id: string, patch: Partial<ApprovalNodeConfig>]
   updateNode: [id: string, patch: Partial<ApprovalNode>]
 }>()
-
-const assigneeModes: { label: string; value: ApprovalAssigneeMode }[] = [
-  { label: '指定成员', value: 'user' },
-  { label: '指定角色', value: 'role' },
-  { label: '直属主管', value: 'supervisor' },
-  { label: '部门主管', value: 'departmentSupervisor' },
-  { label: '连续多级主管', value: 'continuousSupervisor' },
-  { label: '发起人自选', value: 'initiatorSelect' },
-  { label: '表单联系人', value: 'formUser' },
-  { label: '发起人本人', value: 'initiator' },
-]
-
-const multiModes: { label: string; value: ApprovalMultiMode }[] = [
-  { label: '依次审批', value: 'sequential' },
-  { label: '会签全部同意', value: 'parallelAll' },
-  { label: '或签一人同意', value: 'parallelAny' },
-  { label: '百分比通过', value: 'percent' },
-]
 
 const actionOptions = [
   { label: '同意', value: 'agree' },
@@ -361,121 +227,66 @@ const fieldPermissionOptions: { label: string; value: FieldPermissionMode }[] =
 
 const userOptions = computed(() =>
   props.users.map((user) => ({
-    label: `${user.name} / ${user.dept}`,
+    label: user.dept ? `${user.name} / ${user.dept}` : user.name,
     value: user.id,
   }))
 )
 
-const fieldOptions = computed(() =>
-  props.formFields
-    .filter((field) => field.type !== 'divider')
-    .map((field) => ({
-      label: field.label,
-      value: field.key,
-    }))
-)
-
-const emptyStrategyOptions = [
-  { label: '自动通过', value: 'autoPass' },
-  { label: '转交管理员', value: 'admin' },
-  { label: '报错拦截', value: 'error' },
-]
-
-const operatorOptions: { label: string; value: ConditionOperator }[] = [
-  { label: '等于', value: 'eq' },
-  { label: '不等于', value: 'neq' },
-  { label: '大于', value: 'gt' },
-  { label: '大于等于', value: 'gte' },
-  { label: '小于', value: 'lt' },
-  { label: '小于等于', value: 'lte' },
-  { label: '包含', value: 'contains' },
-  { label: '介于', value: 'between' },
-]
-
-function updateAssigneePolicy(
-  patch: Partial<ApprovalNode['config']['assignee']>
-) {
+function updateAssigneeConfig(assignee: ApprovalAssigneeConfig) {
   const node = props.node
   if (!node) return
+  emits('updateConfig', node.id, { assignee })
+}
+
+function updateCcUsers(ids: unknown) {
+  const node = props.node
+  if (!node || !Array.isArray(ids)) return
+  const map = new Map(props.users.map((u) => [u.id, u]))
   emits('updateConfig', node.id, {
-    assignee: {
-      ...node.config.assignee,
-      ...patch,
-    },
+    ccUsers: ids
+      .map((id) => map.get(String(id)))
+      .filter((u): u is ApprovalUserRef => Boolean(u)),
   })
 }
 
-function updateBranchRules(
-  branch: ApprovalBranch,
-  rules: ApprovalConditionRule[]
-) {
+function updateRoutingPolicy(routing: ApprovalNodeRoutingPolicy) {
   const node = props.node
   if (!node) return
-  emits('updateBranch', node.id, branch.id, { rules })
+  emits('updateConfig', node.id, { routing })
 }
 
-function addConditionRule(branch: ApprovalBranch) {
-  const field = props.formFields[0]
-  updateBranchRules(branch, [
-    ...branch.rules,
-    {
-      id: createId('rule'),
-      field: field?.key ?? 'amount',
-      label: field?.label ?? '金额',
-      operator: 'eq',
-      value: '',
-    },
-  ])
+function updateNodeActions(nodeActions: ApprovalNodeHookAction[]) {
+  const node = props.node
+  if (!node) return
+  emits('updateConfig', node.id, { nodeActions })
 }
 
-function updateConditionRule(
-  branch: ApprovalBranch,
-  ruleId: string,
-  patch: Partial<ApprovalConditionRule>
-) {
-  updateBranchRules(
-    branch,
-    branch.rules.map((rule) =>
-      rule.id === ruleId ? { ...rule, ...patch } : rule
-    )
-  )
+function replaceFieldPermissions(fieldPermissions: ApprovalFieldPermission[]) {
+  const node = props.node
+  if (!node) return
+  emits('updateConfig', node.id, { fieldPermissions })
 }
 
-function updateConditionField(
-  branch: ApprovalBranch,
-  ruleId: string,
-  key: string
-) {
-  const field = props.formFields.find((item) => item.key === key)
-  updateConditionRule(branch, ruleId, {
-    field: key,
-    label: field?.label ?? key,
-  })
+function handleAddBranch() {
+  const node = props.node
+  if (!node) return
+  emits('addBranch', node.id)
 }
 
-function removeConditionRule(branch: ApprovalBranch, ruleId: string) {
-  updateBranchRules(
-    branch,
-    branch.rules.filter((rule) => rule.id !== ruleId)
-  )
+function handleUpdateBranch(branchId: string, patch: Partial<ApprovalBranch>) {
+  const node = props.node
+  if (!node) return
+  emits('updateBranch', node.id, branchId, patch)
 }
 
 const {
   updateActions,
-  updateAssigneeMode,
-  updateAssigneeUsers,
-  updateBranchTitle,
-  updateFieldPermissionFromSelect,
-  updateMultiMode,
   updateNodeDescription,
   updateNodeTitle,
-  updateSupervisorLevel,
   updateTimeoutEnabled,
   updateTimeoutHours,
   updateTimeoutRemindEveryHours,
-} = useApprovalInspectorActions(() => props.node, toRef(props, 'users'), {
-  updateBranch: (nodeId, branchId, patch) =>
-    emits('updateBranch', nodeId, branchId, patch),
+} = useApprovalInspectorActions(() => props.node, {
   updateConfig: (id, patch) => emits('updateConfig', id, patch),
   updateNode: (id, patch) => emits('updateNode', id, patch),
 })

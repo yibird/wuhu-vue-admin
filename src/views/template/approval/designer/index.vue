@@ -122,6 +122,7 @@
 
           <FormDesignStep
             v-show="step === 1"
+            :visible="step === 1"
             :active="step === 1 && !schemaOpen && !publishOpen"
             :schema="schema"
             @update:schema="schema = $event"

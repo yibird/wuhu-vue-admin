@@ -11,10 +11,10 @@
 <script setup lang="ts">
 import BaseNode from './base-node.vue'
 import {
-  assigneeModeText,
   formatActionCount,
+  formatAssigneeDetail,
+  formatPrimaryAssigneeMode,
   formatTimeout,
-  formatUsers,
   multiModeText,
 } from './node-formatters'
 import type { ApprovalNodeViewProps } from './types'
@@ -22,13 +22,13 @@ import type { ApprovalNodeViewProps } from './types'
 const props = defineProps<ApprovalNodeViewProps>()
 
 const summaryItems = computed(() => [
-  assigneeModeText[props.node.config.assignee.mode],
+  formatPrimaryAssigneeMode(props.node),
   multiModeText[props.node.config.assignee.multiMode],
   formatTimeout(props.node),
 ])
 
 const detailItems = computed(() => [
-  formatUsers(props.node.config.assignee.users),
+  formatAssigneeDetail(props.node),
   formatActionCount(props.node),
 ])
 </script>

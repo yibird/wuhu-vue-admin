@@ -37,15 +37,12 @@
         </div>
 
         <!-- 中间：工具栏 + 24 栅格可视化设计画布 + 状态栏（全屏时仅该区域挂载到 body 铺满视口，外层占位保持三栏栅格不变） -->
-        <div class="min-h-0 min-w-0">
+        <div ref="canvasSlotRef" class="min-h-0 min-w-0">
           <Teleport to="body" :disabled="!isFullscreen">
             <div
+              ref="canvasColumnRef"
               class="form-canvas-column min-h-0 flex flex-col overflow-hidden bg-container"
-              :class="
-                isFullscreen
-                  ? 'fixed inset-0 z-999 h-screen w-screen'
-                  : 'h-full'
-              "
+              :class="isFullscreen ? 'is-fullscreen' : 'h-full'"
             >
               <!-- 顶部工作台工具栏 -->
               <header
@@ -126,13 +123,13 @@
                   </a-button>
                   <a-button
                     type="text"
-                    :title="isFullscreen ? '退出全屏' : '全屏'"
+                    :title="fullscreenIntended ? '退出全屏 (Esc)' : '全屏'"
                     @click="toggleFullscreen"
                   >
                     <template #icon>
                       <Icon
                         :name="
-                          isFullscreen
+                          fullscreenIntended
                             ? 'i-lucide:minimize-2'
                             : 'i-lucide:maximize-2'
                         "
@@ -517,6 +514,7 @@
           v-model:open="previewOpen"
           :form-schema="previewSchema"
           :form-title="formTitle"
+          :workflow-nodes="props.schema.nodes"
         />
 
         <!-- AI 表单 Schema 生成抽屉 -->
@@ -615,8 +613,12 @@ const props = withDefaults(
      * @desc 当前步骤是否处于激活显示态，用于控制键盘快捷键作用域
      */
     active?: boolean
+    /**
+     * @desc 当前步骤是否可见（切换离开表单步骤时自动退出全屏）
+     */
+    visible?: boolean
   }>(),
-  { active: true }
+  { active: true, visible: true }
 )
 
 const emits = defineEmits<{
@@ -625,8 +627,12 @@ const emits = defineEmits<{
 }>()
 
 const shellRef = useTemplateRef<HTMLElement>('shellRef')
+const canvasSlotRef = useTemplateRef<HTMLElement>('canvasSlotRef')
+const canvasColumnRef = useTemplateRef<HTMLElement>('canvasColumnRef')
 const canvasViewportRef = useTemplateRef<HTMLElement>('canvasViewportRef')
 const isFullscreen = shallowRef(false)
+const fullscreenIntended = shallowRef(false)
+let fullscreenAnim: Animation | null = null
 const aiDrawerOpen = shallowRef(false)
 const previewOpen = shallowRef(false)
 const previewTarget = shallowRef<ApprovalFormSchema | null>(null)
@@ -636,14 +642,146 @@ const editingNodeId = shallowRef<string | null>(null)
 const { resizingSide, shellGridStyle, startResize, resetSideWidth } =
   usePanelResize({ shellRef })
 
+function cancelFullscreenAnimation() {
+  if (fullscreenAnim) {
+    fullscreenAnim.cancel()
+    fullscreenAnim = null
+  }
+}
+
+async function enterFullscreen() {
+  const columnEl = canvasColumnRef.value
+  const fromRect = columnEl?.getBoundingClientRect()
+
+  cancelFullscreenAnimation()
+  fullscreenIntended.value = true
+  isFullscreen.value = true
+  await nextTick()
+
+  const el = canvasColumnRef.value
+  if (
+    !fullscreenIntended.value ||
+    !el ||
+    !fromRect ||
+    typeof el.animate !== 'function'
+  ) {
+    return
+  }
+
+  const anim = el.animate(
+    [
+      {
+        top: `${fromRect.top}px`,
+        left: `${fromRect.left}px`,
+        width: `${fromRect.width}px`,
+        height: `${fromRect.height}px`,
+        borderRadius: '10px',
+        boxShadow: '0 24px 64px rgb(15 23 42 / 22%)',
+      },
+      {
+        top: '0px',
+        left: '0px',
+        width: `${window.innerWidth}px`,
+        height: `${window.innerHeight}px`,
+        borderRadius: '0px',
+        boxShadow: '0 0 0 rgb(15 23 42 / 0%)',
+      },
+    ],
+    {
+      duration: 280,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    }
+  )
+  fullscreenAnim = anim
+  try {
+    await anim.finished
+  } catch {
+    // 动画被快速切换打断时忽略 AbortError
+  } finally {
+    if (fullscreenAnim === anim) {
+      fullscreenAnim = null
+    }
+  }
+}
+
+async function exitFullscreen() {
+  const el = canvasColumnRef.value
+  const slotEl = canvasSlotRef.value
+  const fromRect = el?.getBoundingClientRect()
+  const toRect = slotEl?.getBoundingClientRect()
+
+  cancelFullscreenAnimation()
+  fullscreenIntended.value = false
+
+  if (
+    !el ||
+    !fromRect ||
+    !toRect ||
+    toRect.width <= 0 ||
+    toRect.height <= 0 ||
+    typeof el.animate !== 'function'
+  ) {
+    isFullscreen.value = false
+    return
+  }
+
+  const anim = el.animate(
+    [
+      {
+        top: `${fromRect.top}px`,
+        left: `${fromRect.left}px`,
+        width: `${fromRect.width}px`,
+        height: `${fromRect.height}px`,
+        borderRadius: '0px',
+        boxShadow: '0 0 0 rgb(15 23 42 / 0%)',
+      },
+      {
+        top: `${toRect.top}px`,
+        left: `${toRect.left}px`,
+        width: `${toRect.width}px`,
+        height: `${toRect.height}px`,
+        borderRadius: '10px',
+        boxShadow: '0 20px 56px rgb(15 23 42 / 18%)',
+      },
+    ],
+    {
+      duration: 240,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'forwards',
+    }
+  )
+  fullscreenAnim = anim
+  try {
+    await anim.finished
+  } catch {
+    // 动画被取消时不再落位
+    return
+  } finally {
+    if (fullscreenAnim === anim) {
+      fullscreenAnim = null
+    }
+  }
+
+  if (!fullscreenIntended.value) {
+    isFullscreen.value = false
+    anim.cancel()
+  }
+}
+
 function toggleFullscreen() {
-  isFullscreen.value = !isFullscreen.value
+  if (fullscreenIntended.value) {
+    void exitFullscreen()
+  } else {
+    void enterFullscreen()
+  }
 }
 
 watch(
-  () => props.active,
-  (active) => {
-    if (!active && isFullscreen.value) {
+  () => props.visible,
+  (visible) => {
+    if (!visible && (isFullscreen.value || fullscreenIntended.value)) {
+      cancelFullscreenAnimation()
+      fullscreenIntended.value = false
       isFullscreen.value = false
     }
   }
@@ -652,18 +790,20 @@ watch(
 function handleFullscreenKeydown(event: KeyboardEvent) {
   if (
     event.key === 'Escape' &&
-    isFullscreen.value &&
+    props.active &&
+    fullscreenIntended.value &&
     !dragSource.value &&
     !previewOpen.value &&
     !aiDrawerOpen.value &&
     !editingNodeId.value
   ) {
-    isFullscreen.value = false
+    void exitFullscreen()
   }
 }
 
 onMounted(() => window.addEventListener('keydown', handleFullscreenKeydown))
 onBeforeUnmount(() => {
+  cancelFullscreenAnimation()
   window.removeEventListener('keydown', handleFullscreenKeydown)
 })
 
@@ -1228,6 +1368,16 @@ function handleClearForm() {
 <style scoped>
 .form-canvas-column {
   container-type: inline-size;
+}
+
+.form-canvas-column.is-fullscreen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1005;
+  width: 100vw;
+  height: 100dvh;
+  will-change: top, left, width, height;
 }
 
 .form-designer-toolbar {

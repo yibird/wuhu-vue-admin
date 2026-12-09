@@ -1,9 +1,11 @@
 import {
   approvalFormFields,
   createApprovalNode,
+  createAssigneeRule,
   createDefaultApprovalExtensions,
   createDefaultApprovalFormSchema,
   createNodeConfig,
+  WORKFLOW_SCHEMA_URI,
 } from '@/components/approval-designer'
 import type {
   ApprovalAssigneeConfig,
@@ -21,16 +23,13 @@ export const approvalUsers: ApprovalUserRef[] = [
   { id: 'u-005', name: '周明', dept: '人力资源' },
 ]
 
-const defaultAssignee: ApprovalAssigneeConfig = {
-  mode: 'supervisor',
-  users: [approvalUsers[0]],
-  roles: ['部门主管'],
-  supervisorLevel: 1,
+const defaultAssigneeBase: Omit<ApprovalAssigneeConfig, 'rules'> = {
   multiMode: 'sequential',
   percent: 100,
   emptyStrategy: 'admin',
   allowSelfApproval: false,
   deduplicate: true,
+  skipAdjacentSameApprover: false,
 }
 
 const defaultTimeout: ApprovalTimeoutRule = {
@@ -42,12 +41,12 @@ const defaultTimeout: ApprovalTimeoutRule = {
 }
 
 export const initialApprovalSchema: ApprovalWorkflowSchema = {
-  $schema: 'https://wuhu.dev/schemas/approval-workflow/v1.json',
+  $schema: WORKFLOW_SCHEMA_URI,
   settings: {
-    id: 'approval-expense-v1',
+    id: 'approval-expense-v2',
     name: '报销与请假审批',
     group: '行政人事',
-    version: '1.0.0',
+    version: '2.0.0',
     state: 'draft',
     description:
       '覆盖发起、主管审批、条件分支、财务复核、抄送和归档的数据化审批流。',
@@ -77,10 +76,13 @@ export const initialApprovalSchema: ApprovalWorkflowSchema = {
       config: {
         ...createNodeConfig('approver'),
         assignee: {
-          ...defaultAssignee,
-          mode: 'supervisor',
-          supervisorLevel: 1,
-          multiMode: 'sequential',
+          ...defaultAssigneeBase,
+          rules: [
+            createAssigneeRule('supervisor', {
+              id: 'rule-manager-supervisor',
+              supervisorLevel: 1,
+            }),
+          ],
         },
         timeout: {
           ...defaultTimeout,
@@ -96,20 +98,26 @@ export const initialApprovalSchema: ApprovalWorkflowSchema = {
           id: 'branch-high',
           title: '金额 >= 5000 或请假 >= 3 天',
           priority: 1,
-          rules: [
+          conditionGroups: [
             {
-              id: 'rule-amount',
-              field: 'amount',
-              label: '报销金额',
-              operator: 'gte',
-              value: '5000',
-            },
-            {
-              id: 'rule-leave',
-              field: 'leaveDays',
-              label: '请假天数',
-              operator: 'gte',
-              value: '3',
+              id: 'group-high',
+              logic: 'or',
+              rules: [
+                {
+                  id: 'rule-amount',
+                  field: 'amount',
+                  label: '报销金额',
+                  operator: 'gte',
+                  value: '5000',
+                },
+                {
+                  id: 'rule-leave',
+                  field: 'leaveDays',
+                  label: '请假天数',
+                  operator: 'gte',
+                  value: '3',
+                },
+              ],
             },
           ],
           nodes: [
@@ -119,11 +127,14 @@ export const initialApprovalSchema: ApprovalWorkflowSchema = {
               config: {
                 ...createNodeConfig('approver'),
                 assignee: {
-                  ...defaultAssignee,
-                  mode: 'role',
-                  roles: ['中心总监'],
-                  users: [approvalUsers[3]],
+                  ...defaultAssigneeBase,
                   multiMode: 'parallelAll',
+                  rules: [
+                    createAssigneeRule('role', {
+                      id: 'rule-director-role',
+                      roles: ['中心总监'],
+                    }),
+                  ],
                 },
               },
             },
@@ -133,9 +144,13 @@ export const initialApprovalSchema: ApprovalWorkflowSchema = {
               config: {
                 ...createNodeConfig('approver'),
                 assignee: {
-                  ...defaultAssignee,
-                  mode: 'user',
-                  users: [approvalUsers[1]],
+                  ...defaultAssigneeBase,
+                  rules: [
+                    createAssigneeRule('user', {
+                      id: 'rule-finance-user',
+                      users: [approvalUsers[1]],
+                    }),
+                  ],
                 },
               },
             },
@@ -145,7 +160,7 @@ export const initialApprovalSchema: ApprovalWorkflowSchema = {
           id: 'branch-normal',
           title: '默认路径',
           priority: 99,
-          rules: [],
+          conditionGroups: [],
           nodes: [
             {
               ...createApprovalNode('cc', '行政抄送'),
@@ -209,16 +224,4 @@ export const approvalTemplates: ApprovalTemplateItem[] = [
       { ...createApprovalNode('end', '结束') },
     ],
   },
-]
-
-export const approvalCapabilityChecklist = [
-  '发起权限、必填校验、撤回/重新提交',
-  '审批人：指定人、主管、连续多级主管、角色、表单联系人、发起人自选',
-  '多人审批：依次、会签、或签、百分比通过',
-  '条件分支、并行分支、默认分支、优先级',
-  '办理人、抄送人、消息通知、子流程、数据动作',
-  '字段权限：可见、只读、可编辑、隐藏',
-  '超时提醒、催办、升级、空审批人策略',
-  '转交、加签、退回、评论、电子签名与水印',
-  '流程校验、模拟测试、版本发布、Schema 导入导出',
 ]

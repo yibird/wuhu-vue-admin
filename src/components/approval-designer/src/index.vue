@@ -36,7 +36,10 @@
           :readonly="readonly"
           :selected-ids="selectedNodeIds"
           :settings="schema.settings"
+          :simulated-branch-ids="simulatedBranchIds"
+          :simulated-node-status-map="simulatedNodeStatusMap"
           @add-after="handleAddAfter"
+          @clear-simulation="clearSimulation"
           @duplicate="handleDuplicateNode"
           @duplicate-selected="handleDuplicateSelectedNodes"
           @move-node="handleMoveNode"
@@ -48,6 +51,7 @@
 
         <div class="approval-workflow__right h-full min-h-0 overflow-hidden">
           <ApprovalInspector
+            :approval-matrix="schema.extensions.approvalMatrix"
             :form-fields="schema.formFields"
             :node="selectedNode"
             :readonly="readonly"
@@ -70,25 +74,26 @@
     </main>
   </component>
 
-  <a-modal
-    :footer="null"
+  <a-drawer
     :open="simulationModalOpen"
-    :width="760"
-    class="approval-simulator-modal"
-    title="模拟与校验"
-    @cancel="closeSimulationModal"
+    :mask="false"
+    :width="440"
+    :z-index="1030"
+    :classes="{ body: 'p-0! overflow-hidden!' }"
+    title="路径仿真与校验"
+    @close="closeSimulationModal"
   >
-    <div class="h-[68vh] min-h-0">
-      <ApprovalSimulator
-        v-model:input="simulationInput"
-        :issues="validationIssues"
-        :steps="simulationSteps"
-        class="h-full shadow-none"
-        @run="runSimulation"
-        @validate="handleValidate"
-      />
-    </div>
-  </a-modal>
+    <ApprovalSimulator
+      v-model:input="simulationInput"
+      :form-fields="schema.formFields"
+      :issues="validationIssues"
+      :steps="simulationSteps"
+      class="h-full rounded-none border-0 shadow-none"
+      @clear="clearSimulation"
+      @run="runSimulation"
+      @validate="handleValidate"
+    />
+  </a-drawer>
 
   <ApprovalSourcePanel
     :error="sourceError"
@@ -220,6 +225,8 @@ const wrapperProps = computed(() =>
       }
 )
 
+let lastEmittedSchema: ApprovalWorkflowSchema | undefined
+
 const {
   flatNodes,
   palette,
@@ -228,6 +235,8 @@ const {
   selectedNodeId,
   simulationInput,
   simulationSteps,
+  simulatedBranchIds,
+  simulatedNodeStatusMap,
   sourceCode,
   sourceError,
   sourcePanelOpen,
@@ -239,6 +248,7 @@ const {
   addNodeAfter,
   addNodeFromPalette,
   applyTemplate,
+  clearSimulation,
   copySchema,
   downloadSchema,
   duplicateNode,
@@ -261,7 +271,8 @@ const {
   palette: () => props.palette,
   initialSelectedNodeId: props.initialSelectedNodeId,
   onChange(next) {
-    if (isSameSchema(next, model.value)) return
+    if (next === model.value) return
+    lastEmittedSchema = next
     model.value = next
     emits('change', next)
   },
@@ -274,17 +285,9 @@ const selectedNodeIds = shallowRef<string[]>([selectedNodeId.value])
 const simulationModalOpen = shallowRef(false)
 
 watch(model, (value) => {
-  if (!value || isSameSchema(value, getSchema())) return
-  setSchema(value)
+  if (!value || value === lastEmittedSchema || value === schema.value) return
+  setSchema(value, { emitChange: false })
 })
-
-function isSameSchema(
-  left?: ApprovalWorkflowSchema,
-  right?: ApprovalWorkflowSchema
-) {
-  if (!left || !right) return left === right
-  return JSON.stringify(left) === JSON.stringify(right)
-}
 
 function guardReadonly() {
   return props.readonly
@@ -419,5 +422,6 @@ defineExpose({
   getSchema,
   setSchema,
   selectNode,
+  openSimulator: openSimulationModal,
 })
 </script>
