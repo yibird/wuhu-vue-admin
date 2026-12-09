@@ -2,7 +2,7 @@
   <ConfigPanel
     description="配置系统邮件通知所使用的发送通道与发件人信息。"
     icon="i-lucide:mail"
-    title="邮箱配置"
+    title="邮件配置"
     @reset="reset"
     @save="save"
   >
@@ -79,7 +79,7 @@ const encryptionOptions = [
 
 const { form, save, reset } = useSystemConfig<MailConfigForm>({
   key: 'mail',
-  label: '邮箱配置',
+  label: '邮件配置',
   defaults: {
     provider: 'smtp',
     host: 'smtp.example.com',

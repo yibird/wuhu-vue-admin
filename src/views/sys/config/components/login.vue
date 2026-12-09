@@ -25,7 +25,7 @@
           />
         </a-form-item>
         <a-form-item label="默认角色" name="defaultRole">
-          <a-select v-model:value="form.defaultRole" :options="roleOptions" />
+          <a-select v-model:value="form.defaultRole" :options="ROLE_OPTIONS" />
         </a-form-item>
       </div>
 
@@ -54,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+import { ROLE_OPTIONS } from '../constants'
 import { useSystemConfig } from '../hooks'
 import ConfigPanel from './config-panel.vue'
 
@@ -71,12 +72,6 @@ const loginMethodOptions = [
   { label: '邮箱验证码', value: 'email' },
   { label: '手机验证码', value: 'phone' },
   { label: '企业 SSO', value: 'sso' },
-]
-
-const roleOptions = [
-  { label: '普通成员', value: 'member' },
-  { label: '访客', value: 'guest' },
-  { label: '运营人员', value: 'operator' },
 ]
 
 const { form, save, reset } = useSystemConfig<LoginConfigForm>({
