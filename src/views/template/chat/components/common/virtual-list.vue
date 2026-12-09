@@ -123,10 +123,13 @@ function measureElement(element: Element | ComponentPublicInstance | null) {
 
 defineExpose<{
   getScrollElement: () => HTMLElement | null
-  scrollToIndex: (index: number) => void
+  scrollToIndex: (
+    index: number,
+    align?: 'auto' | 'start' | 'center' | 'end'
+  ) => void
 }>({
   getScrollElement,
-  scrollToIndex: (index: number) =>
-    virtualizer.value.scrollToIndex(index, { align: 'start' }),
+  scrollToIndex: (index: number, align = 'start') =>
+    virtualizer.value.scrollToIndex(index, { align }),
 })
 </script>

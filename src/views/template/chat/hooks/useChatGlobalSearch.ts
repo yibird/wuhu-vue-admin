@@ -104,9 +104,17 @@ export function useChatGlobalSearch(options: UseChatGlobalSearchOptions) {
       if (!conversation) continue
 
       for (const message of messages) {
+        if (message.recalled || message.type === 'system') continue
         if (
           !containsKeyword(
-            [message.content, message.senderInfo?.name, conversation.title],
+            [
+              message.content,
+              message.fileInfo?.name,
+              message.forwardInfo?.title,
+              message.voiceTranscript,
+              message.senderInfo?.name,
+              conversation.title,
+            ],
             normalizedQuery.value
           )
         ) {

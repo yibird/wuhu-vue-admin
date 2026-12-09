@@ -1,11 +1,52 @@
-import type { ChatSettings, Message } from '../../types'
+import type { ChatSettings, GroupMember, Message } from '../../types'
+
+export interface PendingFileAttachment {
+  /**
+   * @desc 临时唯一 ID
+   */
+  id: string
+  /**
+   * @desc 文件名称
+   */
+  name: string
+  /**
+   * @desc 文件大小（字节）
+   */
+  size: number
+  /**
+   * @desc 文件扩展名
+   */
+  ext: string
+  /**
+   * @desc 本地 Blob 下载地址
+   */
+  url: string
+}
 
 export interface EditorProps {
+  /**
+   * @desc 当前会话 ID，用于切换会话时清理未发送附件和录音态
+   */
+  conversationId?: string
   placeholder?: string
   disabled?: boolean
   replyMessage?: Message | null
   editMessage?: Message | null
   settings?: ChatSettings
+  /**
+   * @desc 当前会话的草稿文本
+   * @default ''
+   */
+  draft?: string
+  /**
+   * @desc 是否为群聊，用于启用 @ 成员选择器
+   * @default false
+   */
+  isGroupChat?: boolean
+  /**
+   * @desc 群成员列表，用于 @ 提及检索
+   */
+  groupMembers?: GroupMember[]
 }
 
 /** 编辑器工具面板中的操作项。 */

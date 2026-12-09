@@ -1,18 +1,25 @@
 <template>
   <div
     v-if="activeMessage"
-    class="mb-10 rounded-6 b-1-secondary bg-primary/10 p-10"
+    class="mb-10 rounded-8 border-l-2 border-primary bg-primary/8 px-10 py-8"
   >
-    <div class="flex items-center justify-between">
-      <div class="min-w-0">
-        <div class="text-xs text-primary mb-2">{{ tipTitle }}</div>
-        <div class="truncate text-sm text-secondary">
-          {{ activeMessage.content }}
+    <div class="flex items-center justify-between gap-10">
+      <div class="min-w-0 flex-1">
+        <div class="mb-2 flex items-center gap-6 text-xs text-primary font-500">
+          <Icon
+            :name="editMessage ? 'i-lucide:pencil' : 'i-lucide:reply'"
+            :size="12"
+          />
+          <span>{{ tipTitle }}</span>
+          <span class="text-11px text-placeholder font-400">Esc 取消</span>
+        </div>
+        <div class="truncate text-xs text-secondary">
+          {{ previewSummary }}
         </div>
       </div>
       <button
         type="button"
-        class="button size-26 rounded-4 text-secondary hover:bg-hover"
+        class="button size-24 shrink-0 rounded-5 text-secondary hover:(bg-hover text-main)"
         aria-label="取消回复或编辑"
         @click="emits('cancel')"
       >
@@ -23,6 +30,8 @@
 </template>
 
 <script setup lang="ts">
+import { Icon } from '@/components/icon'
+import { getMessageSummary } from '../../../../model/message'
 import type { ComposeTipProps } from '../types'
 
 const props = withDefaults(defineProps<ComposeTipProps>(), {
@@ -38,7 +47,11 @@ const activeMessage = computed(() => props.editMessage ?? props.replyMessage)
 
 const tipTitle = computed(() =>
   props.editMessage
-    ? '编辑消息'
-    : `回复 ${props.replyMessage?.senderInfo?.name ?? ''}`
+    ? '正在编辑消息'
+    : `回复 ${props.replyMessage?.senderInfo?.name ?? '对方'}`
+)
+
+const previewSummary = computed(() =>
+  activeMessage.value ? getMessageSummary(activeMessage.value) : ''
 )
 </script>

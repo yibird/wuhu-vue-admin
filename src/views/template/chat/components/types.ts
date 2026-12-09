@@ -157,7 +157,90 @@ export type MessageType =
   | 'emoji'
   | 'voice'
   | 'file'
+  | 'forward'
+  | 'system'
   | 'custom'
+
+export interface MessageFileInfo {
+  /**
+   * @desc 文件名
+   */
+  name: string
+  /**
+   * @desc 文件大小（字节）
+   */
+  size?: number
+  /**
+   * @desc 文件扩展名（不含点号）
+   */
+  ext?: string
+  /**
+   * @desc 本地预览或下载链接
+   */
+  url?: string
+}
+
+export interface ForwardRecordItem {
+  /**
+   * @desc 发送人名称
+   */
+  senderName: string
+  /**
+   * @desc 消息摘要内容
+   */
+  content: string
+  /**
+   * @desc 发送时间
+   */
+  timestamp: string
+}
+
+export interface MessageForwardInfo {
+  /**
+   * @desc 聊天记录标题
+   */
+  title: string
+  /**
+   * @desc 合并转发的消息条目
+   */
+  records: ForwardRecordItem[]
+}
+
+export type ForwardMode = 'single' | 'merged'
+
+export interface ForwardMessagesPayload {
+  /**
+   * @desc 目标会话 ID 列表
+   */
+  targetConversationIds: string[]
+  /**
+   * @desc 待转发的消息列表
+   */
+  messages: Message[]
+  /**
+   * @desc 转发模式：逐条转发或合并转发
+   */
+  mode: ForwardMode
+  /**
+   * @desc 附带的补充留言
+   */
+  note?: string
+}
+
+export interface MessageLocateRequest {
+  /**
+   * @desc 目标会话 ID
+   */
+  conversationId: string
+  /**
+   * @desc 目标消息 ID
+   */
+  messageId: string
+  /**
+   * @desc 递增标识，用于重复定位同一消息时也能重新触发高亮
+   */
+  nonce: number
+}
 
 export interface Message {
   id: string
@@ -167,11 +250,35 @@ export interface Message {
   senderId: string
   senderInfo?: UserInfo
   timestamp: string
+  /**
+   * @desc 日期分组标签，例如「昨天」「今天」
+   */
+  dateGroup?: string
   status: 'sending' | 'sent' | 'read' | 'failed'
   replyTo?: string
   replyInfo?: MessageReplyInfo
   editedAt?: string
   reactions?: MessageReaction[]
+  /**
+   * @desc 是否已撤回
+   */
+  recalled?: boolean
+  /**
+   * @desc 撤回前的原始文本，用于「重新编辑」
+   */
+  recalledContent?: string
+  /**
+   * @desc 文件消息元数据
+   */
+  fileInfo?: MessageFileInfo
+  /**
+   * @desc 语音消息转文字内容
+   */
+  voiceTranscript?: string
+  /**
+   * @desc 合并转发聊天记录详情
+   */
+  forwardInfo?: MessageForwardInfo
 }
 
 export interface GlobalSearchMessagePayload {
@@ -196,6 +303,9 @@ export interface ChatSendPayload {
   replyTo?: string
   replyInfo?: MessageReplyInfo
   editId?: string
+  fileInfo?: MessageFileInfo
+  voiceTranscript?: string
+  forwardInfo?: MessageForwardInfo
 }
 
 // Contact types
@@ -247,15 +357,22 @@ export interface ConversationListEmits {
 export interface MessageListEmits {
   (e: 'retry', message: Message): void
   (e: 'recall', message: Message): void
+  (e: 'reEditRecalled', content: string): void
   (e: 'delete', message: Message): void
   (e: 'copy', message: Message): void
   (e: 'reply', message: Message): void
   (e: 'edit', message: Message): void
+  (e: 'forward', message: Message): void
+  (e: 'openForwardDetail', message: Message): void
+  (e: 'enterMultiSelect', message: Message): void
+  (e: 'toggleSelect', messageId: string): void
+  (e: 'mentionUser', name: string): void
   (e: 'favorite', message: Message): void
   (e: 'reaction', message: Message, emoji: string): void
   (e: 'previewImage', url: string): void
   (e: 'download', message: Message): void
   (e: 'showUser', user: UserInfo): void
+  (e: 'loadMore'): void
   (e: 'scrollToBottom'): void
   (e: 'unreadClear'): void
 }
@@ -263,10 +380,18 @@ export interface MessageListEmits {
 export interface MessageItemEmits {
   (e: 'retry'): void
   (e: 'recall'): void
+  (e: 'reEditRecalled', content: string): void
   (e: 'delete'): void
   (e: 'copy'): void
   (e: 'reply'): void
   (e: 'edit'): void
+  (e: 'forward'): void
+  (e: 'openForwardDetail'): void
+  (e: 'enterMultiSelect'): void
+  (e: 'toggleSelect'): void
+  (e: 'mentionUser', name: string): void
+  (e: 'locateReply', messageId: string): void
+  (e: 'toggleVoice'): void
   (e: 'favorite'): void
   (e: 'reaction', emoji: string): void
   (e: 'previewImage', url: string): void
@@ -289,6 +414,8 @@ export interface MessageEditorEmits {
   (e: 'typing'): void
   (e: 'stopTyping'): void
   (e: 'cancelCompose'): void
+  (e: 'draftChange', value: string): void
+  (e: 'editLastMessage'): void
 }
 
 export interface EmojiPickerEmits {

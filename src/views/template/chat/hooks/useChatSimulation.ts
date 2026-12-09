@@ -84,6 +84,7 @@ export function useChatSimulation(options: UseChatSimulationOptions) {
             hour: '2-digit',
             minute: '2-digit',
           }),
+          dateGroup: '今天',
           status: 'read',
         }
 

@@ -10,6 +10,7 @@
       <Sider
         :active-key="activeKey"
         :conversations="conversations"
+        :drafts-by-conversation="draftsByConversation"
         :contacts="contacts"
         :friend-groups="friendGroups"
         :groups="groups"
@@ -34,17 +35,25 @@
       />
       <MessageArea
         :conversation="activeConversation"
+        :conversations="conversations"
         :favorite-message-ids="favoriteMessageIds"
         :messages="activeMessages"
         :typing="isCurrentConversationTyping"
         :unread-count="activeUnreadCount"
         :settings="chatSettings"
+        :draft="activeDraft"
+        :has-more-history="hasMoreHistory"
+        :loading-history="loadingHistory"
+        :locate-request="locateRequest"
         @send="handleMessageSend"
         @typing="handleTyping"
         @stop-typing="handleStopTyping"
         @retry-message="handleMessageRetry"
         @recall-message="handleMessageRecall"
         @delete-message="handleMessageDelete"
+        @batch-delete-messages="handleMessagesBatchDelete"
+        @batch-favorite-messages="handleMessagesBatchFavorite"
+        @forward-messages="handleMessagesForward"
         @copy-message="handleMessageCopy"
         @toggle-favorite="toggleMessageFavorite"
         @reaction-message="handleMessageReaction"
@@ -56,6 +65,8 @@
         @toggle-mute="toggleConversationMuted"
         @clear-messages="handleMessagesClear"
         @open-group-panel="openGroupPanel"
+        @load-more-history="loadHistoryMessages"
+        @draft-change="updateActiveDraft"
         @unread-clear="markConversationRead(activeConversationId)"
       />
     </div>
@@ -113,19 +124,11 @@
       @select-message="selectGlobalMessage"
     />
 
-    <a-modal
+    <ImageGalleryModal
       v-model:open="imagePreviewOpen"
-      title="图片预览"
-      :footer="null"
-      centered
-    >
-      <img
-        v-if="previewImageUrl"
-        :src="previewImageUrl"
-        alt="聊天图片"
-        class="max-h-[70vh] w-full rounded-6 object-contain"
-      />
-    </a-modal>
+      :images="activeConversationImages"
+      :initial-url="previewImageUrl"
+    />
   </View>
 </template>
 
@@ -142,13 +145,20 @@ import {
   Sider,
   UserDetailModal,
 } from './components'
+import ImageGalleryModal from './components/message-area/components/image-gallery-modal.vue'
 import { useChat, useChatPanels } from './hooks'
 
 const {
   activeKey,
   activeConversationId,
   activeConversation,
+  activeDraft,
+  activeConversationImages,
   activeUnreadCount,
+  draftsByConversation,
+  hasMoreHistory,
+  loadingHistory,
+  locateRequest,
   isSidebarResizing,
   sidebarStyle,
   imagePreviewOpen,
@@ -179,12 +189,17 @@ const {
   handleMessageRetry,
   handleMessageRecall,
   handleMessageDelete,
+  handleMessagesBatchDelete,
+  handleMessagesBatchFavorite,
+  handleMessagesForward,
   handleMessageCopy,
   toggleMessageFavorite,
   handleMessageReaction,
   handleImagePreview,
   handleMessageDownload,
   handleCall,
+  loadHistoryMessages,
+  updateActiveDraft,
   toggleConversationPinned,
   toggleConversationMuted,
   markConversationRead,

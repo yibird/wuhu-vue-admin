@@ -19,6 +19,7 @@
               aria-label="会话列表"
               role="list"
               :items="filteredConversations"
+              :row-hoverable="false"
               :styles="{ item: { padding: '0', borderBottom: 'none' } }"
               row-key="id"
             >
@@ -30,7 +31,7 @@
                   >
                     <button
                       type="button"
-                      class="group relative block-button p-10 motion-press transition-all hover:translate-x-1"
+                      class="group relative block-button p-10 text-left transition-colors duration-150"
                       :class="
                         activeConversationId === conv.id
                           ? 'bg-transparent'
@@ -99,6 +100,17 @@
                           </div>
                           <div class="mt-5 flex-1">
                             <span
+                              v-if="getConversationDraft(conv.id)"
+                              class="block truncate text-sm text-secondary"
+                              :title="`[草稿] ${getConversationDraft(conv.id)}`"
+                            >
+                              <span class="mr-4 text-error font-500"
+                                >[草稿]</span
+                              >
+                              <span>{{ getConversationDraft(conv.id) }}</span>
+                            </span>
+                            <span
+                              v-else
                               class="block truncate text-sm text-secondary"
                               :title="conv.lastMessage"
                             >
@@ -189,14 +201,21 @@ import type { Conversation, ConversationListEmits } from '../types'
 interface Props {
   conversations?: Conversation[]
   activeConversationId?: string
+  draftsByConversation?: Record<string, string>
   loading?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   conversations: () => [],
   activeConversationId: '',
+  draftsByConversation: () => ({}),
   loading: false,
 })
+
+function getConversationDraft(conversationId: string) {
+  if (conversationId === props.activeConversationId) return ''
+  return props.draftsByConversation[conversationId]?.trim() ?? ''
+}
 
 const emits = defineEmits<ConversationListEmits>()
 

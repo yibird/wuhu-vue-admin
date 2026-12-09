@@ -24,6 +24,7 @@
             role="list"
             sticky
             :items="flatContacts"
+            :row-hoverable="false"
             :group="{ key: getContactGroupKey, title: renderGroupHeader }"
             :styles="{
               item: { padding: '0', borderBottom: 'none' },
@@ -34,11 +35,11 @@
             <template #itemRender="contact">
               <div>
                 <div
-                  class="group relative rounded-6 transition-[background-color,box-shadow,transform] duration-200 ease-[var(--w-motion-ease-enter)] hover:(translate-x-1 bg-hover shadow-xs) active:scale-99"
+                  class="group relative rounded-6 transition-colors duration-150 hover:bg-hover"
                 >
                   <button
                     type="button"
-                    class="block-button p-10 pr-72 text-left motion-press focus-visible:(outline-none bg-hover ring-2 ring-primary/24)"
+                    class="block-button p-10 pr-72 text-left focus-visible:(outline-none bg-hover ring-2 ring-primary/24)"
                     :aria-label="`查看${contact.name}资料`"
                     @click="handleSelect(contact)"
                   >
