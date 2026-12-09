@@ -3,6 +3,7 @@ import { menus } from '@/config'
 import { usePermission } from '@/hooks/usePermission'
 import { getToken } from '@/utils'
 import { getSafeRedirect } from '../utils'
+import { markRouteViewPending } from '../utils/route'
 
 import type { Router } from 'vue-router'
 import type { IRouteMeta } from '../types'
@@ -48,6 +49,9 @@ export function setupGlobalBeforeEachRouteGuard(router: Router) {
     if (permission && !hasPermission(permission)) {
       return { path: '/403', replace: true }
     }
+
+    // 鉴权放行后立刻加载目标视图 chunk（与离场动画并行），未就绪时内容区显示 Loading
+    markRouteViewPending(to.path)
 
     return true
   })

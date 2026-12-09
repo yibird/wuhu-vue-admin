@@ -1,6 +1,10 @@
 <template>
   <Scrollbar class="flex-1">
-    <div @mouseover="onMenuIntent" @focusin="onMenuIntent">
+    <div
+      @mouseover="onMenuIntent"
+      @pointerdown="onMenuIntent"
+      @focusin="onMenuIntent"
+    >
       <a-menu
         :selected-keys="selectedKeys"
         :open-keys="menuOpenKeys"
@@ -145,6 +149,7 @@ const onOpenChange: MenuProps['onOpenChange'] = (keys) => {
 }
 
 const onClick: MenuProps['onClick'] = ({ key }) => {
+  prefetchByMenuId(String(key))
   openTab(key)
   closeCollapsedPopup()
 }

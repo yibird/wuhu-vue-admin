@@ -8,6 +8,18 @@ import { isUrl } from '@/utils'
 import type { TabNavOption } from '@/store/tabs/types'
 
 /**
+ * 可选的路由视图预取回调（由 router 初始化时注入），
+ * 避免 hooks -> router 的静态循环引用并保持纯逻辑单测在 Node 环境可运行。
+ */
+let tabRoutePrefetcher: ((path: string) => unknown) | undefined
+
+export function registerTabRoutePrefetcher(
+  prefetcher: (path: string) => unknown
+) {
+  tabRoutePrefetcher = prefetcher
+}
+
+/**
  * 解析 Tab 对应的路由 path
  *
  * 外链菜单不是路由,点击后由地址栏承载 URL(形如 `/https://example.com`),
@@ -97,6 +109,10 @@ const useTabsNavigation = createSharedComposable(() => {
       if (!tab) return
 
       cancelNavigation?.()
+      // 切 Tab 瞬间即开始预加载目标页面 chunk，不等待两帧延迟与旧页面离场动画
+      if (tab.path && !isUrl(tab.path)) {
+        tabRoutePrefetcher?.(tab.path)
+      }
       if (typeof requestAnimationFrame === 'undefined') {
         navigateTab(tab)
         return

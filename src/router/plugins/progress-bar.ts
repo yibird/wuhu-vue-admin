@@ -1,6 +1,7 @@
 import topbar, { type TopbarConfigOptions } from 'topbar'
 import { watch, type WatchStopHandle } from 'vue'
 import { appStore } from '@/store'
+import { isRouteViewLoaded, prefetchRouteView } from '../utils'
 import type { RouterPlugin } from './types'
 
 function getBarColors(themeColor: string) {
@@ -12,7 +13,7 @@ function getBarColors(themeColor: string) {
 }
 
 const defaultOptions: TopbarConfigOptions = {
-  autoRun: false,
+  autoRun: true,
   barThickness: 2,
   shadowBlur: 0,
 }
@@ -29,6 +30,7 @@ export function createProgressBarPlugin(
 ): RouterPlugin {
   let watcher: WatchStopHandle | undefined
   let hideTimer: ReturnType<typeof setTimeout> | undefined
+  let navSeq = 0
   const mergedOptions = {
     ...defaultOptions,
     ...options,
@@ -43,36 +45,60 @@ export function createProgressBarPlugin(
     )
   }
 
+  const clearHideTimer = () => {
+    if (!hideTimer) return
+    clearTimeout(hideTimer)
+    hideTimer = undefined
+  }
+
+  const scheduleHide = (delay: number, seq: number) => {
+    clearHideTimer()
+    hideTimer = setTimeout(() => {
+      hideTimer = undefined
+      if (seq === navSeq) topbar.hide()
+    }, delay)
+  }
+
   return {
     name: 'progress-bar',
     hooks: {
       onBeforeEach() {
-        if (hideTimer) {
-          clearTimeout(hideTimer)
-          hideTimer = undefined
-        }
+        navSeq += 1
+        clearHideTimer()
         if (!appStore().animation.enableProgressBar) return
         watchThemeColor()
         topbar.show()
-        topbar.progress()
       },
-      onAfterEach() {
-        // 导航结束到新页面入场之间还有离场动画与骨架屏,
-        // 延迟收起进度条,避免它比页面内容先消失、看起来像没生效
-        if (hideTimer) clearTimeout(hideTimer)
-        hideTimer = setTimeout(() => {
-          hideTimer = undefined
+      onAfterEach(to) {
+        if (!appStore().animation.enableProgressBar) {
           topbar.hide()
-        }, 300)
+          return
+        }
+        const currentSeq = navSeq
+        // 路由视图 chunk 已就绪时，待离场/入场转场衔接后平滑收起
+        if (isRouteViewLoaded(to.path)) {
+          scheduleHide(220, currentSeq)
+          return
+        }
+        // 路由 chunk 仍在异步加载中：等真实加载完成再收起进度条，避免提前消失
+        const pending = prefetchRouteView(to.path)
+        if (!pending) {
+          scheduleHide(220, currentSeq)
+          return
+        }
+        pending
+          .catch(() => {})
+          .finally(() => {
+            if (currentSeq !== navSeq) return
+            scheduleHide(120, currentSeq)
+          })
       },
     },
     onDispose() {
       watcher?.()
       watcher = undefined
-      if (hideTimer) {
-        clearTimeout(hideTimer)
-        hideTimer = undefined
-      }
+      clearHideTimer()
+      topbar.hide()
     },
   }
 }

@@ -1,8 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { registerTabRoutePrefetcher } from '@/hooks/useTabs'
 import { routes } from './routes'
 import { useRegisterRoutes } from './hooks/useRegisterRoutes'
 import { plugins, setupRouterPlugins } from './plugins'
 import { setupGlobalRouteGuard } from './guard'
+import { prefetchRouteView } from './utils'
 import type { App } from 'vue'
 
 export const router = createRouter({
@@ -11,6 +13,7 @@ export const router = createRouter({
 })
 
 export function setupRouter(app: App) {
+  registerTabRoutePrefetcher(prefetchRouteView)
   const { isRegistered, registerRoutes } = useRegisterRoutes(router)
   if (!isRegistered.value) {
     registerRoutes()
