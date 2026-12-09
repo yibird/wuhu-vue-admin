@@ -10,12 +10,28 @@ export type {
   ActionTypeDefinition,
 } from './actions'
 export { executeQuery } from './datasource'
-export { FORM_CONTEXT_KEY, RUNTIME_KEY } from './keys'
+export {
+  countEventFlowNodes,
+  createEventFlowNode,
+  EVENT_FLOW_NODE_META,
+  executeEventFlow,
+  getEventFlowNodeMeta,
+} from './event-flow'
+export type {
+  EventFlowNodeMeta,
+  EventFlowRunLog,
+  EventFlowTraceEntry,
+  ExecuteEventFlowOptions,
+} from './event-flow'
+export { FORM_CONTEXT_KEY, NODE_CONTEXT_KEY, RUNTIME_KEY } from './keys'
+export type { FormRuntimeContext, NodeRenderContext } from './keys'
 export { createPermissionChecker } from './permissions'
 export type { PermissionChecker, PermissionUser } from './permissions'
 export { createRuntime } from './runtime'
 export type {
+  ComponentMethodHandler,
   EvaluateOptions,
+  NodeRuntimeOverride,
   QueryState,
   RuntimeApi,
   RuntimeOptions,
@@ -23,6 +39,7 @@ export type {
 export {
   getLayout,
   mergeStyle,
+  parseInlineCssDeclarations,
   resolveNodeClassName,
   resolveNodeStyle,
 } from './style'

@@ -1,19 +1,23 @@
-import { computed, inject, watch } from 'vue'
+import { computed, inject, provide, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
-import { componentRegistry, registryVersion } from '../core/registry'
-import type { MaterialStatus } from '../core/registry'
-import { FORM_CONTEXT_KEY, RUNTIME_KEY } from '../core/runtime/keys'
+
 import {
+  componentRegistry,
+  registryVersion,
+  FORM_CONTEXT_KEY,
+  NODE_CONTEXT_KEY,
+  RUNTIME_KEY,
   getLayout,
   mergeStyle,
   resolveNodeClassName,
   resolveNodeStyle,
-} from '../core/runtime/style'
+} from '../core'
 import type {
+  MaterialStatus,
   ComponentSchema,
   FlatNodeRecord,
   LayoutMode,
-} from '../core/schema/types'
+} from '../core'
 
 function handlerKey(name: string) {
   return `on${name.charAt(0).toUpperCase()}${name.slice(1)}`
@@ -39,6 +43,11 @@ export function useNodeBinding(
     )
   }
   const form = inject(FORM_CONTEXT_KEY, undefined)
+
+  provide(NODE_CONTEXT_KEY, {
+    nodeId: computed(() => nodeSource.value?.id ?? ''),
+    mode: options.mode,
+  })
 
   const registered = computed(() => {
     registryVersion.value
@@ -180,9 +189,13 @@ export function useNodeBinding(
   const slotName = computed(() => definition.value?.slot ?? 'default')
 
   const visible = computed(() => {
+    if (options.mode === 'design') return true
+    const id = nodeSource.value?.id
+    if (id && runtime.nodeOverrides[id]?.visible !== undefined) {
+      return Boolean(runtime.nodeOverrides[id].visible)
+    }
     const expr = nodeSource.value?.condition?.visible
     if (!expr) return true
-    if (options.mode === 'design') return true
     return Boolean(runtime.evaluate(expr, { fallback: true }))
   })
 
@@ -193,6 +206,14 @@ export function useNodeBinding(
   })
 
   const disabled = computed(() => {
+    const id = nodeSource.value?.id
+    if (
+      options.mode === 'runtime' &&
+      id &&
+      runtime.nodeOverrides[id]?.disabled !== undefined
+    ) {
+      return Boolean(runtime.nodeOverrides[id].disabled)
+    }
     const expr = nodeSource.value?.condition?.disabled
     if (!expr) return false
     return Boolean(runtime.evaluate(expr, { fallback: false }))

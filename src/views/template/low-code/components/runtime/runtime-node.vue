@@ -77,7 +77,8 @@
 import { onErrorCaptured, shallowRef, toRef } from 'vue'
 import { Icon } from '@/components/icon'
 import { useNodeBinding } from '../../hooks/useNodeBinding'
-import type { ComponentSchema, LayoutMode } from '../../core/schema/types'
+
+import type { ComponentSchema, LayoutMode } from '../../core'
 
 const props = withDefaults(
   defineProps<{

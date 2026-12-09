@@ -105,7 +105,72 @@
     </section>
 
     <section class="grid gap-8 border-0 b-t-1-secondary pt-10">
-      <div class="text-11px text-muted font-600">尺寸与间距</div>
+      <div class="text-11px text-muted font-600">盒模型（外边距 / 内边距）</div>
+      <!-- Marsview 风格可视化盒模型 -->
+      <div class="lc-box-model">
+        <span class="lc-box-model__tag">MARGIN</span>
+        <input
+          class="lc-box-input is-top"
+          :value="marginSides.top"
+          placeholder="0"
+          title="margin-top"
+          @change="setBoxSide('margin', 0, $event)"
+        />
+        <input
+          class="lc-box-input is-right"
+          :value="marginSides.right"
+          placeholder="0"
+          title="margin-right"
+          @change="setBoxSide('margin', 1, $event)"
+        />
+        <input
+          class="lc-box-input is-bottom"
+          :value="marginSides.bottom"
+          placeholder="0"
+          title="margin-bottom"
+          @change="setBoxSide('margin', 2, $event)"
+        />
+        <input
+          class="lc-box-input is-left"
+          :value="marginSides.left"
+          placeholder="0"
+          title="margin-left"
+          @change="setBoxSide('margin', 3, $event)"
+        />
+        <div class="lc-box-model__inner">
+          <span class="lc-box-model__tag">PADDING</span>
+          <input
+            class="lc-box-input is-top"
+            :value="paddingSides.top"
+            placeholder="0"
+            title="padding-top"
+            @change="setBoxSide('padding', 0, $event)"
+          />
+          <input
+            class="lc-box-input is-right"
+            :value="paddingSides.right"
+            placeholder="0"
+            title="padding-right"
+            @change="setBoxSide('padding', 1, $event)"
+          />
+          <input
+            class="lc-box-input is-bottom"
+            :value="paddingSides.bottom"
+            placeholder="0"
+            title="padding-bottom"
+            @change="setBoxSide('padding', 2, $event)"
+          />
+          <input
+            class="lc-box-input is-left"
+            :value="paddingSides.left"
+            placeholder="0"
+            title="padding-left"
+            @change="setBoxSide('padding', 3, $event)"
+          />
+          <div class="lc-box-model__core">内容区</div>
+        </div>
+      </div>
+
       <div class="grid grid-cols-2 gap-6">
         <label class="lc-style-cell">
           <span>宽度</span>
@@ -279,6 +344,18 @@
           @change="setText('className', $event)"
         />
       </label>
+      <label class="grid gap-4">
+        <span class="text-11px text-secondary"
+          >自定义 CSS 声明（节点内联）</span
+        >
+        <a-textarea
+          :value="textOf('customCss')"
+          :rows="3"
+          class="font-mono text-11px"
+          placeholder="如：backdrop-filter: blur(8px); transition: all 0.2s;"
+          @change="setText('customCss', $event)"
+        />
+      </label>
     </section>
 
     <section v-if="single" class="grid gap-8 border-0 b-t-1-secondary pt-10">
@@ -325,7 +402,8 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { useDesignerContext } from '../../hooks'
-import type { FlatNodeRecord, StyleSchema } from '../../core/schema/types'
+
+import type { FlatNodeRecord, StyleSchema } from '../../core'
 
 type StyleScope = 'base' | 'tablet' | 'mobile'
 
@@ -448,6 +526,53 @@ function setNumber(key: keyof StyleSchema, value: number | string | null) {
   } as Partial<StyleSchema>)
 }
 
+function parseBoxSides(raw: string | undefined) {
+  const parts = (raw ?? '').trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return { top: '', right: '', bottom: '', left: '' }
+  if (parts.length === 1) {
+    return { top: parts[0], right: parts[0], bottom: parts[0], left: parts[0] }
+  }
+  if (parts.length === 2) {
+    return { top: parts[0], right: parts[1], bottom: parts[0], left: parts[1] }
+  }
+  if (parts.length === 3) {
+    return { top: parts[0], right: parts[1], bottom: parts[2], left: parts[1] }
+  }
+  return { top: parts[0], right: parts[1], bottom: parts[2], left: parts[3] }
+}
+
+const marginSides = computed(() => parseBoxSides(baseStyle.value.margin))
+const paddingSides = computed(() => parseBoxSides(baseStyle.value.padding))
+
+function setBoxSide(
+  prop: 'margin' | 'padding',
+  sideIndex: 0 | 1 | 2 | 3,
+  event: Event
+) {
+  const rawVal = (event.target as HTMLInputElement).value.trim()
+  const normalized =
+    rawVal === ''
+      ? '0px'
+      : /^\d+(\.\d+)?$/.test(rawVal)
+        ? `${rawVal}px`
+        : rawVal
+  const current = prop === 'margin' ? marginSides.value : paddingSides.value
+  const sides = [
+    current.top || '0px',
+    current.right || '0px',
+    current.bottom || '0px',
+    current.left || '0px',
+  ]
+  sides[sideIndex] = normalized
+  const shorthand =
+    sides[0] === sides[1] && sides[1] === sides[2] && sides[2] === sides[3]
+      ? sides[0]
+      : sides[0] === sides[2] && sides[1] === sides[3]
+        ? `${sides[0]} ${sides[1]}`
+        : sides.join(' ')
+  setStyle({ [prop]: shorthand } as Partial<StyleSchema>)
+}
+
 function setColor(key: keyof StyleSchema, event: Event) {
   setStyle({
     [key]: (event.target as HTMLInputElement).value,
@@ -487,6 +612,90 @@ function setColor(key: keyof StyleSchema, event: Event) {
   & > span:first-child {
     font-size: 11px;
     color: rgb(var(--w-text-secondary));
+  }
+}
+
+.lc-box-model {
+  position: relative;
+  padding: 22px 34px;
+  background: rgb(var(--w-color-warning) / 10%);
+  border: 1px dashed rgb(var(--w-color-warning) / 45%);
+  border-radius: 7px;
+}
+
+.lc-box-model__inner {
+  position: relative;
+  padding: 22px 34px;
+  background: rgb(var(--w-color-success) / 10%);
+  border: 1px solid rgb(var(--w-color-success) / 45%);
+  border-radius: 5px;
+}
+
+.lc-box-model__core {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  font-size: 10px;
+  color: rgb(var(--w-color-primary));
+  background: rgb(var(--w-color-primary) / 10%);
+  border: 1px solid rgb(var(--w-color-primary) / 30%);
+  border-radius: 4px;
+}
+
+.lc-box-model__tag {
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  font-size: 9px;
+  font-weight: 600;
+  color: rgb(var(--w-text-muted));
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.lc-box-input {
+  position: absolute;
+  width: 34px;
+  height: 18px;
+  padding: 0 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: rgb(var(--w-text-main));
+  text-align: center;
+  outline: none;
+  background: rgb(var(--w-bg-container) / 85%);
+  border: 1px solid transparent;
+  border-radius: 3px;
+
+  &:hover,
+  &:focus {
+    background: rgb(var(--w-bg-container));
+    border-color: rgb(var(--w-color-primary));
+  }
+
+  &.is-top {
+    top: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  &.is-bottom {
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  &.is-left {
+    top: 50%;
+    left: 2px;
+    transform: translateY(-50%);
+  }
+
+  &.is-right {
+    top: 50%;
+    right: 2px;
+    transform: translateY(-50%);
   }
 }
 </style>

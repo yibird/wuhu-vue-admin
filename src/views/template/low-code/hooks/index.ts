@@ -1,10 +1,15 @@
 export {
   endPaletteDrag,
+  floatingDragGhost,
   paletteDragType,
   startPaletteDrag,
+  startPalettePointerDrag,
   useCanvasInteraction,
 } from './useCanvasInteraction'
-export type { CanvasInteractionOptions } from './useCanvasInteraction'
+export type {
+  CanvasInteractionOptions,
+  FloatingDragGhost,
+} from './useCanvasInteraction'
 export { useCanvasView } from './useCanvasView'
 export type { CanvasViewApi, CanvasViewOptions } from './useCanvasView'
 export { useDesigner } from './useDesigner'

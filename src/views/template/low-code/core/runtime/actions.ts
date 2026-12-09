@@ -1,4 +1,5 @@
 import { message } from 'antdv-next'
+import { resolveSafeExternalUrl } from '@/utils'
 import type { ValueSchema } from '../schema/types'
 import type { RuntimeApi } from './runtime'
 
@@ -245,9 +246,14 @@ export function setupBuiltinActions() {
       },
     ],
     handler: ({ params }) => {
-      const url = String(params.url ?? '')
-      if (!url) return
-      window.open(url, String(params.target ?? '_blank'))
+      const safeUrl = resolveSafeExternalUrl(String(params.url ?? ''))
+      if (!safeUrl) return
+      const target = String(params.target ?? '_blank')
+      window.open(
+        safeUrl,
+        target,
+        target === '_blank' ? 'noopener,noreferrer' : undefined
+      )
     },
   })
 

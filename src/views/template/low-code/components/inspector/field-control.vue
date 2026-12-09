@@ -26,6 +26,18 @@
         placeholder="例如 queries.users.data 或 variables.count"
         @change="onBindingChange"
       />
+      <div v-if="quickExprChips.length" class="flex flex-wrap gap-4">
+        <button
+          v-for="chip in quickExprChips"
+          :key="chip.expr"
+          class="lc-expr-chip"
+          type="button"
+          :title="chip.expr"
+          @click="applyQuickExpr(chip.expr)"
+        >
+          {{ chip.label }}
+        </button>
+      </div>
       <div v-if="bindingError" class="text-11px text-error">
         {{ bindingError }}
       </div>
@@ -157,11 +169,12 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { Icon } from '@/components/icon'
-import { validateExpression } from '../../core/expression'
+
+import { validateExpression } from '../../core'
+import type { FlatNodeRecord, PropField } from '../../core'
 import { useDesignerContext } from '../../hooks'
 import JsonFieldEditor from './json-field-editor.vue'
 import OptionListEditor from './option-list-editor.vue'
-import type { FlatNodeRecord, PropField } from '../../core/schema/types'
 
 const props = defineProps<{
   node: FlatNodeRecord
@@ -238,6 +251,23 @@ function toggleBinding() {
   designer.setBinding(props.node.id, props.field.key, fallback)
 }
 
+const quickExprChips = computed(() => {
+  const chips: { label: string; expr: string }[] = []
+  for (const q of designer.queries.value.slice(0, 3)) {
+    chips.push({ label: `接口:${q.id}`, expr: `queries.${q.id}.data` })
+  }
+  for (const v of designer.variables.value.slice(0, 3)) {
+    chips.push({ label: `变量:${v.name}`, expr: `variables.${v.name}` })
+  }
+  chips.push({ label: '用户名', expr: 'user.name' })
+  return chips
+})
+
+function applyQuickExpr(expr: string) {
+  bindingError.value = ''
+  designer.setBinding(props.node.id, props.field.key, expr)
+}
+
 function onBindingChange(event: Event) {
   const expression = (event.target as HTMLInputElement).value
   if (expression.trim()) {
@@ -273,6 +303,22 @@ function onBindingChange(event: Event) {
     color: rgb(var(--w-color-primary));
     background: rgb(var(--w-color-primary) / 10%);
     border-color: rgb(var(--w-color-primary) / 40%);
+  }
+}
+
+.lc-expr-chip {
+  padding: 1px 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: rgb(var(--w-color-primary));
+  cursor: pointer;
+  background: rgb(var(--w-color-primary) / 8%);
+  border: 1px solid rgb(var(--w-color-primary) / 22%);
+  border-radius: 4px;
+  transition: background-color 140ms ease;
+
+  &:hover {
+    background: rgb(var(--w-color-primary) / 16%);
   }
 }
 </style>

@@ -3,7 +3,11 @@ import {
   normalizeMaterialSchema,
   validateAndMigrateSchema,
 } from './schema'
-import type { ApplicationSchema, MaterialSchema } from './schema/types'
+import type {
+  ApplicationSchema,
+  MaterialSchema,
+  PublishEnv,
+} from './schema/types'
 import type { AiLlmConfig } from './ai/types'
 
 const DRAFT_PREFIX = 'low-code-v2:draft:'
@@ -11,7 +15,34 @@ const DRAFT_META_PREFIX = 'low-code-v2:draft-meta:'
 const PUBLISHED_PREFIX = 'low-code-v2:published:'
 const MATERIAL_KEY = 'low-code-v2:materials'
 const AI_CONFIG_KEY = 'low-code-v3:ai-config'
-const MAX_VERSIONS = 30
+const MAX_VERSIONS = 40
+
+/**
+ * 发布环境展示元信息（对应 Marsview STG / PRE / PRD 三环境体系）
+ */
+export const PUBLISH_ENV_META: Record<
+  PublishEnv,
+  { label: string; short: string; color: string; description: string }
+> = {
+  stg: {
+    label: '测试环境',
+    short: 'STG',
+    color: 'blue',
+    description: '用于开发联调与 QA 功能验证',
+  },
+  pre: {
+    label: '预发环境',
+    short: 'PRE',
+    color: 'orange',
+    description: '上线前灰度回归与验收',
+  },
+  prd: {
+    label: '生产环境',
+    short: 'PRD',
+    color: 'green',
+    description: '面向正式用户的线上稳定版本',
+  },
+}
 
 /**
  * 发布版本快照
@@ -20,6 +51,7 @@ export interface PublishedSnapshot {
   id: string
   appId: string
   version: string
+  env: PublishEnv
   time: number
   note?: string
   current?: boolean
@@ -28,8 +60,14 @@ export interface PublishedSnapshot {
 
 export interface PublishOptions {
   version: string
+  env?: PublishEnv
   note?: string
   setCurrent?: boolean
+}
+
+function normalizeEnv(raw: unknown): PublishEnv {
+  if (raw === 'stg' || raw === 'pre' || raw === 'prd') return raw
+  return 'prd'
 }
 
 function readJson<T>(key: string, fallback: T): T {
@@ -80,15 +118,29 @@ export function clearDraft(appId: string) {
   window.localStorage.removeItem(`${DRAFT_META_PREFIX}${appId}`)
 }
 
+function markCurrentForEnv(
+  versions: PublishedSnapshot[],
+  env: PublishEnv,
+  id: string
+) {
+  for (const item of versions) {
+    if (item.env === env) {
+      item.current = item.id === id
+    }
+  }
+}
+
 export function publishApp(
   schema: ApplicationSchema,
   options: PublishOptions
 ): PublishedSnapshot {
+  const env = normalizeEnv(options.env)
   const setCurrent = options.setCurrent ?? true
   const snapshot: PublishedSnapshot = {
-    id: `pub-${Date.now().toString(36)}`,
+    id: `pub-${env}-${Date.now().toString(36)}`,
     appId: schema.app.id,
     version: options.version,
+    env,
     time: Date.now(),
     note: options.note?.trim() || undefined,
     current: setCurrent,
@@ -96,14 +148,15 @@ export function publishApp(
   }
   const versions = listPublished(schema.app.id)
   const duplicated = versions.findIndex(
-    (item) => item.version === options.version
+    (item) => item.version === options.version && item.env === env
   )
   if (duplicated >= 0) versions.splice(duplicated, 1)
   versions.unshift(snapshot)
   const next = versions.slice(0, MAX_VERSIONS)
-  if (setCurrent) markCurrentVersion(next, snapshot.id)
-  if (!next.some((item) => item.current) && next.length) {
-    next[0].current = true
+  if (setCurrent) markCurrentForEnv(next, env, snapshot.id)
+  if (!next.some((item) => item.env === env && item.current)) {
+    const firstInEnv = next.find((item) => item.env === env)
+    if (firstInEnv) firstInEnv.current = true
   }
   writeJson(`${PUBLISHED_PREFIX}${schema.app.id}`, next)
   return snapshot
@@ -115,42 +168,85 @@ export function listPublished(appId: string): PublishedSnapshot[] {
     .map((entry) => {
       const migrated = validateAndMigrateSchema(entry.schema)
       if (!migrated.valid || !migrated.schema) return null
-      return { ...entry, schema: migrated.schema }
+      return {
+        ...entry,
+        env: normalizeEnv(entry.env),
+        schema: migrated.schema,
+      }
     })
     .filter((item): item is PublishedSnapshot => item !== null)
 }
 
 export function loadPublished(
   appId: string,
-  version?: string
+  version?: string,
+  env?: PublishEnv
 ): PublishedSnapshot | undefined {
   const versions = listPublished(appId)
   if (!versions.length) return undefined
   if (version) {
+    if (env) {
+      const exact = versions.find(
+        (item) => item.version === version && item.env === env
+      )
+      if (exact) return exact
+    }
     return versions.find((item) => item.version === version)
   }
-  return versions.find((item) => item.current) ?? versions[0]
+  if (env) {
+    return (
+      versions.find((item) => item.env === env && item.current) ??
+      versions.find((item) => item.env === env)
+    )
+  }
+  return (
+    versions.find((item) => item.env === 'prd' && item.current) ??
+    versions.find((item) => item.current) ??
+    versions[0]
+  )
 }
 
 export function setCurrentVersion(appId: string, id: string) {
   const versions = listPublished(appId)
-  if (!versions.some((item) => item.id === id)) return
-  markCurrentVersion(versions, id)
+  const target = versions.find((item) => item.id === id)
+  if (!target) return
+  markCurrentForEnv(versions, target.env, id)
   writeJson(`${PUBLISHED_PREFIX}${appId}`, versions)
+}
+
+/**
+ * 将某个已发布版本提升发布到目标环境（如 STG -> PRE -> PRD）
+ */
+export function promotePublished(
+  appId: string,
+  sourceId: string,
+  targetEnv: PublishEnv
+): PublishedSnapshot | undefined {
+  const versions = listPublished(appId)
+  const source = versions.find((item) => item.id === sourceId)
+  if (!source) return undefined
+  return publishApp(source.schema, {
+    version: source.version,
+    env: targetEnv,
+    note: source.note
+      ? `[晋级自 ${PUBLISH_ENV_META[source.env].short}] ${source.note}`
+      : `晋级自 ${PUBLISH_ENV_META[source.env].short} v${source.version}`,
+    setCurrent: true,
+  })
 }
 
 export function deletePublished(appId: string, id: string) {
-  const versions = listPublished(appId).filter((item) => item.id !== id)
-  if (!versions.some((item) => item.current) && versions.length) {
-    versions[0].current = true
+  const versions = listPublished(appId)
+  const target = versions.find((item) => item.id === id)
+  const remaining = versions.filter((item) => item.id !== id)
+  if (
+    target &&
+    !remaining.some((item) => item.env === target.env && item.current)
+  ) {
+    const nextInEnv = remaining.find((item) => item.env === target.env)
+    if (nextInEnv) nextInEnv.current = true
   }
-  writeJson(`${PUBLISHED_PREFIX}${appId}`, versions)
-}
-
-function markCurrentVersion(versions: PublishedSnapshot[], id: string) {
-  for (const item of versions) {
-    item.current = item.id === id
-  }
+  writeJson(`${PUBLISHED_PREFIX}${appId}`, remaining)
 }
 
 export function saveMaterials(materials: MaterialSchema[]): boolean {

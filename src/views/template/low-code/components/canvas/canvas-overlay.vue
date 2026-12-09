@@ -182,8 +182,8 @@
 import { computed, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import { Icon } from '@/components/icon'
-import { componentRegistry } from '../../core/registry'
-import { ROOT_ID } from '../../core/schema'
+
+import { componentRegistry, ROOT_ID } from '../../core'
 import { useDesignerContext } from '../../hooks'
 import { toStageRect } from '../../utils/canvas-geometry'
 import type {
@@ -645,10 +645,15 @@ function onMoreClick(id: string, key: string | number) {
 .lc-overlay__resize-ghost,
 .lc-overlay__drag-ghost {
   position: absolute;
+  z-index: 60;
   box-sizing: border-box;
-  background: rgb(var(--w-color-primary) / 8%);
-  border: 1.5px dashed rgb(var(--w-color-primary));
-  border-radius: 4px;
+  background: rgb(var(--w-bg-container) / 92%);
+  border: 0;
+  border-radius: 6px;
+  box-shadow:
+    0 0 24px rgb(15 23 42 / 14%),
+    0 10px 28px rgb(15 23 42 / 16%),
+    0 3px 10px rgb(15 23 42 / 10%);
 }
 
 .lc-overlay__size-pill {

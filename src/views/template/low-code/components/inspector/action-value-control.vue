@@ -73,10 +73,10 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { parseValueSchema } from '../../core/runtime'
+
+import { parseValueSchema } from '../../core'
+import type { ActionParamField, ValueSchema } from '../../core'
 import { useDesignerContext } from '../../hooks'
-import type { ActionParamField } from '../../core/runtime'
-import type { ValueSchema } from '../../core/schema/types'
 
 const props = defineProps<{
   value: unknown

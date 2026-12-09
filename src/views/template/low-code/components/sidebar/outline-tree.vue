@@ -1,30 +1,40 @@
 <template>
   <div class="h-full min-h-0 flex flex-col overflow-hidden">
-    <div
-      class="flex-between-center shrink-0 border-0 b-b-1-secondary px-10 py-7"
-    >
-      <span class="text-12px text-muted">共 {{ nodeCount }} 个节点</span>
-      <a-tooltip :title="allExpanded ? '全部收起' : '全部展开'">
-        <button
-          class="toolbar-icon-button-sm"
-          type="button"
-          @click="toggleExpandAll"
-        >
-          <Icon
-            :name="
-              allExpanded
-                ? 'i-lucide:chevrons-down-up'
-                : 'i-lucide:chevrons-up-down'
-            "
-            :size="14"
-          />
-        </button>
-      </a-tooltip>
+    <div class="grid gap-6 shrink-0 border-0 b-b-1-secondary px-10 py-8">
+      <div class="flex-between-center">
+        <span class="text-12px text-muted">共 {{ nodeCount }} 个节点</span>
+        <a-tooltip :title="allExpanded ? '全部收起' : '全部展开'">
+          <button
+            class="toolbar-icon-button-sm"
+            type="button"
+            @click="toggleExpandAll"
+          >
+            <Icon
+              :name="
+                allExpanded
+                  ? 'i-lucide:chevrons-down-up'
+                  : 'i-lucide:chevrons-up-down'
+              "
+              :size="14"
+            />
+          </button>
+        </a-tooltip>
+      </div>
+      <a-input
+        v-model:value="searchText"
+        size="small"
+        placeholder="筛选大纲节点…"
+        allow-clear
+      >
+        <template #prefix>
+          <Icon name="i-lucide:search" :size="12" class="text-muted" />
+        </template>
+      </a-input>
     </div>
 
-    <div class="min-h-0 flex-1 w-full">
-      <Scrollbar class="h-full">
-        <div class="min-w-0 p-8">
+    <div class="min-h-0 flex-1 w-full overflow-hidden">
+      <Scrollbar class="h-full" :options="{ overflow: { x: 'hidden' } }">
+        <div class="w-full min-w-0 box-border p-8">
           <a-tree
             v-if="treeData.length"
             class="lc-outline-tree"
@@ -133,8 +143,8 @@
 <script setup lang="ts">
 import { computed, reactive, shallowRef, watch } from 'vue'
 import { Icon, Scrollbar } from '@/components'
-import { componentRegistry, registryVersion } from '../../core/registry'
-import { ROOT_ID } from '../../core/schema'
+
+import { componentRegistry, registryVersion, ROOT_ID } from '../../core'
 import { useDesignerContext } from '../../hooks'
 import NodeContextMenu from '../canvas/node-context-menu.vue'
 
@@ -153,25 +163,34 @@ const doc = computed(() => designer.activeDoc.value)
 
 const selectedKeys = computed(() => [...designer.selectedIds.value])
 const expandedKeys = shallowRef<string[]>(collectParentKeys())
+const searchText = shallowRef('')
 const menu = reactive<{ open: boolean; x: number; y: number; nodeId?: string }>(
   { open: false, x: 0, y: 0, nodeId: undefined }
 )
 
-function buildTreeItems(parentId: string): TreeItem[] {
+function buildTreeItems(parentId: string, query: string): TreeItem[] {
   const result: TreeItem[] = []
   for (const id of doc.value.getChildIds(parentId)) {
     const node = doc.value.getNode(id)
     if (!node) continue
     const def = componentRegistry.getDefinition(node.type)
     const childIds = doc.value.getChildIds(id)
+    const children = childIds.length ? buildTreeItems(id, query) : undefined
+    const title = node.name || def?.title || node.type
+    const matched =
+      !query ||
+      title.toLowerCase().includes(query) ||
+      node.type.toLowerCase().includes(query) ||
+      id.toLowerCase().includes(query)
+    if (!matched && !children?.length) continue
     result.push({
       key: id,
-      title: node.name || def?.title || node.type,
+      title,
       icon: def?.icon,
       locked: node.meta?.locked,
       hidden: node.meta?.hidden,
       condition: Boolean(node.condition?.visible),
-      children: childIds.length ? buildTreeItems(id) : undefined,
+      children: children?.length ? children : undefined,
     })
   }
   return result
@@ -180,7 +199,7 @@ function buildTreeItems(parentId: string): TreeItem[] {
 const treeData = computed<TreeItem[]>(() => {
   doc.value.structureVersion.value
   registryVersion.value
-  return buildTreeItems(ROOT_ID)
+  return buildTreeItems(ROOT_ID, searchText.value.trim().toLowerCase())
 })
 
 const nodeCount = computed(() => doc.value.size)

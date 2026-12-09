@@ -1,13 +1,15 @@
 import { computed, shallowRef } from 'vue'
 import { tryOnScopeDispose } from '@vueuse/core'
-import { createNodeId } from '../core/schema'
+
 import {
+  createNodeId,
   generateLlmAiPlan,
   generateLocalAiPlan,
   LOW_CODE_AI_SUGGESTIONS,
-} from '../core/ai'
-import type { AiApplyMode, AiLlmConfig, LowCodeAiPlan } from '../core/ai'
-import { loadAiLlmConfig, saveAiLlmConfig } from '../core/persistence'
+  loadAiLlmConfig,
+  saveAiLlmConfig,
+} from '../core'
+import type { AiApplyMode, AiLlmConfig, LowCodeAiPlan } from '../core'
 import type { DesignerApi } from './useDesigner'
 
 export interface LowCodeAiMessage {

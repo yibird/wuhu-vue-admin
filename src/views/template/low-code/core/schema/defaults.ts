@@ -277,20 +277,90 @@ function createDemoPageComponents(): ComponentSchema[] {
               name: '成员表格',
               props: {
                 rowKey: 'id',
+                showToolbar: false,
                 pagination: false,
                 columns: [
                   { title: '姓名', dataIndex: 'name', key: 'name' },
                   { title: '部门', dataIndex: 'department', key: 'department' },
                   { title: '角色', dataIndex: 'role', key: 'role' },
-                  { title: '状态', dataIndex: 'status', key: 'status' },
+                  {
+                    title: '状态',
+                    dataIndex: 'status',
+                    key: 'status',
+                    renderType: 'tag',
+                  },
                   {
                     title: '加入日期',
                     dataIndex: 'createdAt',
                     key: 'createdAt',
                   },
                 ],
+                rowActions: [
+                  { key: 'view', label: '查看' },
+                  { key: 'delete', label: '移除', danger: true },
+                ],
               },
               bindings: { dataSource: 'queries.users.data' },
+              events: [
+                {
+                  name: 'rowAction',
+                  actions: [],
+                  flow: [
+                    {
+                      id: 'demo-flow-cond',
+                      type: 'condition',
+                      title: '判断行操作类型',
+                      enabled: true,
+                      config: {
+                        mode: 'expression',
+                        expression: "$event.action === 'delete'",
+                      },
+                      trueBranch: [
+                        {
+                          id: 'demo-flow-confirm',
+                          type: 'confirm',
+                          title: '二次确认移除成员',
+                          enabled: true,
+                          config: {
+                            title: '确认移除成员「{{$event.record.name}}」？',
+                            content: '演示事件流分支：点击确定将触发成功提示。',
+                            okText: '确认移除',
+                            cancelText: '取消',
+                            okType: 'danger',
+                          },
+                          okBranch: [
+                            {
+                              id: 'demo-flow-del-msg',
+                              type: 'showMessage',
+                              title: '反馈移除成功',
+                              enabled: true,
+                              config: {
+                                type: 'success',
+                                content: '已模拟移除：{{$event.record.name}}',
+                              },
+                            },
+                          ],
+                          cancelBranch: [],
+                        },
+                      ],
+                      falseBranch: [
+                        {
+                          id: 'demo-flow-view-notice',
+                          type: 'showNotification',
+                          title: '展示成员摘要',
+                          enabled: true,
+                          config: {
+                            type: 'info',
+                            title: '成员：{{$event.record.name}}',
+                            description:
+                              '{{$event.record.department}} · {{$event.record.role}}（{{$event.record.status}}）',
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
             }),
           ],
         }),

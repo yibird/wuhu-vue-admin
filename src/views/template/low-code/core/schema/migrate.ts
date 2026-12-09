@@ -2,8 +2,10 @@ import { SCHEMA_VERSION } from './types'
 import type {
   ApplicationSchema,
   ComponentSchema,
+  EventFlowNode,
   MaterialKind,
   MaterialSchema,
+  MemberSchema,
   PageSchema,
 } from './types'
 
@@ -105,6 +107,9 @@ export function normalizeComponentSchema(raw: unknown): ComponentSchema | null {
       .map((item) => ({
         name: String(item.name),
         actions: Array.isArray(item.actions) ? item.actions.map(String) : [],
+        flow: Array.isArray(item.flow)
+          ? (item.flow as EventFlowNode[])
+          : undefined,
         enabled: item.enabled === false ? false : undefined,
       }))
     if (events.length) node.events = events
@@ -245,6 +250,13 @@ export function validateAndMigrateSchema(raw: unknown): SchemaValidationResult {
           : index === 0
             ? '/'
             : `/page-${index + 1}`,
+      description:
+        typeof entry.description === 'string' ? entry.description : undefined,
+      onLoad: Array.isArray(entry.onLoad)
+        ? (entry.onLoad as EventFlowNode[])
+        : undefined,
+      customCss:
+        typeof entry.customCss === 'string' ? entry.customCss : undefined,
       components,
     })
   }
@@ -298,6 +310,9 @@ export function validateAndMigrateSchema(raw: unknown): SchemaValidationResult {
       : undefined,
     permissions: isRecord(raw.permissions)
       ? (raw.permissions as unknown as ApplicationSchema['permissions'])
+      : undefined,
+    members: Array.isArray(raw.members)
+      ? (raw.members as MemberSchema[])
       : undefined,
     materials: materials?.length ? materials : undefined,
   }

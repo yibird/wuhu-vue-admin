@@ -274,7 +274,8 @@
 import { message } from 'antdv-next'
 import { computed, shallowRef } from 'vue'
 import { Icon, Scrollbar } from '@/components'
-import type { AiApplyMode } from '../../core/ai'
+
+import type { AiApplyMode } from '../../core'
 import { useDesignerAi, useDesignerContext } from '../../hooks'
 
 const designer = useDesignerContext()

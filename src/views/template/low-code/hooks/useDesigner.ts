@@ -1,7 +1,10 @@
 import { computed, reactive, shallowRef } from 'vue'
 import type { ComputedRef, ShallowRef } from 'vue'
+import { resolveSafeExternalUrl } from '@/utils'
+
 import {
   cloneComponentTree,
+  cloneComponentTrees,
   clonePlain,
   CommandHistory,
   createDefaultApplication,
@@ -10,38 +13,41 @@ import {
   ROOT_ID,
   SCHEMA_VERSION,
   validateAndMigrateSchema,
-} from '../core/schema'
-import type { NodePatch } from '../core/schema'
-import {
   clearDraft,
   deletePublished,
   listPublished,
   loadDraft,
   loadDraftSavedAt,
+  promotePublished,
   publishApp,
   saveDraft,
   setCurrentVersion as persistCurrentVersion,
-} from '../core/persistence'
-import { componentRegistry } from '../core/registry'
-import { createRuntime } from '../core/runtime'
-import type { RuntimeApi } from '../core/runtime'
-import { restoreSchemaMaterials } from '../core/setup'
-import type { AiApplyMode, LowCodeAiPlan } from '../core/ai'
+  componentRegistry,
+  createRuntime,
+  restoreSchemaMaterials,
+} from '../core'
 import type {
+  NodePatch,
+  RuntimeApi,
+  AiApplyMode,
+  LowCodeAiPlan,
   ActionSchema,
   ApplicationSchema,
   AppSchema,
   ComponentSchema,
   DataSourceSchema,
+  EventFlowNode,
   FlatNodeRecord,
+  MemberSchema,
   PageSchema,
   PermissionSchema,
+  PublishEnv,
   QuerySchema,
   StyleSchema,
   ThemeSchema,
   VariableSchema,
   WorkflowSchema,
-} from '../core/schema/types'
+} from '../core'
 import { DEVICE_PRESETS } from '../types'
 import type { DesignerDevice } from '../types'
 
@@ -58,6 +64,7 @@ export interface AddNodeOptions {
 export interface PublishedVersion {
   id: string
   version: string
+  env: PublishEnv
   time: number
   note?: string
   current?: boolean
@@ -68,6 +75,9 @@ export interface PageMetaItem {
   id: string
   name: string
   path: string
+  description?: string
+  onLoad?: EventFlowNode[]
+  customCss?: string
 }
 
 export interface DesignerApi {
@@ -84,6 +94,7 @@ export interface DesignerApi {
   variables: ShallowRef<VariableSchema[]>
   theme: ShallowRef<ThemeSchema>
   permissions: ShallowRef<PermissionSchema>
+  members: ShallowRef<MemberSchema[]>
   /**
    * 完整应用 Schema（按需派生，用于 Runtime、导出与预览）
    */
@@ -172,6 +183,7 @@ export interface DesignerApi {
     patch: Partial<Omit<PageMetaItem, 'id'>>
   ) => void
   addPage: (name: string, path: string) => void
+  duplicatePage: (id: string) => void
   removePage: (id: string) => void
   setActivePage: (id: string) => void
   updateDataSources: (
@@ -204,6 +216,11 @@ export interface DesignerApi {
     label?: string,
     mergeKey?: string
   ) => void
+  updateMembers: (
+    next: MemberSchema[],
+    label?: string,
+    mergeKey?: string
+  ) => void
 
   // AI 生成应用
   applyAiPlan: (plan: LowCodeAiPlan, mode: AiApplyMode) => boolean
@@ -213,13 +230,21 @@ export interface DesignerApi {
   lastSavedAt: ShallowRef<number | undefined>
   versions: ShallowRef<PublishedVersion[]>
   currentVersion: ComputedRef<PublishedVersion | undefined>
+  envActiveVersions: ComputedRef<
+    Record<PublishEnv, PublishedVersion | undefined>
+  >
   markDirty: () => void
   saveDraftNow: () => boolean
   publish: (options: {
     version: string
+    env?: PublishEnv
     note?: string
     setCurrent?: boolean
   }) => PublishedVersion
+  promoteVersion: (
+    sourceId: string,
+    targetEnv: PublishEnv
+  ) => PublishedVersion | undefined
   setCurrentVersion: (id: string) => void
   deleteVersion: (id: string) => void
   restoreVersion: (snapshot: ApplicationSchema) => void
@@ -244,7 +269,14 @@ export function useDesigner(): DesignerApi {
 
   const app = shallowRef<AppSchema>(clonePlain(initial.app))
   const pagesMeta = shallowRef<PageMetaItem[]>(
-    initial.pages.map((p) => ({ id: p.id, name: p.name, path: p.path }))
+    initial.pages.map((p) => ({
+      id: p.id,
+      name: p.name,
+      path: p.path,
+      description: p.description,
+      onLoad: p.onLoad ? clonePlain(p.onLoad) : undefined,
+      customCss: p.customCss,
+    }))
   )
   const pageDocs = new Map<string, PageDocumentStore>()
   for (const page of initial.pages) {
@@ -269,6 +301,26 @@ export function useDesigner(): DesignerApi {
   )
   const permissions = shallowRef<PermissionSchema>(
     clonePlain(initial.permissions ?? { roles: [], pages: {} })
+  )
+  const members = shallowRef<MemberSchema[]>(
+    clonePlain(
+      initial.members ?? [
+        {
+          id: 'member-owner',
+          name: '系统管理员',
+          email: 'admin@wuhu-admin.dev',
+          role: 'owner',
+          joinedAt: Date.now() - 86400_000 * 7,
+        },
+        {
+          id: 'member-dev',
+          name: '前端开发者',
+          email: 'dev@wuhu-admin.dev',
+          role: 'developer',
+          joinedAt: Date.now() - 86400_000 * 2,
+        },
+      ]
+    )
   )
 
   const activePageId = shallowRef<string>(initial.pages[0]?.id ?? '')
@@ -343,6 +395,9 @@ export function useDesigner(): DesignerApi {
       id: meta.id,
       name: meta.name,
       path: meta.path,
+      description: meta.description,
+      onLoad: meta.onLoad?.length ? clonePlain(meta.onLoad) : undefined,
+      customCss: meta.customCss || undefined,
       components: pageDocs.get(meta.id)?.toTree() ?? [],
     }))
     const remoteMaterials = componentRegistry.listRemoteMaterials()
@@ -357,6 +412,7 @@ export function useDesigner(): DesignerApi {
       variables: clonePlain(variables.value),
       theme: clonePlain(theme.value),
       permissions: clonePlain(permissions.value),
+      members: members.value.length ? clonePlain(members.value) : undefined,
       materials: remoteMaterials.length ? remoteMaterials : undefined,
     }
   }
@@ -372,6 +428,9 @@ export function useDesigner(): DesignerApi {
     id: activePageMeta.value.id,
     name: activePageMeta.value.name,
     path: activePageMeta.value.path,
+    description: activePageMeta.value.description,
+    onLoad: activePageMeta.value.onLoad,
+    customCss: activePageMeta.value.customCss,
     components: activeDoc.value.toTree(),
   }))
 
@@ -380,11 +439,16 @@ export function useDesigner(): DesignerApi {
     page: activePageSchema,
     device: previewDevice,
     user: previewUser,
+    onSwitchPage: (pageId) => {
+      setActivePage(pageId)
+    },
     navigate: (path, query) => {
+      const safePath = resolveSafeExternalUrl(path)
+      if (!safePath) return
       const search = query
         ? `?${new URLSearchParams(query as Record<string, string>).toString()}`
         : ''
-      window.open(`${path}${search}`, '_blank')
+      window.open(`${safePath}${search}`, '_blank', 'noopener,noreferrer')
     },
   })
 
@@ -1099,6 +1163,61 @@ export function useDesigner(): DesignerApi {
     markDirty()
   }
 
+  function duplicatePage(id: string) {
+    const source = pagesMeta.value.find((p) => p.id === id)
+    if (!source) return
+    const newId = createNodeId('page')
+    const clonedSource = clonePlain(source)
+    const sourceTree = cloneComponentTrees(pageDocs.get(id)?.toTree() ?? [], {
+      extraFlows: [clonedSource.onLoad],
+    })
+    const rawBase = source.path.trim().replace(/\/+$/, '')
+    const basePath = rawBase
+      ? rawBase.startsWith('/')
+        ? rawBase
+        : `/${rawBase}`
+      : '/page'
+    const existingPaths = new Set(pagesMeta.value.map((p) => p.path))
+    let nextPath = `${basePath}-copy`
+    let suffix = 2
+    while (existingPaths.has(nextPath)) {
+      nextPath = `${basePath}-copy-${suffix}`
+      suffix += 1
+    }
+    const newPage: PageMetaItem = {
+      ...clonedSource,
+      id: newId,
+      name: `${source.name} 副本`,
+      path: nextPath,
+    }
+    const prevMeta = clonePlain(pagesMeta.value)
+    const nextMeta = [...prevMeta, newPage]
+    pageDocs.set(newId, new PageDocumentStore(sourceTree))
+    pagesMeta.value = nextMeta
+    activePageId.value = newId
+    clearSelection()
+
+    history.push({
+      label: `复制页面 ${source.name}`,
+      undo: () => {
+        pagesMeta.value = clonePlain(prevMeta)
+        if (activePageId.value === newId) {
+          activePageId.value = pagesMeta.value[0]?.id ?? ''
+          clearSelection()
+        }
+      },
+      redo: () => {
+        if (!pageDocs.has(newId)) {
+          pageDocs.set(newId, new PageDocumentStore(clonePlain(sourceTree)))
+        }
+        pagesMeta.value = clonePlain(nextMeta)
+        activePageId.value = newId
+        clearSelection()
+      },
+    })
+    markDirty()
+  }
+
   function removePage(id: string) {
     if (pagesMeta.value.length <= 1) return
     const prevMeta = clonePlain(pagesMeta.value)
@@ -1181,6 +1300,14 @@ export function useDesigner(): DesignerApi {
     mergeKey?: string
   ) {
     pushSectionEdit(permissions, next, label, mergeKey)
+  }
+
+  function updateMembers(
+    next: MemberSchema[],
+    label = '修改协作成员',
+    mergeKey?: string
+  ) {
+    pushSectionEdit(members, next, label, mergeKey)
   }
 
   // ---------------- AI 方案应用（支持替换整页 / 追加到容器，全量可撤销） ----------------
@@ -1302,7 +1429,14 @@ export function useDesigner(): DesignerApi {
     pageDocs.clear()
     pagesMeta.value = nextSchema.pages.map((p) => {
       pageDocs.set(p.id, new PageDocumentStore(p.components))
-      return { id: p.id, name: p.name, path: p.path }
+      return {
+        id: p.id,
+        name: p.name,
+        path: p.path,
+        description: p.description,
+        onLoad: p.onLoad ? clonePlain(p.onLoad) : undefined,
+        customCss: p.customCss,
+      }
     })
     dataSources.value = clonePlain(nextSchema.dataSources)
     queries.value = clonePlain(nextSchema.queries)
@@ -1319,6 +1453,9 @@ export function useDesigner(): DesignerApi {
     permissions.value = clonePlain(
       nextSchema.permissions ?? { roles: [], pages: {} }
     )
+    if (nextSchema.members) {
+      members.value = clonePlain(nextSchema.members)
+    }
     activePageId.value = nextSchema.pages[0]?.id ?? ''
     clearSelection()
     hoveredId.value = undefined
@@ -1341,6 +1478,7 @@ export function useDesigner(): DesignerApi {
     versions.value = listPublished(app.value.id).map((item) => ({
       id: item.id,
       version: item.version,
+      env: item.env,
       time: item.time,
       note: item.note,
       current: item.current,
@@ -1349,11 +1487,29 @@ export function useDesigner(): DesignerApi {
   }
 
   const currentVersion = computed(
-    () => versions.value.find((item) => item.current) ?? versions.value[0]
+    () =>
+      versions.value.find((item) => item.env === 'prd' && item.current) ??
+      versions.value.find((item) => item.current) ??
+      versions.value[0]
   )
+
+  const envActiveVersions = computed<
+    Record<PublishEnv, PublishedVersion | undefined>
+  >(() => ({
+    stg:
+      versions.value.find((item) => item.env === 'stg' && item.current) ??
+      versions.value.find((item) => item.env === 'stg'),
+    pre:
+      versions.value.find((item) => item.env === 'pre' && item.current) ??
+      versions.value.find((item) => item.env === 'pre'),
+    prd:
+      versions.value.find((item) => item.env === 'prd' && item.current) ??
+      versions.value.find((item) => item.env === 'prd'),
+  }))
 
   function publish(options: {
     version: string
+    env?: PublishEnv
     note?: string
     setCurrent?: boolean
   }): PublishedVersion {
@@ -1364,6 +1520,25 @@ export function useDesigner(): DesignerApi {
     return {
       id: snapshot.id,
       version: snapshot.version,
+      env: snapshot.env,
+      time: snapshot.time,
+      note: snapshot.note,
+      current: snapshot.current,
+      snapshotSchema: snapshot.schema,
+    }
+  }
+
+  function promoteVersion(
+    sourceId: string,
+    targetEnv: PublishEnv
+  ): PublishedVersion | undefined {
+    const snapshot = promotePublished(app.value.id, sourceId, targetEnv)
+    if (!snapshot) return undefined
+    refreshVersions()
+    return {
+      id: snapshot.id,
+      version: snapshot.version,
+      env: snapshot.env,
       time: snapshot.time,
       note: snapshot.note,
       current: snapshot.current,
@@ -1410,6 +1585,7 @@ export function useDesigner(): DesignerApi {
     variables,
     theme,
     permissions,
+    members,
     schemaSnapshot,
     exportSchema,
     importSchema,
@@ -1469,6 +1645,7 @@ export function useDesigner(): DesignerApi {
     updateTheme,
     updatePageMeta,
     addPage,
+    duplicatePage,
     removePage,
     setActivePage,
     updateDataSources,
@@ -1477,14 +1654,17 @@ export function useDesigner(): DesignerApi {
     updateWorkflows,
     updateVariables,
     updatePermissions,
+    updateMembers,
     applyAiPlan,
     dirty,
     lastSavedAt,
     versions,
     currentVersion,
+    envActiveVersions,
     markDirty,
     saveDraftNow,
     publish,
+    promoteVersion,
     setCurrentVersion,
     deleteVersion,
     restoreVersion,

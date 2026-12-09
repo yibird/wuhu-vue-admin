@@ -113,7 +113,8 @@ import {
 } from 'vue'
 import type { CSSProperties } from 'vue'
 import { Icon } from '@/components/icon'
-import { ROOT_ID } from '../../core/schema'
+
+import { ROOT_ID } from '../../core'
 import { RuntimeProvider } from '../runtime'
 import CanvasBreadcrumb from './canvas-breadcrumb.vue'
 import CanvasOverlay from './canvas-overlay.vue'

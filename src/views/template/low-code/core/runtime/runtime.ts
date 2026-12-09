@@ -5,12 +5,15 @@ import { componentRegistry } from '../registry'
 import { clonePlain } from '../schema'
 import { actionRegistry, parseValueSchema } from './actions'
 import { executeQuery } from './datasource'
+import { executeEventFlow } from './event-flow'
+import type { EventFlowRunLog } from './event-flow'
 import { createPermissionChecker } from './permissions'
 import { runWorkflow as executeWorkflow } from './workflow'
 import type { WorkflowRunResult } from './workflow'
 import type {
   ApplicationSchema,
   ComponentSchema,
+  EventFlowNode,
   FlatNodeRecord,
   PageSchema,
   QuerySchema,
@@ -25,6 +28,15 @@ export interface QueryState {
   updatedAt: number | null
 }
 
+export interface NodeRuntimeOverride {
+  visible?: boolean
+  disabled?: boolean
+}
+
+export type ComponentMethodHandler = (
+  arg?: unknown
+) => unknown | Promise<unknown>
+
 export interface RuntimeOptions {
   schema: MaybeRefOrGetter<ApplicationSchema>
   page?: MaybeRefOrGetter<PageSchema | undefined>
@@ -32,6 +44,7 @@ export interface RuntimeOptions {
   user?: PermissionUser
   routeParams?: Record<string, string>
   navigate?: (path: string, query?: Record<string, unknown>) => void
+  onSwitchPage?: (pageId: string) => void
   onWorkflowRun?: (workflowId: string, result: WorkflowRunResult) => void
 }
 
@@ -48,6 +61,8 @@ export interface RuntimeApi {
   readonly queries: Record<string, QueryState>
   readonly user: Record<string, unknown>
   readonly device: Ref<DeviceKind>
+  readonly nodeOverrides: Record<string, NodeRuntimeOverride>
+  readonly flowLogs: EventFlowRunLog[]
   evaluate: (expression: string, options?: EvaluateOptions) => unknown
   resolveValue: (value: unknown, fallback?: unknown) => unknown
   resolveProps: (
@@ -62,6 +77,24 @@ export interface RuntimeApi {
   ) => Promise<unknown>
   runAction: (id: string, env?: Record<string, unknown>) => Promise<unknown>
   runWorkflow: (id: string) => Promise<WorkflowRunResult>
+  runEventFlow: (
+    flow: EventFlowNode[],
+    options: { source: string; eventName: string; payload?: unknown }
+  ) => Promise<EventFlowRunLog>
+  registerComponent: (
+    nodeId: string,
+    methods: Record<string, ComponentMethodHandler>
+  ) => void
+  unregisterComponent: (nodeId: string) => void
+  callComponentMethod: (
+    nodeId: string,
+    method: string,
+    arg?: unknown
+  ) => Promise<unknown>
+  resetNodeOverrides: () => void
+  clearFlowLogs: () => void
+  switchPage: (pageIdOrPath: string) => void
+  runPageOnLoad: () => Promise<void>
   navigate: (path: string, query?: Record<string, unknown>) => void
   dispatch: (
     node: ComponentSchema | FlatNodeRecord,
@@ -80,6 +113,8 @@ const QUERY_INITIAL: QueryState = {
   error: null,
   updatedAt: null,
 }
+
+const MAX_FLOW_LOGS = 50
 
 /**
  * Runtime：解析并执行 ApplicationSchema。
@@ -126,6 +161,12 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
 
   const variables = reactive<Record<string, unknown>>({})
   const queries = reactive<Record<string, QueryState>>({})
+  const nodeOverrides = reactive<Record<string, NodeRuntimeOverride>>({})
+  const flowLogs = reactive<EventFlowRunLog[]>([])
+  const componentRegistryMap = new Map<
+    string,
+    Record<string, ComponentMethodHandler>
+  >()
 
   function buildScope(extra?: Record<string, unknown>) {
     const scope: Record<string, unknown> = {
@@ -293,6 +334,69 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
     return result
   }
 
+  function registerComponent(
+    nodeId: string,
+    methods: Record<string, ComponentMethodHandler>
+  ) {
+    if (!nodeId) return
+    componentRegistryMap.set(nodeId, methods)
+  }
+
+  function unregisterComponent(nodeId: string) {
+    componentRegistryMap.delete(nodeId)
+  }
+
+  async function callComponentMethod(
+    nodeId: string,
+    method: string,
+    arg?: unknown
+  ): Promise<unknown> {
+    if (method === 'show') {
+      nodeOverrides[nodeId] = { ...nodeOverrides[nodeId], visible: true }
+      return true
+    }
+    if (method === 'hide') {
+      nodeOverrides[nodeId] = { ...nodeOverrides[nodeId], visible: false }
+      return false
+    }
+    if (method === 'enable') {
+      nodeOverrides[nodeId] = { ...nodeOverrides[nodeId], disabled: false }
+      return true
+    }
+    if (method === 'disable') {
+      nodeOverrides[nodeId] = { ...nodeOverrides[nodeId], disabled: true }
+      return true
+    }
+    const handlers = componentRegistryMap.get(nodeId)
+    const fn = handlers?.[method]
+    if (!fn) {
+      throw new Error(`组件 ${nodeId} 未暴露方法 ${method}（可能未处于运行态）`)
+    }
+    return fn(arg)
+  }
+
+  function resetNodeOverrides() {
+    for (const key of Object.keys(nodeOverrides)) {
+      delete nodeOverrides[key]
+    }
+  }
+
+  function clearFlowLogs() {
+    flowLogs.splice(0, flowLogs.length)
+  }
+
+  async function runEventFlow(
+    flow: EventFlowNode[],
+    flowOptions: { source: string; eventName: string; payload?: unknown }
+  ): Promise<EventFlowRunLog> {
+    const log = await executeEventFlow(flow, runtime, flowOptions)
+    flowLogs.unshift(log)
+    if (flowLogs.length > MAX_FLOW_LOGS) {
+      flowLogs.splice(MAX_FLOW_LOGS)
+    }
+    return log
+  }
+
   async function dispatch(
     node: ComponentSchema | FlatNodeRecord,
     eventName: string,
@@ -301,9 +405,38 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
     const event = node.events?.find((item) => item.name === eventName)
     if (!event || event.enabled === false) return
     const env = { event: payload, $event: payload }
+    if (event.flow?.length) {
+      await runEventFlow(event.flow, {
+        source: node.name || node.type || node.id,
+        eventName,
+        payload,
+      })
+    }
     for (const actionId of event.actions) {
       await runAction(actionId, env)
     }
+  }
+
+  function switchPage(pageIdOrPath: string) {
+    const target = schemaRef.value.pages.find(
+      (p) => p.id === pageIdOrPath || p.path === pageIdOrPath
+    )
+    if (target && options.onSwitchPage) {
+      options.onSwitchPage(target.id)
+      return
+    }
+    if (target) {
+      navigate(target.path)
+    }
+  }
+
+  async function runPageOnLoad() {
+    const currentPage = pageRef.value
+    if (!currentPage?.onLoad?.length) return
+    await runEventFlow(currentPage.onLoad, {
+      source: `页面「${currentPage.name}」`,
+      eventName: 'onLoad',
+    })
   }
 
   const intervalTimers: number[] = []
@@ -354,6 +487,8 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
     queries,
     user,
     device,
+    nodeOverrides,
+    flowLogs,
     evaluate,
     resolveValue,
     resolveProps,
@@ -363,6 +498,14 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
     runQuery,
     runAction,
     runWorkflow,
+    runEventFlow,
+    registerComponent,
+    unregisterComponent,
+    callComponentMethod,
+    resetNodeOverrides,
+    clearFlowLogs,
+    switchPage,
+    runPageOnLoad,
     navigate,
     dispatch,
     can: (resource, action) => permissionChecker.value.can(resource, action),
@@ -371,6 +514,7 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
     dispose: () => {
       clearIntervals()
       stopSchemaWatch()
+      componentRegistryMap.clear()
     },
   }
 

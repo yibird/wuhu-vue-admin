@@ -8,11 +8,20 @@
           <Icon name="i-lucide:blocks" :size="15" />
         </span>
         <div class="min-w-0">
-          <div class="text-sm text-main font-600">
-            {{ schema.app.name }}
+          <div class="flex-y-center gap-6 text-sm text-main font-600">
+            <span>{{ schema.app.name }}</span>
+            <span
+              class="rounded-4 px-6 py-1 text-10px font-700"
+              :class="envBadgeClass"
+            >
+              {{ PUBLISH_ENV_META[publishedEnv].short }}
+            </span>
           </div>
           <div class="text-11px text-muted">
-            v{{ schema.app.version }} · Schema v{{ schema.version }} Runtime
+            v{{ schema.app.version }} ·
+            {{ PUBLISH_ENV_META[publishedEnv].label }} · Schema v{{
+              schema.version
+            }}
           </div>
         </div>
 
@@ -23,16 +32,16 @@
             class="lc-runtime-nav"
             :class="{ 'is-active': page.id === activePageId }"
             type="button"
-            @click="activePageId = page.id"
+            @click="switchPage(page.id)"
           >
             {{ page.name }}
           </button>
         </div>
 
         <a-button @click="refresh">
-          <template #icon
-            ><Icon name="i-lucide:refresh-cw" :size="13"
-          /></template>
+          <template #icon>
+            <Icon name="i-lucide:refresh-cw" :size="13" />
+          </template>
           刷新数据
         </a-button>
       </header>
@@ -64,8 +73,8 @@
       <Icon name="i-lucide:file-question" :size="36" class="text-muted" />
       <div class="text-sm text-main font-600">未找到已发布的应用快照</div>
       <div class="max-w-420px text-center text-xs text-secondary">
-        运行时页面会加载当前浏览器中发布的最新 Schema 快照与远程物料清单。
-        请先在设计器中点击「发布」。
+        运行时页面会加载当前浏览器中发布的对应环境（STG / PRE / PRD）Schema
+        快照与远程物料清单。请先在设计器中点击「发布」。
       </div>
       <a-button type="primary" @click="goDesigner">返回设计器</a-button>
     </div>
@@ -73,33 +82,57 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@/components/icon'
 import { SchemaRenderer } from '../components'
-import { loadPublished } from '../core/persistence'
-import { createRuntime } from '../core/runtime'
-import { restoreSchemaMaterials, setupLowCodePlatform } from '../core/setup'
-import type { DeviceKind } from '../core/runtime'
-import type { ApplicationSchema, PageSchema } from '../core/schema/types'
 
+import {
+  loadPublished,
+  PUBLISH_ENV_META,
+  createRuntime,
+  restoreSchemaMaterials,
+  setupLowCodePlatform,
+} from '../core'
+import type {
+  DeviceKind,
+  ApplicationSchema,
+  PageSchema,
+  PublishEnv,
+} from '../core'
+import { setupWidgets } from '../config'
+import { usePageCustomCss } from '../hooks/usePageCustomCss'
+
+setupWidgets()
 setupLowCodePlatform()
 
 const route = useRoute()
 const router = useRouter()
 
+const rawEnv = route.query.env ? String(route.query.env) : undefined
+const queryEnv: PublishEnv | undefined =
+  rawEnv === 'stg' || rawEnv === 'pre' || rawEnv === 'prd' ? rawEnv : undefined
+
 const published = loadPublished(
   String(route.query.app ?? 'low-code-demo'),
-  route.query.version ? String(route.query.version) : undefined
+  route.query.version ? String(route.query.version) : undefined,
+  queryEnv
 )
 
 if (published?.schema.materials) {
   restoreSchemaMaterials(published.schema.materials)
 }
 
+const publishedEnv = published?.env ?? queryEnv ?? 'prd'
 const schema = shallowRef<ApplicationSchema | undefined>(published?.schema)
 const activePageId = shallowRef(schema.value?.pages[0]?.id ?? '')
 const viewportWidth = shallowRef(window.innerWidth)
+
+const envBadgeClass = computed(() => {
+  if (publishedEnv === 'stg') return 'bg-primary/10 text-primary'
+  if (publishedEnv === 'pre') return 'bg-warning/12 text-warning'
+  return 'bg-success/12 text-success'
+})
 
 const device = computed<DeviceKind>(() =>
   viewportWidth.value < 768
@@ -113,6 +146,15 @@ const activePage = computed<PageSchema | undefined>(() =>
   schema.value?.pages.find((page) => page.id === activePageId.value)
 )
 
+usePageCustomCss(() => activePage.value?.customCss, 'runtime')
+
+async function switchPage(pageId: string) {
+  activePageId.value = pageId
+  runtime?.resetNodeOverrides()
+  await nextTick()
+  await runtime?.runPageOnLoad()
+}
+
 const runtime = schema.value
   ? createRuntime({
       schema: schema.value,
@@ -124,6 +166,9 @@ const runtime = schema.value
           String(value ?? ''),
         ])
       ),
+      onSwitchPage: (pageId) => {
+        switchPage(pageId)
+      },
       navigate: (path, query) => {
         router.push({
           path,
@@ -151,8 +196,10 @@ const antdTheme = computed(() => {
   }
 })
 
-function refresh() {
-  runtime?.refreshAutoQueries()
+async function refresh() {
+  runtime?.resetNodeOverrides()
+  await runtime?.refreshAutoQueries()
+  await runtime?.runPageOnLoad()
 }
 
 function goDesigner() {
@@ -163,9 +210,10 @@ function onResize() {
   viewportWidth.value = window.innerWidth
 }
 
-onMounted(() => {
+onMounted(async () => {
   window.addEventListener('resize', onResize)
-  runtime?.refreshAutoQueries()
+  await runtime?.refreshAutoQueries()
+  await runtime?.runPageOnLoad()
 })
 
 onBeforeUnmount(() => {

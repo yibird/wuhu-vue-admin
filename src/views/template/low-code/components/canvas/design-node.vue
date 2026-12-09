@@ -112,7 +112,8 @@ import {
 import { Icon } from '@/components/icon'
 import { useDesignerContext } from '../../hooks/useDesignerContext'
 import { useNodeBinding } from '../../hooks/useNodeBinding'
-import type { LayoutMode } from '../../core/schema/types'
+
+import type { LayoutMode } from '../../core'
 
 const props = withDefaults(
   defineProps<{

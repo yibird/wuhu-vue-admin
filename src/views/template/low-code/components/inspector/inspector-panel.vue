@@ -159,6 +159,61 @@
               <!-- 数据与条件 -->
               <template v-else-if="activeTab === 'data'">
                 <div class="grid gap-12">
+                  <!-- Marsview 风格三模式数据绑定快捷配置 -->
+                  <section
+                    v-if="primaryDataProp"
+                    class="grid gap-8 rounded-8 b-1-secondary bg-secondary/45 p-10"
+                  >
+                    <div class="flex-between-center">
+                      <span class="text-xs text-main font-600">
+                        数据源绑定 ({{ primaryDataProp }})
+                      </span>
+                      <a-segmented
+                        size="small"
+                        :value="dataBindMode"
+                        :options="[
+                          { label: '静态', value: 'static' },
+                          { label: '接口', value: 'api' },
+                          { label: '变量', value: 'variable' },
+                        ]"
+                        @change="onDataBindModeChange(String($event))"
+                      />
+                    </div>
+                    <template v-if="dataBindMode === 'api'">
+                      <a-select
+                        :value="boundQueryId"
+                        class="w-full"
+                        placeholder="选择已配置的接口查询"
+                        :options="queryBindOptions"
+                        allow-clear
+                        @change="bindDataToQuery($event)"
+                      />
+                      <div class="text-10px text-muted">
+                        将自动绑定表达式
+                        <code class="text-primary"
+                          >queries.&lt;id&gt;.data</code
+                        >
+                      </div>
+                    </template>
+                    <template v-else-if="dataBindMode === 'variable'">
+                      <a-select
+                        :value="boundVariableName"
+                        class="w-full"
+                        placeholder="选择页面/应用变量"
+                        :options="variableBindOptions"
+                        allow-clear
+                        @change="bindDataToVariable($event)"
+                      />
+                      <div class="text-10px text-muted">
+                        将自动绑定表达式
+                        <code class="text-primary">variables.&lt;name&gt;</code>
+                      </div>
+                    </template>
+                    <div v-else class="text-11px text-muted">
+                      当前使用组件属性中的静态 JSON 数据
+                    </div>
+                  </section>
+
                   <label class="grid gap-4">
                     <span
                       class="inline-flex-y-center gap-4 text-xs text-secondary"
@@ -257,15 +312,19 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { Icon, Scrollbar } from '@/components'
-import { validateExpression } from '../../core/expression'
-import { componentRegistry, registryVersion } from '../../core/registry'
+
+import {
+  validateExpression,
+  componentRegistry,
+  registryVersion,
+} from '../../core'
+import type { FlatNodeRecord, PropField } from '../../core'
 import { useDesignerContext } from '../../hooks'
 import AiGeneratePanel from './ai-generate-panel.vue'
 import EventsPanel from './events-panel.vue'
 import FieldControl from './field-control.vue'
 import PageSettingsPanel from './page-settings-panel.vue'
 import StylePanel from './style-panel.vue'
-import type { FlatNodeRecord, PropField } from '../../core/schema/types'
 
 type InspectorTab = 'props' | 'data' | 'events' | 'style'
 
@@ -309,6 +368,97 @@ const bindingEntries = computed(() =>
     (entry): entry is [string, string] => Boolean(entry[1])
   )
 )
+
+const DATA_PROP_BY_TYPE: Record<string, string> = {
+  Table: 'dataSource',
+  LineChart: 'data',
+  BarChart: 'data',
+  AreaChart: 'data',
+  PieChart: 'data',
+  RadarChart: 'data',
+  List: 'items',
+  Descriptions: 'items',
+  Select: 'options',
+}
+
+const primaryDataProp = computed(() =>
+  node.value ? DATA_PROP_BY_TYPE[node.value.type] : undefined
+)
+
+const currentDataExpr = computed(() =>
+  primaryDataProp.value
+    ? (node.value?.bindings?.[primaryDataProp.value] ?? '')
+    : ''
+)
+
+const dataBindMode = computed<'static' | 'api' | 'variable'>(() => {
+  const expr = currentDataExpr.value.trim()
+  if (expr.startsWith('queries.')) return 'api'
+  if (expr.startsWith('variables.')) return 'variable'
+  return 'static'
+})
+
+const boundQueryId = computed(() => {
+  const match = currentDataExpr.value.match(
+    /^queries\.([A-Za-z_$][A-Za-z0-9_$]*)\.data$/
+  )
+  return match?.[1]
+})
+
+const boundVariableName = computed(() => {
+  const match = currentDataExpr.value.match(
+    /^variables\.([A-Za-z_$][A-Za-z0-9_$]*)$/
+  )
+  return match?.[1]
+})
+
+const queryBindOptions = computed(() =>
+  designer.queries.value.map((q) => ({
+    label: `${q.name} (queries.${q.id}.data)`,
+    value: q.id,
+  }))
+)
+
+const variableBindOptions = computed(() =>
+  designer.variables.value.map((v) => ({
+    label: `${v.name} (variables.${v.name})`,
+    value: v.name,
+  }))
+)
+
+function onDataBindModeChange(nextMode: string) {
+  const key = primaryDataProp.value
+  if (!key || !node.value) return
+  if (nextMode === 'static') {
+    designer.setBinding(node.value.id, key, undefined)
+  } else if (nextMode === 'api') {
+    const first = designer.queries.value[0]?.id
+    if (first) designer.setBinding(node.value.id, key, `queries.${first}.data`)
+  } else if (nextMode === 'variable') {
+    const first = designer.variables.value[0]?.name
+    if (first) designer.setBinding(node.value.id, key, `variables.${first}`)
+  }
+}
+
+function bindDataToQuery(queryId: unknown) {
+  const key = primaryDataProp.value
+  if (!key || !node.value) return
+  designer.setBinding(
+    node.value.id,
+    key,
+    queryId ? `queries.${String(queryId)}.data` : undefined
+  )
+}
+
+function bindDataToVariable(varName: unknown) {
+  const key = primaryDataProp.value
+  if (!key || !node.value) return
+  designer.setBinding(
+    node.value.id,
+    key,
+    varName ? `variables.${String(varName)}` : undefined
+  )
+}
 
 function onRename(event: Event) {
   const value = (event.target as HTMLInputElement).value

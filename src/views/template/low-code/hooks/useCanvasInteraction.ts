@@ -1,8 +1,8 @@
 import { shallowRef } from 'vue'
 import type { Ref } from 'vue'
-import { ROOT_ID } from '../core/schema'
-import { componentRegistry } from '../core/registry'
-import { getLayout, mergeStyle } from '../core/runtime/style'
+
+import { ROOT_ID, componentRegistry, getLayout, mergeStyle } from '../core'
+import type { LayoutMode, StyleSchema } from '../core'
 import {
   buildDropTarget,
   computeInsertIndex,
@@ -23,12 +23,42 @@ import type {
   ResizeState,
   StageRect,
 } from '../types'
-import type { LayoutMode, StyleSchema } from '../core/schema/types'
 
 /**
  * 面板拖拽中的物料类型（跨组件共享）
  */
 export const paletteDragType = shallowRef<string | null>(null)
+
+/**
+ * 顶层悬浮拖拽预览状态（高 z-index + 四周阴影，替代原生半透明拖拽幽灵图）
+ */
+export interface FloatingDragGhost {
+  source: 'palette' | 'canvas'
+  title: string
+  icon: string
+  count: number
+  clientX: number
+  clientY: number
+  offsetX: number
+  offsetY: number
+  targetLabel?: string
+  allowed?: boolean
+  reason?: string
+}
+
+export const floatingDragGhost = shallowRef<FloatingDragGhost | null>(null)
+
+interface CanvasDropBridge {
+  updateHover: (
+    clientX: number,
+    clientY: number,
+    type: string
+  ) => DropTarget | null
+  commitDrop: (clientX: number, clientY: number, type: string) => void
+  cancelDrop: () => void
+}
+
+let activeCanvasDropBridge: CanvasDropBridge | null = null
 
 export function startPaletteDrag(type: string, event: DragEvent) {
   paletteDragType.value = type
@@ -39,8 +69,147 @@ export function startPaletteDrag(type: string, event: DragEvent) {
   }
 }
 
+let activePaletteDragCleanup: (() => void) | null = null
+
 export function endPaletteDrag() {
+  activePaletteDragCleanup?.()
   paletteDragType.value = null
+}
+
+/**
+ * 指针驱动的物料库拖拽：
+ * - 移动距离 < 5px 视为普通点击并触发 onClick
+ * - 移动距离 >= 5px 激活顶层高 z-index + 四周立体阴影的自定义悬浮卡片，彻底替代浏览器原生半透明拖拽图
+ */
+export function startPalettePointerDrag(
+  type: string,
+  event: PointerEvent,
+  onClick?: () => void
+) {
+  if (event.button !== 0) return
+  event.preventDefault()
+  activePaletteDragCleanup?.()
+
+  const activePointerId = event.pointerId
+  const targetEl = event.currentTarget as HTMLElement | null
+  const rect = targetEl?.getBoundingClientRect()
+  const startX = event.clientX
+  const startY = event.clientY
+  const offsetX = rect
+    ? Math.min(Math.max(event.clientX - rect.left, 16), 88)
+    : 24
+  const offsetY = rect
+    ? Math.min(Math.max(event.clientY - rect.top, 14), 32)
+    : 20
+
+  const def = componentRegistry.getDefinition(type)
+  const title = def?.title ?? type
+  const icon = def?.icon ?? 'i-lucide:box'
+
+  let dragging = false
+  let cleaned = false
+  let rafId = 0
+  let latestPoint = { x: startX, y: startY }
+  const prevCursor = document.body.style.cursor
+  const prevUserSelect = document.body.style.userSelect
+
+  function cleanup() {
+    if (cleaned) return
+    cleaned = true
+    if (activePaletteDragCleanup === abortDrag) {
+      activePaletteDragCleanup = null
+    }
+    if (rafId) {
+      cancelAnimationFrame(rafId)
+      rafId = 0
+    }
+    window.removeEventListener('pointermove', handleMove)
+    window.removeEventListener('pointerup', handleUp)
+    window.removeEventListener('pointercancel', handlePointerCancel)
+    window.removeEventListener('keydown', handleKeyDown)
+    window.removeEventListener('blur', handleWindowBlur)
+    if (dragging) {
+      document.body.style.cursor = prevCursor
+      document.body.style.userSelect = prevUserSelect
+    }
+    paletteDragType.value = null
+    floatingDragGhost.value = null
+  }
+
+  function abortDrag() {
+    cleanup()
+    activeCanvasDropBridge?.cancelDrop()
+  }
+
+  function flushMove() {
+    rafId = 0
+    if (!dragging) return
+    const { x, y } = latestPoint
+    const target = activeCanvasDropBridge?.updateHover(x, y, type) ?? null
+    floatingDragGhost.value = {
+      source: 'palette',
+      title,
+      icon,
+      count: 1,
+      clientX: x,
+      clientY: y,
+      offsetX,
+      offsetY,
+      targetLabel: target?.parentLabel,
+      allowed: target ? target.allowed : undefined,
+      reason: target?.reason,
+    }
+  }
+
+  function handleMove(ev: PointerEvent) {
+    if (ev.pointerId !== activePointerId) return
+    latestPoint = { x: ev.clientX, y: ev.clientY }
+    if (!dragging) {
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return
+      dragging = true
+      paletteDragType.value = type
+      document.body.style.cursor = 'grabbing'
+      document.body.style.userSelect = 'none'
+      flushMove()
+      return
+    }
+    if (!rafId) {
+      rafId = requestAnimationFrame(flushMove)
+    }
+  }
+
+  function handleUp(ev: PointerEvent) {
+    if (ev.pointerId !== activePointerId) return
+    const wasDragging = dragging
+    cleanup()
+    if (!wasDragging) {
+      onClick?.()
+      return
+    }
+    activeCanvasDropBridge?.commitDrop(ev.clientX, ev.clientY, type)
+  }
+
+  function handlePointerCancel(ev: PointerEvent) {
+    if (ev.pointerId !== activePointerId) return
+    abortDrag()
+  }
+
+  function handleWindowBlur() {
+    abortDrag()
+  }
+
+  function handleKeyDown(ev: KeyboardEvent) {
+    if (ev.key === 'Escape') {
+      abortDrag()
+    }
+  }
+
+  activePaletteDragCleanup = abortDrag
+  window.addEventListener('pointermove', handleMove)
+  window.addEventListener('pointerup', handleUp)
+  window.addEventListener('pointercancel', handlePointerCancel)
+  window.addEventListener('keydown', handleKeyDown)
+  window.addEventListener('blur', handleWindowBlur)
 }
 
 export interface CanvasInteractionOptions {
@@ -378,23 +547,35 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
       return
     }
 
-    // 流式/Flex/Grid 布局拖拽：计算目标容器与精准插入指示线
+    // 流式/Flex/Grid 布局拖拽：计算目标容器与精准插入指示线 + 更新高 z-index 悬浮阴影预览卡片
     const exclude = excludeSubtree(state.ids)
-    const dragType = doc().getNode(state.ids[0])?.type
+    const primaryNode = doc().getNode(state.ids[0])
+    const dragType = primaryNode?.type
+    const def = dragType ? componentRegistry.getDefinition(dragType) : undefined
     const target = resolveDropTarget(
       event.clientX,
       event.clientY,
       exclude,
       dragType
     )
-    if (target && state.ids.includes(target.parentId)) {
-      dropTarget.value = null
-      dragState.value = { ...state, target: null }
-      return
-    }
-    dropTarget.value = target
-    dragState.value = { ...state, target }
+    const isSelfTarget = Boolean(target && state.ids.includes(target.parentId))
+    const resolvedTarget = isSelfTarget ? null : target
+    dropTarget.value = resolvedTarget
+    dragState.value = { ...state, target: resolvedTarget }
     guides.value = []
+    floatingDragGhost.value = {
+      source: 'canvas',
+      title: primaryNode?.name || def?.title || dragType || '组件',
+      icon: def?.icon ?? 'i-lucide:box',
+      count: state.ids.length,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      offsetX: -14,
+      offsetY: -14,
+      targetLabel: resolvedTarget?.parentLabel,
+      allowed: resolvedTarget ? resolvedTarget.allowed : undefined,
+      reason: resolvedTarget?.reason,
+    }
   }
 
   function endDrag() {
@@ -428,6 +609,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     }
     dragState.value = null
     dropTarget.value = null
+    floatingDragGhost.value = null
     guides.value = []
     freeStart = null
     freeStartStageRect = null
@@ -767,10 +949,52 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     window.removeEventListener('pointercancel', onWindowPointerUp)
   }
 
+  const bridge: CanvasDropBridge = {
+    updateHover(clientX, clientY, type) {
+      const viewport = options.viewport.value
+      if (!viewport) {
+        dropTarget.value = null
+        return null
+      }
+      const rect = viewport.getBoundingClientRect()
+      const insideViewport =
+        clientX >= rect.left &&
+        clientX <= rect.right &&
+        clientY >= rect.top &&
+        clientY <= rect.bottom
+      if (!insideViewport) {
+        dropTarget.value = null
+        return null
+      }
+      const target = resolveDropTarget(clientX, clientY, new Set(), type)
+      dropTarget.value = target
+      return target
+    },
+    commitDrop(clientX, clientY, type) {
+      const target =
+        dropTarget.value ?? this.updateHover(clientX, clientY, type)
+      dropTarget.value = null
+      if (!target || !target.allowed) return
+      designer.addNode(type, {
+        parentId: target.parentId,
+        index: target.index,
+      })
+    },
+    cancelDrop() {
+      dropTarget.value = null
+    },
+  }
+  activeCanvasDropBridge = bridge
+
   function dispose() {
+    activePaletteDragCleanup?.()
+    if (activeCanvasDropBridge === bridge) {
+      activeCanvasDropBridge = null
+    }
     if (moveRaf) cancelAnimationFrame(moveRaf)
     if (dragOverRaf) cancelAnimationFrame(dragOverRaf)
     detachWindowListeners()
+    floatingDragGhost.value = null
     endPaletteDrag()
   }
 

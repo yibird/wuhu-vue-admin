@@ -2,6 +2,7 @@ import { shallowRef, triggerRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import type {
   ComponentSchema,
+  EventFlowNode,
   EventSchema,
   FlatNodeRecord,
   NodeConditionSchema,
@@ -67,30 +68,91 @@ export function createNodeId(prefix = 'node'): string {
   return `${clean}-${Date.now().toString(36)}-${idCounter.toString(36)}${random}`
 }
 
+function remapFlowTargets(
+  flow: NonNullable<ComponentSchema['events']>[number]['flow'],
+  idMap: Map<string, string>
+) {
+  if (!flow?.length) return
+  for (const node of flow) {
+    if (
+      node.type === 'componentMethod' &&
+      typeof node.config?.targetNodeId === 'string'
+    ) {
+      const mapped = idMap.get(node.config.targetNodeId)
+      if (mapped) node.config.targetNodeId = mapped
+    }
+    remapFlowTargets(node.trueBranch, idMap)
+    remapFlowTargets(node.falseBranch, idMap)
+    remapFlowTargets(node.okBranch, idMap)
+    remapFlowTargets(node.cancelBranch, idMap)
+    remapFlowTargets(node.successBranch, idMap)
+    remapFlowTargets(node.errorBranch, idMap)
+  }
+}
+
+function remapSubtreeFlowTargets(
+  node: ComponentSchema,
+  idMap: Map<string, string>
+) {
+  if (node.events?.length) {
+    for (const ev of node.events) {
+      remapFlowTargets(ev.flow, idMap)
+    }
+  }
+  node.children?.forEach((child) => remapSubtreeFlowTargets(child, idMap))
+}
+
 /**
- * 深拷贝树形组件节点并重新分配所有节点 ID
+ * 批量深拷贝树形组件列表并共享新旧 ID 映射（同时重映射跨树与外部事件流中的 targetNodeId）
+ */
+export function cloneComponentTrees(
+  sources: ComponentSchema[],
+  options: {
+    idFactory?: (type: string) => string
+    extraFlows?: Array<EventFlowNode[] | undefined>
+  } = {}
+): ComponentSchema[] {
+  const idFactory = options.idFactory ?? ((type) => createNodeId(type))
+  const idMap = new Map<string, string>()
+  const cloneOne = (current: ComponentSchema): ComponentSchema => {
+    const nextId = idFactory(current.type)
+    idMap.set(current.id, nextId)
+    const clone: ComponentSchema = {
+      id: nextId,
+      type: current.type,
+    }
+    if (current.name !== undefined) clone.name = current.name
+    if (current.props) clone.props = clonePlain(current.props)
+    if (current.bindings) clone.bindings = { ...current.bindings }
+    if (current.style) clone.style = clonePlain(current.style)
+    if (current.events) clone.events = clonePlain(current.events)
+    if (current.condition) clone.condition = { ...current.condition }
+    if (current.meta) clone.meta = { ...current.meta }
+    if (current.children?.length) {
+      clone.children = current.children.map((child) => cloneOne(child))
+    }
+    return clone
+  }
+  const cloned = sources.map((source) => cloneOne(source))
+  for (const tree of cloned) {
+    remapSubtreeFlowTargets(tree, idMap)
+  }
+  if (options.extraFlows?.length) {
+    for (const flow of options.extraFlows) {
+      remapFlowTargets(flow, idMap)
+    }
+  }
+  return cloned
+}
+
+/**
+ * 深拷贝树形组件节点并重新分配所有节点 ID（同步重映射子树内部的事件流目标节点 ID）
  */
 export function cloneComponentTree(
   source: ComponentSchema,
   idFactory: (type: string) => string = (type) => createNodeId(type)
 ): ComponentSchema {
-  const clone: ComponentSchema = {
-    id: idFactory(source.type),
-    type: source.type,
-  }
-  if (source.name !== undefined) clone.name = source.name
-  if (source.props) clone.props = clonePlain(source.props)
-  if (source.bindings) clone.bindings = { ...source.bindings }
-  if (source.style) clone.style = clonePlain(source.style)
-  if (source.events) clone.events = clonePlain(source.events)
-  if (source.condition) clone.condition = { ...source.condition }
-  if (source.meta) clone.meta = { ...source.meta }
-  if (source.children?.length) {
-    clone.children = source.children.map((child) =>
-      cloneComponentTree(child, idFactory)
-    )
-  }
-  return clone
+  return cloneComponentTrees([source], { idFactory })[0]
 }
 
 /**

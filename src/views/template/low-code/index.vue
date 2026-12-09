@@ -16,14 +16,17 @@
         :class="
           fullscreen
             ? 'grid grid-cols-1'
-            : 'grid grid-cols-[260px_minmax(0,1fr)_316px] gap-8'
+            : 'grid grid-cols-[auto_minmax(0,1fr)_324px] gap-8'
         "
       >
         <aside
           v-show="!fullscreen"
           class="min-h-0 overflow-hidden rounded-8 b-1-secondary bg-container"
         >
-          <SidebarPanel />
+          <SidebarPanel
+            @open-source="sourceOpen = true"
+            @open-materials="materialsOpen = true"
+          />
         </aside>
 
         <CanvasStage
@@ -43,15 +46,13 @@
       </div>
     </div>
 
-    <DataDrawer :open="dataOpen" @close="dataOpen = false" />
-    <MaterialCenterDrawer
-      :open="materialsOpen"
-      @close="materialsOpen = false"
-    />
-    <SourceModal :open="sourceOpen" @close="sourceOpen = false" />
-    <PreviewModal :open="previewOpen" @close="previewOpen = false" />
-    <VersionModal :open="versionOpen" @close="versionOpen = false" />
-    <PublishModal :open="publishOpen" @close="publishOpen = false" />
+    <Data :open="dataOpen" @close="dataOpen = false" />
+    <MaterialCenter :open="materialsOpen" @close="materialsOpen = false" />
+    <Source :open="sourceOpen" @close="sourceOpen = false" />
+    <Preview :open="previewOpen" @close="previewOpen = false" />
+    <Version :open="versionOpen" @close="versionOpen = false" />
+    <Publish :open="publishOpen" @close="publishOpen = false" />
+    <DragGhost />
   </View>
 </template>
 
@@ -59,23 +60,28 @@
 import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import {
   CanvasStage,
-  DataDrawer,
+  Data,
   DesignerHeader,
   InspectorPanel,
-  MaterialCenterDrawer,
-  PreviewModal,
-  PublishModal,
+  MaterialCenter,
+  Preview,
+  Publish,
   SidebarPanel,
-  SourceModal,
-  VersionModal,
+  Source,
+  Version,
 } from './components'
+import DragGhost from './components/canvas/drag-ghost.vue'
 import { provideDesigner, useDesigner, useDesignerShortcuts } from './hooks'
+import { usePageCustomCss } from './hooks/usePageCustomCss'
 import { setupLowCodePlatform } from './core/setup'
+import { setupWidgets } from './config'
 
+setupWidgets()
 setupLowCodePlatform()
 
 const designer = useDesigner()
 provideDesigner(designer)
+usePageCustomCss(() => designer.activePageMeta.value.customCss, 'designer')
 
 const fullscreen = shallowRef(false)
 const inspectorMode = shallowRef<'settings' | 'ai'>('settings')

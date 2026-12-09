@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { message } from 'antdv-next'
-import { ROOT_ID } from '../core/schema'
-import { getLayout, mergeStyle } from '../core/runtime/style'
+
+import { ROOT_ID, getLayout, mergeStyle } from '../core'
 import type { DesignerApi } from './useDesigner'
 
 export interface DesignerShortcutsOptions {

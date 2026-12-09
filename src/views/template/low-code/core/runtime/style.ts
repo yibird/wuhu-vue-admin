@@ -189,7 +189,33 @@ export function resolveNodeStyle(
   if (style.overflow) css.overflow = style.overflow
   if (style.zIndex !== undefined && css.position) css.zIndex = style.zIndex
 
+  // 合并节点自定义内联 CSS 声明（如 `backdrop-filter: blur(8px);`）
+  if (style.customCss) {
+    Object.assign(css, parseInlineCssDeclarations(style.customCss))
+  }
+
   return css
+}
+
+/**
+ * 将简单的 CSS 声明文本安全解析为 CSSProperties（忽略不安全协议）
+ */
+export function parseInlineCssDeclarations(cssText: string): CSSProperties {
+  const result: Record<string, string> = {}
+  const cleaned = cssText.replace(/\/\*[\s\S]*?\*\//g, '')
+  for (const part of cleaned.split(';')) {
+    const idx = part.indexOf(':')
+    if (idx <= 0) continue
+    const rawProp = part.slice(0, idx).trim()
+    const rawVal = part.slice(idx + 1).trim()
+    if (!rawProp || !rawVal) continue
+    if (/javascript:|expression\s*\(/i.test(rawVal)) continue
+    const camelProp = rawProp.startsWith('--')
+      ? rawProp
+      : rawProp.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase())
+    result[camelProp] = rawVal
+  }
+  return result as CSSProperties
 }
 
 /**

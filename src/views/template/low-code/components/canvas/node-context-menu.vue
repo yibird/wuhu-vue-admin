@@ -131,8 +131,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { Icon } from '@/components/icon'
-import { componentRegistry } from '../../core/registry'
-import { ROOT_ID } from '../../core/schema'
+
+import { componentRegistry, ROOT_ID } from '../../core'
 import { useDesignerContext } from '../../hooks'
 
 const props = defineProps<{

@@ -26,10 +26,34 @@
 
       <a-select
         :value="designer.activePageId.value"
-        class="w-150px"
+        class="w-146px"
         :options="pageOptions"
         @change="designer.setActivePage(String($event))"
       />
+
+      <!-- Marsview 三环境发布状态指示 -->
+      <div class="hidden items-center gap-4 xl:flex">
+        <a-tooltip
+          v-for="env in envStatuses"
+          :key="env.key"
+          :title="
+            env.version
+              ? `${env.label} 当前运行 v${env.version}，点击管理多环境版本`
+              : `${env.label} 尚未发布，点击管理`
+          "
+        >
+          <button
+            class="lc-env-pill"
+            :class="[`is-${env.key}`, { 'is-live': Boolean(env.version) }]"
+            type="button"
+            @click="emits('open-versions')"
+          >
+            <span class="lc-env-pill__dot" />
+            <span>{{ env.short }}</span>
+            <span v-if="env.version" class="font-mono">v{{ env.version }}</span>
+          </button>
+        </a-tooltip>
+      </div>
     </div>
 
     <!-- 中间：撤销 / 重做 / 核心抽屉入口 -->
@@ -160,7 +184,9 @@
 import { Modal, message } from 'antdv-next'
 import { computed } from 'vue'
 import { Icon } from '@/components/icon'
-import { componentRegistry, registryVersion } from '../core/registry'
+
+import { PUBLISH_ENV_META, componentRegistry, registryVersion } from '../core'
+import type { PublishEnv } from '../core'
 import { useDesignerContext } from '../hooks'
 
 const emits = defineEmits<{
@@ -179,6 +205,17 @@ const pageOptions = computed(() =>
   designer.pagesMeta.value.map((page) => ({
     label: `${page.name} (${page.path})`,
     value: page.id,
+  }))
+)
+
+const ENV_ORDER: PublishEnv[] = ['stg', 'pre', 'prd']
+
+const envStatuses = computed(() =>
+  ENV_ORDER.map((key) => ({
+    key,
+    label: PUBLISH_ENV_META[key].label,
+    short: PUBLISH_ENV_META[key].short,
+    version: designer.envActiveVersions.value[key]?.version,
   }))
 )
 
@@ -320,5 +357,50 @@ async function share() {
   color: rgb(var(--w-color-primary));
   background: rgb(var(--w-color-primary) / 12%);
   border-radius: 999px;
+}
+
+.lc-env-pill {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  font-size: 10px;
+  font-weight: 600;
+  color: rgb(var(--w-text-muted));
+  cursor: pointer;
+  background: rgb(var(--w-bg-secondary));
+  border: 1px solid rgb(var(--w-border-secondary));
+  border-radius: 999px;
+  transition: all 140ms ease;
+
+  &:hover {
+    border-color: rgb(var(--w-color-primary) / 45%);
+  }
+
+  &.is-live.is-stg {
+    color: rgb(var(--w-color-primary));
+    background: rgb(var(--w-color-primary) / 10%);
+    border-color: rgb(var(--w-color-primary) / 28%);
+  }
+
+  &.is-live.is-pre {
+    color: rgb(var(--w-color-warning));
+    background: rgb(var(--w-color-warning) / 10%);
+    border-color: rgb(var(--w-color-warning) / 28%);
+  }
+
+  &.is-live.is-prd {
+    color: rgb(var(--w-color-success));
+    background: rgb(var(--w-color-success) / 10%);
+    border-color: rgb(var(--w-color-success) / 28%);
+  }
+}
+
+.lc-env-pill__dot {
+  width: 5px;
+  height: 5px;
+  background: currentcolor;
+  border-radius: 50%;
 }
 </style>

@@ -50,7 +50,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Icon } from '@/components/icon'
-import { componentRegistry } from '../../core/registry'
+
+import { componentRegistry } from '../../core'
 import { useDesignerContext } from '../../hooks'
 
 const designer = useDesignerContext()

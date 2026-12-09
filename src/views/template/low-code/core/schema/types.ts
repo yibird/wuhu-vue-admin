@@ -176,9 +176,83 @@ export interface StyleSchema {
    */
   className?: string
   /**
+   * 节点自定义内联 CSS 声明（如 `backdrop-filter: blur(8px);`）
+   */
+  customCss?: string
+  /**
    * 断点样式覆写
    */
   responsive?: Partial<Record<Breakpoint, Omit<StyleSchema, 'responsive'>>>
+}
+
+/**
+ * Marsview 可视化事件流节点类型
+ */
+export type EventFlowNodeType =
+  | 'requestApi'
+  | 'setVariable'
+  | 'condition'
+  | 'confirm'
+  | 'componentMethod'
+  | 'showMessage'
+  | 'showNotification'
+  | 'navigate'
+  | 'openUrl'
+  | 'delay'
+  | 'runScript'
+  | 'copy'
+  | 'reloadPage'
+
+/**
+ * 可视化事件流节点（支持条件、确认框、接口成功/失败等树形分支）
+ */
+export interface EventFlowNode {
+  /**
+   * 节点唯一 ID
+   */
+  id: string
+  /**
+   * 节点动作类型
+   */
+  type: EventFlowNodeType
+  /**
+   * 自定义展示标题
+   */
+  title?: string
+  /**
+   * 是否启用该节点
+   *
+   * @default true
+   */
+  enabled?: boolean
+  /**
+   * 节点配置参数（按类型约定结构）
+   */
+  config: Record<string, unknown>
+  /**
+   * 条件满足分支（condition）
+   */
+  trueBranch?: EventFlowNode[]
+  /**
+   * 条件不满足分支（condition）
+   */
+  falseBranch?: EventFlowNode[]
+  /**
+   * 确认弹窗点击确定分支（confirm）
+   */
+  okBranch?: EventFlowNode[]
+  /**
+   * 确认弹窗点击取消分支（confirm）
+   */
+  cancelBranch?: EventFlowNode[]
+  /**
+   * 接口请求成功分支（requestApi）
+   */
+  successBranch?: EventFlowNode[]
+  /**
+   * 接口请求失败分支（requestApi）
+   */
+  errorBranch?: EventFlowNode[]
 }
 
 /**
@@ -190,9 +264,13 @@ export interface EventSchema {
    */
   name: string
   /**
-   * 依次执行的 Action ID 列表
+   * 依次执行的 Action ID 列表（兼容模式）
    */
   actions: string[]
+  /**
+   * 可视化编排的事件流节点列表
+   */
+  flow?: EventFlowNode[]
   /**
    * 是否启用该事件绑定
    *
@@ -322,6 +400,27 @@ export interface DataSourceSchema {
     headers?: Record<string, string>
     value?: ValueSchema
     timeout?: number
+    /**
+     * 结果字段提取路径（如 `data.list`）
+     */
+    dataPath?: string
+    /**
+     * 是否开启 Mock 数据返回
+     */
+    useMock?: boolean
+    /**
+     * Mock 静态数据
+     */
+    mockData?: unknown
+    /**
+     * 响应结果字段映射（兼容 Marsview 接口规范）
+     */
+    resultMap?: {
+      codeField?: string
+      dataField?: string
+      msgField?: string
+      successCode?: string | number
+    }
   }
 }
 
@@ -510,12 +609,57 @@ export interface PermissionSchema {
 }
 
 /**
+ * 发布环境标识（测试 / 预发布 / 生产）
+ */
+export type PublishEnv = 'stg' | 'pre' | 'prd'
+
+/**
+ * 页面协作成员角色
+ */
+export type MemberRole = 'owner' | 'developer' | 'viewer'
+
+/**
+ * 页面/应用协作成员
+ */
+export interface MemberSchema {
+  /**
+   * 成员唯一 ID
+   */
+  id: string
+  /**
+   * 成员姓名
+   */
+  name: string
+  /**
+   * 成员邮箱或账号
+   */
+  email: string
+  /**
+   * 成员角色
+   */
+  role: MemberRole
+  /**
+   * 加入时间戳
+   */
+  joinedAt: number
+}
+
+/**
  * 页面 Schema
  */
 export interface PageSchema {
   id: string
   name: string
   path: string
+  description?: string
+  /**
+   * 页面初始化生命周期事件流
+   */
+  onLoad?: EventFlowNode[]
+  /**
+   * 页面级自定义 CSS
+   */
+  customCss?: string
   components: ComponentSchema[]
 }
 
@@ -556,6 +700,10 @@ export interface ApplicationSchema {
   variables: VariableSchema[]
   theme?: ThemeSchema
   permissions?: PermissionSchema
+  /**
+   * 应用协作成员列表
+   */
+  members?: MemberSchema[]
   /**
    * 应用引用到的远程物料清单
    */
@@ -682,6 +830,32 @@ export interface EventField {
 }
 
 /**
+ * 组件可被事件流调用的实例方法定义
+ */
+export interface ComponentMethodField {
+  /**
+   * 方法标识（如 open / close / validate / reload）
+   */
+  name: string
+  /**
+   * 方法中文名称
+   */
+  label: string
+  /**
+   * 方法用途说明
+   */
+  description?: string
+  /**
+   * 是否接受参数
+   */
+  hasArg?: boolean
+  /**
+   * 参数占位提示
+   */
+  argPlaceholder?: string
+}
+
+/**
  * 组件物料定义（能力元数据与组件实现）
  */
 export interface ComponentDefinition {
@@ -706,6 +880,10 @@ export interface ComponentDefinition {
   resizable?: boolean
   props: PropField[]
   events: EventField[]
+  /**
+   * 组件可暴露给事件流调用的方法列表
+   */
+  methods?: ComponentMethodField[]
   defaultProps: Record<string, unknown>
   defaultStyle?: StyleSchema
   defaultChildren?: ComponentSchema[] | (() => ComponentSchema[])

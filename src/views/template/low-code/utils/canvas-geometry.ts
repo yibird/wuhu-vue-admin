@@ -1,4 +1,4 @@
-import type { LayoutMode } from '../core/schema/types'
+import type { LayoutMode } from '../core'
 import type { DropTarget, GuideLine, StageRect } from '../types'
 
 export const NODE_ATTR = 'data-node-id'
