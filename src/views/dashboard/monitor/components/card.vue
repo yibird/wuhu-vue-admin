@@ -1,42 +1,40 @@
 <template>
-  <a-border-beam :duration="6" :line-width="3">
-    <Card
-      v-bind="$attrs"
-      class="overflow-hidden rounded-8 shadow-xs transition-[border-color,box-shadow,transform] duration-300 ease-[var(--w-motion-ease-enter)] hover:(-translate-y-2 shadow-lg)"
-      variant="borderless"
-      :body-class="bodyClass"
-      :styles="cardStyles"
-    >
-      <template #title>
-        <div class="relative z-1 min-w-0 flex items-center gap-10">
+  <Card
+    v-bind="$attrs"
+    class="overflow-hidden rounded-8 shadow-xs transition-[border-color,box-shadow,transform] duration-300 ease-[var(--w-motion-ease-enter)] hover:(-translate-y-2 shadow-lg)"
+    variant="borderless"
+    :body-class="bodyClass"
+    :styles="cardStyles"
+  >
+    <template #title>
+      <div class="relative z-1 min-w-0 flex items-center gap-10">
+        <span
+          class="size-30 flex shrink-0 items-center justify-center rounded-8 primary-tinted"
+        >
+          <Icon :name="icon" :size="16" />
+        </span>
+        <span class="min-w-0">
+          <span class="block truncate text-sm text-main font-700">{{
+            title
+          }}</span>
           <span
-            class="size-30 flex shrink-0 items-center justify-center rounded-8 primary-tinted"
+            v-if="description"
+            class="mt-1 block truncate text-xs text-secondary font-400"
           >
-            <Icon :name="icon" :size="16" />
+            {{ description }}
           </span>
-          <span class="min-w-0">
-            <span class="block truncate text-sm text-main font-700">{{
-              title
-            }}</span>
-            <span
-              v-if="description"
-              class="mt-1 block truncate text-xs text-secondary font-400"
-            >
-              {{ description }}
-            </span>
-          </span>
-        </div>
-      </template>
+        </span>
+      </div>
+    </template>
 
-      <template v-if="$slots.extra" #extra>
-        <div class="relative z-1 flex items-center">
-          <slot name="extra" />
-        </div>
-      </template>
+    <template v-if="$slots.extra" #extra>
+      <div class="relative z-1 flex items-center">
+        <slot name="extra" />
+      </div>
+    </template>
 
-      <slot />
-    </Card>
-  </a-border-beam>
+    <slot />
+  </Card>
 </template>
 
 <script setup lang="ts">

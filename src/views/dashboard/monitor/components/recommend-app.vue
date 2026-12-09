@@ -1,11 +1,11 @@
 <template>
-  <Skeleton :loading="loading">
-    <Card
-      class="page-enter page-enter--4"
-      title="应用中心"
-      icon="i-lucide:package-plus"
-      description="常用运维应用与可安装组件"
-    >
+  <Card
+    class="page-enter page-enter--4"
+    title="应用中心"
+    icon="i-lucide:package-plus"
+    description="常用运维应用与可安装组件"
+  >
+    <a-skeleton :loading="loading" active :paragraph="{ rows: 5 }">
       <div class="flex flex-col gap-8">
         <div
           v-for="item in items"
@@ -64,12 +64,11 @@
           </div>
         </div>
       </div>
-    </Card>
-  </Skeleton>
+    </a-skeleton>
+  </Card>
 </template>
 
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
 import Card from './card.vue'
 import type { MonitorTone, RecommendAppEmits, RecommendAppProps } from './types'
 

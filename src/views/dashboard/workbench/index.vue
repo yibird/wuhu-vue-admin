@@ -363,8 +363,8 @@ const freezeGridLayout = (root: HTMLElement) => {
 }
 
 onMounted(() => {
-  // 与加载态无关地先建网格:骨架屏也是网格 item,
-  // 这样首屏就是两列排布,不会先竖排再跳到两列
+  // 卡片外框常驻(加载态只替换卡片内容),先建网格就能让首屏直接是两列排布,
+  // 不会先竖排再跳到两列
   setupGrid()
 })
 
@@ -411,8 +411,8 @@ watch(loading, async (value) => {
   margin: -6px;
 
   /*
-   * GridStack 初始化前 item 拿不到列宽,会按内容收缩;骨架屏在挂载时测量容器高度,
-   * 会把这种压缩后的高度锁进 min-height。先按整行占位,初始化后由 GridStack 内联宽度覆盖。
+   * GridStack 初始化前 item 拿不到列宽,会按内容收缩;先按整行占位,
+   * 初始化后由 GridStack 内联宽度覆盖。
    */
   > :deep(.grid-stack-item) {
     width: 100%;

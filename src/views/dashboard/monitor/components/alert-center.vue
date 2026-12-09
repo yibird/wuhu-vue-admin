@@ -1,19 +1,18 @@
 <template>
-  <Skeleton :loading="props.loading">
-    <Card
-      class="page-enter page-enter--2"
-      title="告警中心"
-      icon="i-lucide:bell-ring"
-      description="待处理事件与风险提示"
-    >
-      <template #extra>
-        <a-segmented
-          :value="activeSeverity"
-          :options="severityOptions"
-          @change="handleSeverityChange"
-        />
-      </template>
-
+  <Card
+    class="page-enter page-enter--2"
+    title="告警中心"
+    icon="i-lucide:bell-ring"
+    description="待处理事件与风险提示"
+  >
+    <template #extra>
+      <a-segmented
+        :value="activeSeverity"
+        :options="severityOptions"
+        @change="handleSeverityChange"
+      />
+    </template>
+    <a-skeleton :loading="props.loading" active :paragraph="{ rows: 6 }">
       <TransitionGroup
         name="list"
         tag="div"
@@ -63,12 +62,11 @@
           description="暂无告警"
         />
       </TransitionGroup>
-    </Card>
-  </Skeleton>
+    </a-skeleton>
+  </Card>
 </template>
 
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
 import Card from './card.vue'
 import type {
   AlertCenterEmits,

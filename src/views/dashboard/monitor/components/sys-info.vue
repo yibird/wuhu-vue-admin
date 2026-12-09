@@ -1,20 +1,19 @@
 <template>
-  <Skeleton :loading="loading">
-    <Card
-      class="page-enter page-enter--3"
-      title="系统信息"
-      icon="i-lucide:info"
-      description="实例、系统与网络基础信息"
-    >
-      <template #extra>
-        <a-button size="small" @click="emits('copyAll')">
-          <template #icon>
-            <Icon name="i-lucide:copy" />
-          </template>
-          复制
-        </a-button>
-      </template>
-
+  <Card
+    class="page-enter page-enter--3"
+    title="系统信息"
+    icon="i-lucide:info"
+    description="实例、系统与网络基础信息"
+  >
+    <template #extra>
+      <a-button size="small" @click="emits('copyAll')">
+        <template #icon>
+          <Icon name="i-lucide:copy" />
+        </template>
+        复制
+      </a-button>
+    </template>
+    <a-skeleton :loading="loading" active :paragraph="{ rows: 5 }">
       <div v-if="items.length > 0" class="flex flex-col gap-8">
         <div
           v-for="item in items"
@@ -39,12 +38,11 @@
         </div>
       </div>
       <a-empty v-else />
-    </Card>
-  </Skeleton>
+    </a-skeleton>
+  </Card>
 </template>
 
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
 import Card from './card.vue'
 import type { SysInfoEmits, SysInfoProps } from './types'
 

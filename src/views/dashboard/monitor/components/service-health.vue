@@ -1,11 +1,11 @@
 <template>
-  <Skeleton :loading="loading">
-    <Card
-      class="page-enter page-enter--5"
-      title="服务健康"
-      icon="i-lucide:server"
-      description="核心服务状态与延迟"
-    >
+  <Card
+    class="page-enter page-enter--5"
+    title="服务健康"
+    icon="i-lucide:server"
+    description="核心服务状态与延迟"
+  >
+    <a-skeleton :loading="loading" active :paragraph="{ rows: 4 }">
       <div class="grid grid-cols-1 gap-10 md:grid-cols-2">
         <div
           v-for="item in items"
@@ -57,12 +57,11 @@
           </div>
         </div>
       </div>
-    </Card>
-  </Skeleton>
+    </a-skeleton>
+  </Card>
 </template>
 
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
 import Card from './card.vue'
 import type {
   ServiceHealthEmits,

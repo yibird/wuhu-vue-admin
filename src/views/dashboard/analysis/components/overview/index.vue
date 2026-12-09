@@ -4,6 +4,7 @@
       v-for="(item, index) in items"
       :key="item.id"
       :item="item"
+      :loading="loading"
       :class="`page-enter--${index + 2}`"
     />
   </div>
@@ -12,5 +13,5 @@
 <script lang="ts" setup>
 import Item from './item.vue'
 import type { CardListProps } from './types'
-const { items = [] } = defineProps<CardListProps>()
+const { items = [], loading = false } = defineProps<CardListProps>()
 </script>

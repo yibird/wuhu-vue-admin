@@ -1,23 +1,27 @@
 <template>
-  <Skeleton :loading="props.loading">
-    <Card
-      class="page-enter page-enter--4"
-      title="系统监控"
-      icon="i-lucide:chart-area"
-      description="关键资源使用率趋势"
-      body-class="p-0"
+  <Card
+    class="page-enter page-enter--4"
+    title="系统监控"
+    icon="i-lucide:chart-area"
+    description="关键资源使用率趋势"
+    body-class="p-0"
+  >
+    <template #extra>
+      <div class="flex items-center gap-8 max-lg:(flex-col items-end)">
+        <a-select
+          v-model:value="activeRange"
+          :options="timeOptions"
+          class="w-138"
+        />
+        <a-segmented v-model:value="activeMetric" :options="metricOptions" />
+      </div>
+    </template>
+    <a-skeleton
+      :loading="props.loading"
+      active
+      :paragraph="{ rows: 5 }"
+      class="p-16"
     >
-      <template #extra>
-        <div class="flex items-center gap-8 max-lg:(flex-col items-end)">
-          <a-select
-            v-model:value="activeRange"
-            :options="timeOptions"
-            class="w-138"
-          />
-          <a-segmented v-model:value="activeMetric" :options="metricOptions" />
-        </div>
-      </template>
-
       <div class="grid grid-cols-3 gap-0 b-b-1-secondary">
         <div class="min-w-0 px-16 py-12">
           <div class="text-xs text-secondary">当前</div>
@@ -46,12 +50,11 @@
           class="full min-h-0"
         />
       </div>
-    </Card>
-  </Skeleton>
+    </a-skeleton>
+  </Card>
 </template>
 
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
 import { NumberTicker } from '@/components/number-ticker'
 import {
   getCssRgbVar,

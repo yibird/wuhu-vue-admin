@@ -21,8 +21,12 @@ export interface OverviewCard {
 
 export interface CardListProps {
   items?: OverviewCard[]
+  /** 是否处于骨架屏加载态 */
+  loading?: boolean
 }
 
 export interface CardItemProps {
   item?: OverviewCard
+  /** 是否处于骨架屏加载态 */
+  loading?: boolean
 }

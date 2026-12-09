@@ -1,11 +1,11 @@
 <template>
-  <Skeleton :loading="loading">
-    <Card
-      class="page-enter page-enter--2"
-      title="资源概览"
-      icon="i-lucide:gauge"
-      description="核心资源、任务与应用概况"
-    >
+  <Card
+    class="page-enter page-enter--2"
+    title="资源概览"
+    icon="i-lucide:gauge"
+    description="核心资源、任务与应用概况"
+  >
+    <a-skeleton :loading="loading" active :paragraph="{ rows: 4 }">
       <div class="grid grid-cols-1 gap-12 sm:grid-cols-2 2xl:grid-cols-4">
         <div
           v-for="item in items"
@@ -48,12 +48,11 @@
           </div>
         </div>
       </div>
-    </Card>
-  </Skeleton>
+    </a-skeleton>
+  </Card>
 </template>
 
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
 import { NumberTicker } from '@/components/number-ticker'
 import Card from './card.vue'
 import type { MonitorTone, OverviewProps } from './types'

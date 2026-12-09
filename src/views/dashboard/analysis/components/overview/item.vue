@@ -1,13 +1,14 @@
 <template>
-  <a-border-beam v-if="item" :duration="6" :line-width="3">
-    <Card
-      v-bind="$attrs"
-      variant="outlined"
-      size="small"
-      class="page-enter group relative overflow-hidden rounded-8 shadow-xs transition-all hover:(-translate-y-2 shadow-lg) focus-visible:(-translate-y-2 shadow-lg outline-2 outline-primary/48 outline-offset-2)"
-      tabindex="0"
-      :styles="{ body: { padding: '14px' } }"
-    >
+  <Card
+    v-if="item"
+    v-bind="$attrs"
+    variant="outlined"
+    size="small"
+    class="page-enter group relative overflow-hidden rounded-8 shadow-xs transition-all hover:(-translate-y-2 shadow-lg) focus-visible:(-translate-y-2 shadow-lg outline-2 outline-primary/48 outline-offset-2)"
+    tabindex="0"
+    :styles="{ body: { padding: '14px' } }"
+  >
+    <a-skeleton :loading="loading" active :paragraph="{ rows: 2 }">
       <div class="flex items-start justify-between gap-12">
         <div class="min-w-0">
           <div class="truncate text-sm text-main font-700">
@@ -38,8 +39,8 @@
           <img :src="item.icon" alt="" class="size-26" />
         </div>
       </div>
-    </Card>
-  </a-border-beam>
+    </a-skeleton>
+  </Card>
 </template>
 
 <script lang="ts" setup>
@@ -49,7 +50,7 @@ import type { CardItemProps, StatPeriod } from './types.ts'
 
 defineOptions({ inheritAttrs: false })
 
-const { item } = defineProps<CardItemProps>()
+const { item, loading = false } = defineProps<CardItemProps>()
 
 const period = shallowRef<StatPeriod>('year')
 const periodValue = computed(() => item?.values[period.value] ?? 0)
