@@ -1,5 +1,5 @@
 <template>
-  <a-drawer v-model:open="open" title="流程代理（出差委托）" :width="540">
+  <a-drawer v-model:open="open" title="流程代理（出差委托）" :size="540">
     <div class="flex flex-col gap-14">
       <div class="rounded-8 b-1-secondary bg-fill/45 p-12 grid gap-10">
         <strong class="text-13px text-main">新增代理规则</strong>

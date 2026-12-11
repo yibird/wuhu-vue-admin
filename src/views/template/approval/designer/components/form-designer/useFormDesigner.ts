@@ -49,6 +49,21 @@ export interface FormDropTarget {
    * @desc 相对目标的放置位置
    */
   position: 'before' | 'after' | 'inside'
+  /**
+   * @desc 是否由画布空白区域兜底解析，用于提示当前落点来自画布而非具体节点
+   *
+   * @default false
+   */
+  viaRoot?: boolean
+  /**
+   * @desc 落点与拖拽源当前位置等价，松手不会产生位移
+   *
+   * 仍保留该落点而不是丢弃，避免拖到「无变化」区域时画布完全失去反馈，
+   * 让使用者误判为放置区域不存在而继续拖拽
+   *
+   * @default false
+   */
+  noop?: boolean
 }
 
 /**
@@ -552,7 +567,11 @@ export function useFormDesigner(options: UseFormDesignerOptions) {
     const dragNodeId = source.kind === 'node' ? source.nodeId : null
 
     if (target.targetId === null) return true
-    if (dragNodeId && target.targetId === dragNodeId) return false
+    if (dragNodeId && target.targetId === dragNodeId) {
+      // 画布空白区兜底时锚点可能就是被拖节点自身（该行的最后一个节点），
+      // 这里只用于提示落点，后续由 isNoOpNodeDrop 标记为无位移，不算「拖到自身」
+      return Boolean(target.viaRoot)
+    }
 
     if (target.position === 'inside') {
       return canDropNodeInto(
@@ -612,7 +631,8 @@ export function useFormDesigner(options: UseFormDesignerOptions) {
     if (
       prev &&
       prev.targetId === target.targetId &&
-      prev.position === target.position
+      prev.position === target.position &&
+      prev.viaRoot === target.viaRoot
     ) {
       return
     }
@@ -630,11 +650,11 @@ export function useFormDesigner(options: UseFormDesignerOptions) {
       return
     }
     invalidDropContainerId.value = null
-    if (isNoOpNodeDrop(target)) {
-      dropTarget.value = null
-      return
-    }
-    dropTarget.value = target
+    // 落点等于原位时保留目标并标记 noop：指示线照常提示「会停在这里」，
+    // 卡片虚线高亮则跳过，避免把无位移的落点画成一次真实插入
+    dropTarget.value = isNoOpNodeDrop(target)
+      ? { ...target, noop: true }
+      : target
   }
 
   function executeDrop(explicitTarget?: FormDropTarget | null) {

@@ -1,5 +1,4 @@
 import 'virtual:uno.css'
-import 'skullet/styles.css'
 
 import './token.css'
 import './app.css'

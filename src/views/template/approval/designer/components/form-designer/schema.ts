@@ -302,6 +302,19 @@ export function normalizeFormNode(
 /**
  * 归一化表单全局配置
  */
+/**
+ * 把 schema 中的标签对齐转换为 antd Form 的逻辑值
+ *
+ * antd 已弃用 left/right,统一改用 start/end(兼容 RTL 布局);
+ * schema 与持久化数据仍保留 left/right,只在渲染边界转换。
+ *
+ * @param align schema 中的标签对齐
+ * @returns antd Form 接受的标签对齐
+ */
+export function toFormLabelAlign(align: FormLayoutConfig['labelAlign']) {
+  return align === 'left' ? 'start' : 'end'
+}
+
 export function normalizeFormConfig(raw: unknown): FormLayoutConfig {
   const defaults = createDefaultFormConfig()
   if (!raw || typeof raw !== 'object') return defaults

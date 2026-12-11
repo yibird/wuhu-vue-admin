@@ -115,17 +115,18 @@
       </a-form-item>
 
       <a-form-item label="预估工时" name="estimatedHours">
-        <a-input-number
-          v-model:value="model.estimatedHours"
-          class="w-full"
-          :max="999"
-          :min="0.5"
-          placeholder="例如：6.5"
-          :precision="1"
-          :step="0.5"
-        >
-          <template #addonAfter>小时</template>
-        </a-input-number>
+        <a-space-compact block>
+          <a-input-number
+            v-model:value="model.estimatedHours"
+            class="w-full"
+            :max="999"
+            :min="0.5"
+            placeholder="例如：6.5"
+            :precision="1"
+            :step="0.5"
+          />
+          <a-space-addon>小时</a-space-addon>
+        </a-space-compact>
       </a-form-item>
 
       <a-form-item class="sm:col-span-2" label="任务标签" name="tags">

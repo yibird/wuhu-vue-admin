@@ -1,13 +1,13 @@
 <template>
   <div
-    class="message-row min-w-0 px-4 transition-colors"
+    class="message-row min-w-0 px-10 transition-colors"
     :class="[
-      compact ? 'py-2' : isGroupStart ? 'pt-10 pb-2' : 'py-2',
+      compact ? 'py-2' : isGroupStart ? 'py-10' : 'py-2',
       highlighted ? 'is-highlighted' : '',
       selectionMode && isSelectable
         ? 'cursor-pointer hover:bg-hover/60 rounded-8'
         : '',
-      selected ? 'bg-primary/8 rounded-8' : '',
+      selected ? 'my-2 rounded-8 bg-primary/8' : '',
     ]"
     @click="handleRowClick"
   >
@@ -148,47 +148,11 @@
                   bubbleRadiusClass,
                 ]"
               >
-                <TextContent
-                  v-if="message.type === 'text'"
-                  :content="message.content"
-                  :is-mine="isMine"
-                  :highlight-keyword="highlightKeyword"
+                <component
+                  :is="contentView.component"
+                  v-bind="contentView.props"
+                  v-on="contentView.on"
                 />
-                <ImageContent
-                  v-else-if="message.type === 'image'"
-                  :content="message.content"
-                  @preview="previewImage"
-                />
-                <EmojiContent
-                  v-else-if="message.type === 'emoji'"
-                  :content="message.content"
-                />
-                <VoiceContent
-                  v-else-if="message.type === 'voice'"
-                  :content="message.content"
-                  :is-playing="isVoicePlaying"
-                  :progress="voiceProgress"
-                  :elapsed="voiceElapsed"
-                  :is-unplayed="isVoiceUnplayed"
-                  :transcript="message.voiceTranscript"
-                  :is-mine="isMine"
-                  @toggle-play="emits('toggleVoice')"
-                />
-                <FileContent
-                  v-else-if="message.type === 'file'"
-                  :content="message.content"
-                  :file-info="message.fileInfo"
-                  :is-mine="isMine"
-                  @download="emits('download')"
-                />
-                <ForwardContent
-                  v-else-if="message.type === 'forward'"
-                  :content="message.content"
-                  :forward-info="message.forwardInfo"
-                  :is-mine="isMine"
-                  @open="emits('openForwardDetail')"
-                />
-                <CustomContent v-else :content="message.content" />
               </div>
 
               <!-- 悬浮快捷操作条（带无缝 hover 桥接） -->
@@ -204,14 +168,14 @@
                 @click.stop
               >
                 <div
-                  class="flex items-center gap-2 whitespace-nowrap rounded-8 b-1-muted bg-container px-4 py-3 shadow-sm"
+                  class="flex items-center gap-3 whitespace-nowrap rounded-10 b-1-muted bg-container px-6 py-4 shadow-sm"
                 >
-                  <div class="hidden items-center gap-1 xl:flex">
+                  <div class="hidden items-center gap-2 xl:flex">
                     <button
                       v-for="emoji in topQuickEmojis"
                       :key="emoji"
                       type="button"
-                      class="button size-24 rounded-5 text-sm transition-transform hover:(scale-110 bg-hover)"
+                      class="button size-32 rounded-6 text-base transition-transform hover:(scale-110 bg-hover)"
                       :title="`回应 ${emoji}`"
                       :aria-label="`回应 ${emoji}`"
                       @click="handleReaction(emoji)"
@@ -227,12 +191,12 @@
                     :arrow="false"
                   >
                     <template #content>
-                      <div class="grid grid-cols-8 gap-4 p-2">
+                      <div class="grid grid-cols-8 gap-5 p-3">
                         <button
                           v-for="emoji in quickEmojis"
                           :key="emoji"
                           type="button"
-                          class="button size-28 rounded-5 text-lg transition-transform hover:(scale-110 bg-hover)"
+                          class="button size-34 rounded-6 text-xl transition-transform hover:(scale-110 bg-hover)"
                           :aria-label="`回应 ${emoji}`"
                           @click="handleReaction(emoji)"
                         >
@@ -242,34 +206,34 @@
                     </template>
                     <button
                       type="button"
-                      class="button size-24 rounded-5 text-secondary transition-colors hover:(bg-hover text-primary)"
+                      class="button size-32 rounded-6 text-secondary transition-colors hover:(bg-hover text-primary)"
                       title="表情回应"
                       aria-label="表情回应"
                     >
-                      <Icon name="i-lucide:smile-plus" :size="14" />
+                      <Icon name="i-lucide:smile-plus" :size="18" />
                     </button>
                   </a-popover>
 
-                  <span class="mx-1 h-12 w-1 bg-muted" aria-hidden="true" />
+                  <span class="mx-2 h-16 w-1 bg-muted" aria-hidden="true" />
 
                   <button
                     type="button"
-                    class="button size-24 rounded-5 text-secondary transition-colors hover:(bg-hover text-primary)"
+                    class="button size-32 rounded-6 text-secondary transition-colors hover:(bg-hover text-primary)"
                     title="回复"
                     aria-label="回复消息"
                     @click="emits('reply')"
                   >
-                    <Icon name="i-lucide:reply" :size="14" />
+                    <Icon name="i-lucide:reply" :size="18" />
                   </button>
 
                   <button
                     type="button"
-                    class="button size-24 rounded-5 text-secondary transition-colors hover:(bg-hover text-primary)"
+                    class="button size-32 rounded-6 text-secondary transition-colors hover:(bg-hover text-primary)"
                     title="转发"
                     aria-label="转发消息"
                     @click="emits('forward')"
                   >
-                    <Icon name="i-lucide:forward" :size="14" />
+                    <Icon name="i-lucide:forward" :size="18" />
                   </button>
 
                   <a-dropdown
@@ -279,11 +243,11 @@
                   >
                     <button
                       type="button"
-                      class="button size-24 rounded-5 text-secondary transition-colors hover:(bg-hover text-primary)"
+                      class="button size-32 rounded-6 text-secondary transition-colors hover:(bg-hover text-primary)"
                       title="更多操作"
                       aria-label="更多消息操作"
                     >
-                      <Icon name="i-lucide:ellipsis" :size="14" />
+                      <Icon name="i-lucide:ellipsis" :size="18" />
                     </button>
                   </a-dropdown>
                 </div>
@@ -389,6 +353,7 @@
 
 <script setup lang="ts">
 import type { MenuProps } from 'antdv-next'
+import type { Component } from 'vue'
 import { Icon } from '@/components/icon'
 import TextContent from './message/text.vue'
 import ImageContent from './message/image.vue'
@@ -550,6 +515,71 @@ const bubbleRadiusClass = computed(() => {
     return props.isGroupStart ? 'rounded-12 rounded-tr-3px' : 'rounded-12'
   }
   return props.isGroupStart ? 'rounded-12 rounded-tl-3px' : 'rounded-12'
+})
+
+/** 消息类型与内容组件的映射,未命中的类型交给 CustomContent 兜底 */
+const CONTENT_COMPONENTS: Partial<Record<Message['type'], Component>> = {
+  text: TextContent,
+  image: ImageContent,
+  emoji: EmojiContent,
+  voice: VoiceContent,
+  file: FileContent,
+  forward: ForwardContent,
+}
+
+/**
+ * 消息内容视图
+ *
+ * 各内容组件的 props 与事件差异较大,因此按消息类型精确构造,
+ * 而不是把全部 props 一股脑透传(多余属性会落到组件根元素上)。
+ */
+const contentView = computed(() => {
+  const { message, isMine } = props
+  const content = message.content
+  const component = CONTENT_COMPONENTS[message.type] ?? CustomContent
+
+  switch (message.type) {
+    case 'text':
+      return {
+        component,
+        props: {
+          content,
+          isMine,
+          highlightKeyword: props.highlightKeyword,
+        },
+        on: {},
+      }
+    case 'image':
+      return { component, props: { content }, on: { preview: previewImage } }
+    case 'voice':
+      return {
+        component,
+        props: {
+          content,
+          isPlaying: props.isVoicePlaying,
+          progress: props.voiceProgress,
+          elapsed: props.voiceElapsed,
+          isUnplayed: props.isVoiceUnplayed,
+          transcript: message.voiceTranscript,
+          isMine,
+        },
+        on: { 'toggle-play': () => emits('toggleVoice') },
+      }
+    case 'file':
+      return {
+        component,
+        props: { content, fileInfo: message.fileInfo, isMine },
+        on: { download: () => emits('download') },
+      }
+    case 'forward':
+      return {
+        component,
+        props: { content, forwardInfo: message.forwardInfo, isMine },
+        on: { open: () => emits('openForwardDetail') },
+      }
+    default:
+      return { component, props: { content }, on: {} }
+  }
 })
 
 const shouldShowFooter = computed(

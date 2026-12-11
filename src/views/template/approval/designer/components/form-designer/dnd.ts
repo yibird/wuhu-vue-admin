@@ -286,21 +286,61 @@ export function resolveDropTargetFromDnd(
     return { targetId: data.nodeId, position }
   }
 
-  // 根画布空白区域兜底：空画布直接写入，非空时按指针在首项上方或末尾下方决定前插或追加
+  // 根画布空白区域兜底：按指针所在的栅格行与行内位置解析插入点
+  const rootTarget = resolveRootDropTarget(pointer, topLevelFields, viewportEl)
+  return rootTarget ? { ...rootTarget, viaRoot: true } : null
+}
+
+/**
+ * 解析画布空白区域（根 Droppable）的落点
+ *
+ * 24 栅格下同一行可能存在未被填满的空槽位，仅靠「首项之前 / 尾项之后」会把落点错误地
+ * 固定到末尾（拖拽末尾节点时还会被判成拖到自身而静默失败）。此处按指针所在行选取锚点：
+ * 落在行内最后一个节点的右半侧之后插，否则前插；不在任何行内时按最近的行决定前插或追加。
+ */
+function resolveRootDropTarget(
+  pointer: { x: number; y: number } | null | undefined,
+  topLevelFields: readonly FormNodeSchema[],
+  viewportEl: HTMLElement | null
+): FormDropTarget | null {
   if (topLevelFields.length === 0) {
     return { targetId: null, position: 'after' }
   }
 
-  const firstNode = topLevelFields[0]
-  if (pointer && viewportEl && firstNode) {
-    const firstEl = viewportEl.querySelector<HTMLElement>(
-      `[data-node-id="${CSS.escape(firstNode.id)}"]`
-    )
-    if (firstEl && pointer.y < firstEl.getBoundingClientRect().top) {
-      return { targetId: firstNode.id, position: 'before' }
-    }
+  const lastNode = topLevelFields[topLevelFields.length - 1]
+  if (!pointer || !viewportEl) {
+    return { targetId: lastNode.id, position: 'after' }
   }
 
-  const lastNode = topLevelFields[topLevelFields.length - 1]
-  return { targetId: lastNode.id, position: 'after' }
+  const rows: { node: FormNodeSchema; rect: DOMRect }[] = []
+  for (const node of topLevelFields) {
+    const el = viewportEl.querySelector<HTMLElement>(
+      `[data-node-id="${CSS.escape(node.id)}"]`
+    )
+    const rect = el?.getBoundingClientRect()
+    if (rect && rect.height > 0) {
+      rows.push({ node, rect })
+    }
+  }
+  if (rows.length === 0) {
+    return { targetId: lastNode.id, position: 'after' }
+  }
+
+  const sameRow = rows.filter(
+    (item) => pointer.y >= item.rect.top && pointer.y <= item.rect.bottom
+  )
+  if (sameRow.length > 0) {
+    let anchor: (typeof sameRow)[number] | null = null
+    for (const item of sameRow) {
+      if (pointer.x >= item.rect.left + item.rect.width / 2) anchor = item
+    }
+    return anchor
+      ? { targetId: anchor.node.id, position: 'after' }
+      : { targetId: sameRow[0].node.id, position: 'before' }
+  }
+
+  const nextRow = rows.find((item) => pointer.y < item.rect.top)
+  return nextRow
+    ? { targetId: nextRow.node.id, position: 'before' }
+    : { targetId: rows[rows.length - 1].node.id, position: 'after' }
 }

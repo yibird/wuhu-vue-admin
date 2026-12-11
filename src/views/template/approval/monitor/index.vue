@@ -102,7 +102,7 @@
       <a-drawer
         :open="drawerOpen"
         :title="detail?.title ?? '审批实例详情'"
-        :width="520"
+        :size="520"
         @close="closeDetail"
       >
         <a-spin :spinning="detailLoading">

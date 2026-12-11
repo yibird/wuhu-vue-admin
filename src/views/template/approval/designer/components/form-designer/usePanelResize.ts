@@ -41,6 +41,11 @@ export interface UsePanelResizeOptions {
    * @default 400
    */
   minCenterWidth?: number
+  /**
+   * @desc 三栏并排所需的最小容器宽度，低于该值改为画布独占 + 侧栏浮层
+   * @default 1120
+   */
+  compactBreakpoint?: number
 }
 
 /**
@@ -56,6 +61,7 @@ export function usePanelResize(options: UsePanelResizeOptions) {
     minRightWidth = 300,
     maxRightWidth = 460,
     minCenterWidth = 400,
+    compactBreakpoint = 1120,
   } = options
 
   const shellWidth = shallowRef(1280)
@@ -87,9 +93,18 @@ export function usePanelResize(options: UsePanelResizeOptions) {
     return { left, right }
   })
 
-  const shellGridStyle = computed(() => ({
-    gridTemplateColumns: `${effectiveWidths.value.left}px minmax(0, 1fr) ${effectiveWidths.value.right}px`,
-  }))
+  /**
+   * 容器宽度不足以并排容纳三栏时降级为画布独占，侧栏改为浮层
+   */
+  const isCompact = computed(() => shellWidth.value < compactBreakpoint)
+
+  const shellGridStyle = computed(() =>
+    isCompact.value
+      ? { gridTemplateColumns: 'minmax(0, 1fr)' }
+      : {
+          gridTemplateColumns: `${effectiveWidths.value.left}px minmax(0, 1fr) ${effectiveWidths.value.right}px`,
+        }
+  )
 
   function onResizeMove(event: PointerEvent) {
     const side = resizingSide.value
@@ -164,6 +179,7 @@ export function usePanelResize(options: UsePanelResizeOptions) {
 
   return {
     resizingSide,
+    isCompact,
     shellGridStyle,
     startResize,
     resetSideWidth,

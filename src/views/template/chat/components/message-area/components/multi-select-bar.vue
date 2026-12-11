@@ -19,7 +19,6 @@
 
     <div class="flex flex-wrap items-center gap-8">
       <a-button
-        size="small"
         :disabled="selectedCount === 0"
         @click="emits('forward', 'single')"
       >
@@ -28,9 +27,7 @@
         </template>
         逐条转发
       </a-button>
-
       <a-button
-        size="small"
         type="primary"
         ghost
         :disabled="selectedCount === 0"
@@ -41,24 +38,13 @@
         </template>
         合并转发
       </a-button>
-
-      <a-button
-        size="small"
-        :disabled="selectedCount === 0"
-        @click="emits('favorite')"
-      >
+      <a-button :disabled="selectedCount === 0" @click="emits('favorite')">
         <template #icon>
           <Icon name="i-lucide:star" :size="14" />
         </template>
         收藏
       </a-button>
-
-      <a-button
-        size="small"
-        danger
-        :disabled="selectedCount === 0"
-        @click="emits('delete')"
-      >
+      <a-button danger :disabled="selectedCount === 0" @click="emits('delete')">
         <template #icon>
           <Icon name="i-lucide:trash-2" :size="14" />
         </template>

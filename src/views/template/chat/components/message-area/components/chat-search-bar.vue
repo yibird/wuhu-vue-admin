@@ -7,7 +7,6 @@
         <a-input
           ref="inputRef"
           v-model:value="keyword"
-          size="small"
           allow-clear
           placeholder="搜索当前会话消息…"
           aria-label="搜索当前会话消息"
@@ -56,12 +55,12 @@
     </div>
 
     <div class="flex items-center gap-6">
-      <div class="flex items-center gap-4 rounded-6 bg-container p-2 b-1-muted">
+      <div class="flex items-center gap-4 rounded-7 bg-container p-2 b-1-muted">
         <button
           v-for="tab in filterOptions"
           :key="tab.value"
           type="button"
-          class="button h-24 rounded-5 px-8 text-xs transition-colors"
+          class="button h-28 rounded-6 px-12 text-sm transition-colors"
           :class="
             filterType === tab.value
               ? 'bg-primary text-white font-500'
@@ -75,12 +74,12 @@
 
       <button
         type="button"
-        class="button size-26 rounded-6 text-secondary transition-colors hover:(bg-hover text-main)"
+        class="button size-28 rounded-6 text-secondary transition-colors hover:(bg-hover text-main)"
         title="关闭搜索 (Esc)"
         aria-label="关闭会话内搜索"
         @click="emits('close')"
       >
-        <Icon name="i-lucide:x" :size="15" />
+        <Icon name="i-lucide:x" :size="16" />
       </button>
     </div>
   </div>

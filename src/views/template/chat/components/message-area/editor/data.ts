@@ -1,5 +1,11 @@
 import type { EditorAction } from './types'
 
+/** 输入框内可同时携带的图片数量上限 */
+export const MAX_IMAGE_COUNT = 9
+
+/** 单张图片的体积上限，单位字节 */
+export const MAX_IMAGE_SIZE = 10 * 1024 * 1024
+
 /** 图片与附件面板中的操作项。 */
 export const attachmentActions: EditorAction[] = [
   {

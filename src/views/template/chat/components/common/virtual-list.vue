@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts" generic="T">
+import { useElementSize } from '@vueuse/core'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { Scrollbar } from '@/components/scrollbar'
 import type { ScrollbarInstance } from '@/components/scrollbar'
@@ -45,12 +46,18 @@ const props = withDefaults(
     overscan?: number
     ariaLabel?: string
     getItemKey?: (item: T, index: number) => string | number
+    /**
+     * @desc 内容不足一屏时的对齐方式
+     * @default 'start'
+     */
+    align?: 'start' | 'center'
   }>(),
   {
     estimateSize: 64,
     overscan: 6,
     ariaLabel: undefined,
     getItemKey: undefined,
+    align: 'start',
   }
 )
 
@@ -94,9 +101,51 @@ const virtualizerOptions = computed(() => ({
 const virtualizer = useVirtualizer<HTMLElement, HTMLElement>(virtualizerOptions)
 const virtualItems = computed(() => virtualizer.value.getVirtualItems())
 const totalSize = computed(() => virtualizer.value.getTotalSize())
-const surfaceStyle = computed<CSSProperties>(() => ({
-  height: `${totalSize.value}px`,
-}))
+
+const rootElement = shallowRef<HTMLElement | null>(null)
+
+watch(
+  scrollbarRef,
+  (instance) => {
+    rootElement.value = instance?.getElement() ?? null
+  },
+  { immediate: true, flush: 'post' }
+)
+
+/** 视口高度取自滚动容器根节点,不依赖 OverlayScrollbars 实例是否已初始化 */
+const { height: viewportHeight } = useElementSize(rootElement)
+
+/**
+ * 内容实际高度
+ *
+ * 条目全部渲染时取最后一条的 end 最准确;未全部渲染说明内容已超出视口,
+ * 此时沿用虚拟列表总高度即可(偏移会归零,不影响滚动)。
+ */
+const contentHeight = computed(() => {
+  const rendered = virtualItems.value
+  const last = rendered.at(-1)
+  if (last && rendered.length === props.items.length) return last.end
+  return totalSize.value
+})
+
+/**
+ * 内容不足一屏时垂直居中
+ *
+ * OverlayScrollbars 的内容层高度由内容撑开,min-height:100% 在这里不生效,
+ * 因此直接测量视口高度,用 margin-top 把不足一屏的内容推到中间;
+ * 内容超出时偏移为 0,不影响正常滚动。
+ */
+const surfaceStyle = computed<CSSProperties>(() => {
+  const offset =
+    props.align === 'center'
+      ? Math.max(0, (viewportHeight.value - contentHeight.value) / 2)
+      : 0
+
+  return {
+    height: `${totalSize.value}px`,
+    marginTop: `${offset}px`,
+  }
+})
 function getItemStyle(item: VirtualItem): CSSProperties {
   return {
     transform: `translate3d(0, ${item.start}px, 0)`,

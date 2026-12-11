@@ -309,7 +309,7 @@
 
       <p
         v-if="validationIssues.length === 0"
-        class="m-0 text-13px text-secondary leading-20px"
+        class="m-0 text-13px text-secondary leading-20"
       >
         当前表单结构、字段标识与校验规则均符合规范。
       </p>

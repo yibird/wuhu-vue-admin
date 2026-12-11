@@ -1,7 +1,7 @@
 <template>
   <a-drawer
     v-model:open="open"
-    :width="540"
+    :size="540"
     :z-index="1020"
     :closable="false"
     :classes="{ body: 'p-0! overflow-hidden!' }"

@@ -62,7 +62,7 @@
         :class="message.role === 'user' ? 'justify-end' : 'justify-start'"
       >
         <div
-          class="max-w-[88%] rounded-8 px-10 py-8 text-12px leading-20px"
+          class="max-w-[88%] rounded-8 px-10 py-8 text-12px leading-20"
           :class="
             message.role === 'user'
               ? 'bg-primary text-white'

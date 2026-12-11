@@ -4,7 +4,7 @@
   >
     <div class="p-10 pb-6">
       <div class="flex items-start justify-between gap-8">
-        <div class="min-w-0 text-sm text-main font-600 leading-20px">
+        <div class="min-w-0 text-sm text-main font-600 leading-20">
           {{ item.title }}
         </div>
         <a-tag :bordered="false" :color="priorityMeta.color" class="shrink-0">

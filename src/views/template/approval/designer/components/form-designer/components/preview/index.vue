@@ -138,7 +138,7 @@
               <a-form
                 v-else
                 :layout="isVertical ? 'vertical' : formSchema.config.layout"
-                :label-align="formSchema.config.labelAlign"
+                :label-align="toFormLabelAlign(formSchema.config.labelAlign)"
                 :colon="formSchema.config.colon"
                 :size="formSchema.config.size"
                 :label-col="
@@ -261,6 +261,7 @@ import {
   collectAllNodes,
   countMatchedLinkageRules,
   evaluateLinkageRules,
+  toFormLabelAlign,
 } from '../../schema'
 import DeviceFrame from '../device-frame.vue'
 import PreviewNode from './preview-node.vue'

@@ -9,7 +9,7 @@
         ref="inputRef"
         type="text"
         data-inline-editor
-        class="h-22 max-w-full w-180 rounded-4 b-1-primary bg-container px-5 text-13px text-main font-700 leading-20px outline-none ring-2 ring-primary/14"
+        class="h-22 max-w-full w-180 rounded-4 b-1-primary bg-container px-5 text-13px text-main font-700 leading-20 outline-none ring-2 ring-primary/14"
         :value="draftLabel"
         @input="
           emits('update:draft-label', ($event.target as HTMLInputElement).value)

@@ -1,5 +1,10 @@
 <template>
-  <Skeleton :loading="loading" class="h-full min-h-0">
+  <AppSkeleton
+    :loading="loading"
+    class="h-full min-h-0"
+    variant="line"
+    :count="8"
+  >
     <div class="h-full overflow-hidden bg-container rounded-4">
       <a-table
         :columns="columns"
@@ -105,11 +110,11 @@
         </template>
       </a-table>
     </div>
-  </Skeleton>
+  </AppSkeleton>
 </template>
 
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
+import { AppSkeleton } from '@/components'
 import type { TableColumnsType } from 'antdv-next'
 import {
   getTaskAssigneeMeta,

@@ -173,7 +173,7 @@
           </button>
           <button
             type="button"
-            class="button size-22 shrink-0 rounded-4 text-placeholder hover:(bg-hover text-main)"
+            class="button size-22 shrink-0 rounded-4 text-placeholder hover:(bg-white text-main)"
             title="收起群公告条"
             aria-label="收起群公告条"
             @click="dismissGroupAnnouncement"

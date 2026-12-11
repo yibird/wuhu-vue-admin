@@ -198,7 +198,7 @@ const InteractiveChecklist = defineComponent({
                       'span',
                       {
                         class: [
-                          'text-13px leading-20px font-500 transition-colors',
+                          'text-13px leading-20 font-500 transition-colors',
                           isChecked ? 'line-through text-muted' : 'text-main',
                         ],
                       },
@@ -341,7 +341,7 @@ export const registry: ComponentRegistry = buildRegistry({
               props.title
                 ? h(
                     'div',
-                    { class: 'text-14px text-main font-600 leading-20px' },
+                    { class: 'text-14px text-main font-600 leading-20' },
                     props.title
                   )
                 : undefined,
@@ -434,7 +434,7 @@ export const registry: ComponentRegistry = buildRegistry({
   Text: ({ props }) => {
     const toneClass =
       props.tone === 'muted'
-        ? 'text-secondary text-12px leading-20px'
+        ? 'text-secondary text-12px leading-20'
         : props.tone === 'accent'
           ? 'text-primary text-13px font-500 leading-22px'
           : 'text-regular text-13px leading-22px'

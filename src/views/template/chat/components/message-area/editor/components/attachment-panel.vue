@@ -56,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { MAX_IMAGE_COUNT } from '../hooks'
+import { MAX_IMAGE_COUNT } from '../data'
 import type { AttachmentPanelProps } from '../types'
 
 defineProps<AttachmentPanelProps>()

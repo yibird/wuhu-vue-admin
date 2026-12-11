@@ -18,7 +18,6 @@ export function createOptimizeDeps(): DepOptimizationConfig {
       'overlayscrollbars',
       'overlayscrollbars-vue',
       'pinyin-pro',
-      'skullet',
       'topbar',
       'arktype',
       'ky',

@@ -2,7 +2,6 @@
   <VChart
     ref="chartRef"
     v-bind="$attrs"
-    skullet-block
     class="rounded-8"
     :autoresize="false"
     :loading="loading"

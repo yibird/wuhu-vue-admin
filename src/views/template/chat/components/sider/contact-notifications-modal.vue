@@ -115,7 +115,7 @@
                     <h3 class="m-0 truncate text-sm text-main font-600">
                       {{ notice.title }}
                     </h3>
-                    <p class="m-0 mt-4 text-sm text-secondary leading-20px">
+                    <p class="m-0 mt-4 text-sm text-secondary leading-20">
                       {{ notice.description }}
                     </p>
                   </div>

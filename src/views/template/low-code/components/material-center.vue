@@ -55,7 +55,7 @@
         <!-- Tab 1: 快速体验预设物料 -->
         <div v-if="activeTab === 'presets'" class="grid gap-12 p-14">
           <div
-            class="rounded-8 bg-primary/5 b-1-primary/20 p-10 text-xs text-secondary leading-20px"
+            class="rounded-8 bg-primary/5 b-1-primary/20 p-10 text-xs text-secondary leading-20"
           >
             平台支持 <strong>Global Bridge 脚本</strong>、<strong
               >标准 ESM 模块</strong

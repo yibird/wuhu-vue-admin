@@ -52,7 +52,7 @@
     <a-form
       v-else
       :layout="isVertical ? 'vertical' : formConfig.layout"
-      :label-align="formConfig.labelAlign"
+      :label-align="toFormLabelAlign(formConfig.labelAlign)"
       :colon="isVertical ? false : formConfig.colon"
       :size="formConfig.size"
     >
@@ -95,6 +95,7 @@ import { Icon } from '@/components/icon'
 import type { FormLayoutConfig } from '@/components/approval-designer'
 import type { FormDragOverlayState } from '../../dnd'
 import { getWidgetModule } from '../../widgets'
+import { toFormLabelAlign } from '../../schema'
 
 const props = defineProps<{
   /**
@@ -161,18 +162,17 @@ const cardStyle = computed(() => {
 </script>
 
 <style scoped>
+/* 浮层只保留投影，不画边框：边框语义留给「选中」（虚线）与「放置落点」（实线），
+   否则拖拽中的卡片会被误认为落点 */
 .drag-overlay-card {
-  border: 1.5px solid rgb(var(--w-color-primary) / 70%);
   box-shadow:
     0 18px 40px rgb(15 23 42 / 14%),
-    0 6px 16px rgb(15 23 42 / 8%),
-    0 0 0 1px rgb(var(--w-color-primary) / 14%);
+    0 6px 16px rgb(15 23 42 / 8%);
 }
 
 :global([data-theme='dark']) .drag-overlay-card {
   box-shadow:
     0 20px 44px rgb(0 0 0 / 68%),
-    0 6px 18px rgb(0 0 0 / 48%),
-    0 0 0 1px rgb(var(--w-color-primary) / 36%);
+    0 6px 18px rgb(0 0 0 / 48%);
 }
 </style>

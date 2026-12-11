@@ -171,7 +171,7 @@
                     />
 
                     <span
-                      class="min-w-0 flex-1 truncate text-13px leading-20px"
+                      class="min-w-0 flex-1 truncate text-13px leading-20"
                       :class="
                         item.id === activeId
                           ? 'text-primary font-600'

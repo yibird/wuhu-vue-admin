@@ -77,15 +77,15 @@ export interface EditorAction {
   preset?: string
 }
 
-export interface ImageAttachmentListProps {
+export interface ComposerPayload {
   /**
-   * @desc 待发送图片地址列表
+   * @desc 输入框内的纯文本（不含图片）
+   */
+  text: string
+  /**
+   * @desc 输入框内按文档顺序排列的图片地址
    */
   images: string[]
-  /**
-   * @desc 还可继续添加的图片数量
-   */
-  remainingCount: number
 }
 
 export interface ComposeTipProps {

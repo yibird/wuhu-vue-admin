@@ -3,7 +3,7 @@
     ref="formRef"
     v-bind="$attrs"
     :layout="layout"
-    :label-align="labelAlign"
+    :label-align="antdLabelAlign"
     :colon="colon"
     :required-mark="requiredMark"
     :model="resolvedModel"
@@ -53,6 +53,11 @@ const formRef = shallowRef<{
 
 const internalModel = reactive<Record<string, unknown>>({})
 const resolvedModel = computed(() => props.model ?? internalModel)
+
+/** antd 已弃用 left/right,渲染时转换为 start/end */
+const antdLabelAlign = computed(() =>
+  props.labelAlign === 'left' ? 'start' : 'end'
+)
 
 provideWidgetFormModel(resolvedModel as Ref<Record<string, unknown>>)
 

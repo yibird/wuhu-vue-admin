@@ -9,6 +9,7 @@
       <VirtualList
         ref="virtualListRef"
         class="min-h-0 flex-1"
+        align="center"
         aria-label="消息列表"
         :items="renderedItems"
         :estimate-size="estimateRowSize"

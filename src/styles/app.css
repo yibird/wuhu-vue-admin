@@ -88,26 +88,3 @@ html.w-color-weakness-mode.w-grey-mode {
 .scroll-hover:hover::-webkit-scrollbar-thumb:hover {
   background-color: var(--scrollbar-thumb-hover);
 }
-
-[skullet-reveal] > [skullet-pane],
-[skullet-reveal] > [skullet-pane] > div {
-  height: 100%;
-}
-
-/* 骨架屏内的入场动画交由 skullet 统一接管，避免测量偏移 8px 及揭幕二次闪烁 */
-[skullet-reveal] .page-enter {
-  opacity: 1 !important;
-  transform: none !important;
-  animation: none !important;
-}
-
-/* 加载态屏蔽装饰性旋转流光边框，防止在灰色骨条上旋转穿帮或干扰测绘 */
-[skullet-loading] .ant-border-beam {
-  display: none !important;
-}
-
-/* 加载态收敛高饱和渐变底图与阴影，保持骨架卡片干净克制 */
-[skullet-loading] .workbench-hero {
-  background-color: rgb(var(--w-bg-container));
-  background-image: none !important;
-}

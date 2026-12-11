@@ -22,7 +22,7 @@
         <template #content>
           <div class="w-280 p-10">
             <div class="text-sm text-main font-700">{{ currentTitle }}</div>
-            <p class="mb-0 mt-6 text-xs text-secondary leading-20px">
+            <p class="mb-0 mt-6 text-xs text-secondary leading-20">
               {{ currentDescription }}
             </p>
             <div class="mt-10 flex flex-wrap items-center gap-6">

@@ -24,7 +24,7 @@
     :open="internalOpen"
     :title="title"
     :placement="placement"
-    :width="width"
+    :size="width"
     :mask-closable="maskClosable"
     :force-render="true"
     @close="handleClose"

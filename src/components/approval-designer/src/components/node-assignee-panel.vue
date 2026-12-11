@@ -120,21 +120,25 @@
             </label>
           </div>
 
-          <a-input-number
+          <a-space-compact
             v-else-if="
               rule.mode === 'supervisor' || rule.mode === 'continuousSupervisor'
             "
-            size="small"
-            class="w-full"
-            :min="1"
-            :max="10"
-            addon-before="主管层级"
-            :value="rule.supervisorLevel"
-            @update:value="
-              (v: number | null) =>
-                updateRule(idx, { supervisorLevel: Math.max(1, v ?? 1) })
-            "
-          />
+            block
+          >
+            <a-space-addon>主管层级</a-space-addon>
+            <a-input-number
+              size="small"
+              class="w-full"
+              :min="1"
+              :max="10"
+              :value="rule.supervisorLevel"
+              @update:value="
+                (v: number | null) =>
+                  updateRule(idx, { supervisorLevel: Math.max(1, v ?? 1) })
+              "
+            />
+          </a-space-compact>
         </div>
       </div>
     </div>

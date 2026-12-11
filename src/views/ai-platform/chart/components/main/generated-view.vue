@@ -49,7 +49,7 @@
       {{ result.error || '视图内容为空' }}
     </div>
     <pre
-      class="m-0 max-h-240 overflow-auto bg-[rgb(15_23_42)] p-12 text-12px text-white leading-20px"
+      class="m-0 max-h-240 overflow-auto bg-[rgb(15_23_42)] p-12 text-12px text-white leading-20"
     ><code>{{ raw }}</code></pre>
   </div>
 </template>

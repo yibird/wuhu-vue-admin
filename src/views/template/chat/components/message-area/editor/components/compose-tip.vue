@@ -1,8 +1,5 @@
 <template>
-  <div
-    v-if="activeMessage"
-    class="mb-10 rounded-8 border-l-2 border-primary bg-primary/8 px-10 py-8"
-  >
+  <div v-if="activeMessage" class="mb-10 p-10 rounded-8 bg-primary/8">
     <div class="flex items-center justify-between gap-10">
       <div class="min-w-0 flex-1">
         <div class="mb-2 flex items-center gap-6 text-xs text-primary font-500">
@@ -19,7 +16,7 @@
       </div>
       <button
         type="button"
-        class="button size-24 shrink-0 rounded-5 text-secondary hover:(bg-hover text-main)"
+        class="button size-24 shrink-0 rounded-5 text-secondary hover:(bg-white text-main)"
         aria-label="取消回复或编辑"
         @click="emits('cancel')"
       >

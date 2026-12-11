@@ -77,7 +77,7 @@
   <a-drawer
     :open="simulationModalOpen"
     :mask="false"
-    :width="440"
+    :size="440"
     :z-index="1030"
     :classes="{ body: 'p-0! overflow-hidden!' }"
     title="路径仿真与校验"

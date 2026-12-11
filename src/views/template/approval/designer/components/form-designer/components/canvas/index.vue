@@ -31,11 +31,15 @@
       class="node-card relative h-full rounded-8 border-1 py-10 transition-[border-color,background-color,box-shadow] duration-150"
       :class="[viewport === 'mobile' ? 'px-10' : 'px-12', cardClass]"
     >
+      <!--
+        虚线边框层：选中 / 拖拽中 / 调宽中 / 拖拽落点共用同一套参数（10/6、可见 1.5px）。
+        未激活时保留该层作为 hover 预览，靠透明度切换
+      -->
       <div
-        v-if="isSelected || isDraggingSelf || isResizingSelf || !hasError"
+        v-if="isDashedActive || !hasError"
         class="node-dashed-border pointer-events-none absolute -inset-1px z-10 overflow-hidden rounded-8 transition-opacity duration-150"
         :class="
-          isSelected || isDraggingSelf || isResizingSelf
+          isDashedActive
             ? 'is-selected text-primary opacity-100'
             : 'text-primary/45 opacity-0'
         "
@@ -51,9 +55,7 @@
             ry="8"
             fill="none"
             stroke="currentColor"
-            :stroke-width="
-              isSelected || isDraggingSelf || isResizingSelf ? 3 : 2.5
-            "
+            :stroke-width="isDashedActive ? 3 : 2.5"
             stroke-dasharray="10 6"
           />
         </svg>
@@ -386,6 +388,17 @@ const isDropInside = computed(
     canvas.dropTarget.value?.targetId === props.node.id &&
     canvas.dropTarget.value.position === 'inside'
 )
+const isDropTarget = computed(
+  () =>
+    (isDropBefore.value || isDropAfter.value) && !canvas.dropTarget.value?.noop
+)
+const isDashedActive = computed(
+  () =>
+    isSelected.value ||
+    isDraggingSelf.value ||
+    isResizingSelf.value ||
+    isDropTarget.value
+)
 const isInvalidDropInside = computed(
   () => canvas.invalidDropContainerId.value === props.node.id
 )
@@ -451,6 +464,10 @@ const childFormConfig = computed<FormLayoutConfig>(() =>
 
 const cardClass = computed(() => {
   if (isDraggingSelf.value) {
+    return 'border-transparent bg-primary/6'
+  }
+  if (isDropTarget.value) {
+    // 虚线边框由 node-dashed-border 层统一绘制，卡片只负责底色
     return 'border-transparent bg-primary/6'
   }
   if (isSelected.value || isResizingSelf.value) {

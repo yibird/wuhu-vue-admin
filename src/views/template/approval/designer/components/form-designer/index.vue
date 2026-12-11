@@ -10,12 +10,25 @@
     >
       <section
         ref="shellRef"
-        class="form-designer-shell grid h-full min-h-0 overflow-hidden rounded-10 b-1-secondary bg-container"
-        :class="{ 'select-none cursor-col-resize': resizingSide !== null }"
+        class="form-designer-shell relative grid h-full min-h-0 overflow-hidden rounded-10 b-1-secondary bg-container"
+        :class="{
+          'select-none cursor-col-resize': resizingSide !== null,
+          'is-compact': isCompact,
+        }"
         :style="shellGridStyle"
       >
+        <!-- 紧凑模式：侧栏浮层打开时的点击遮罩 -->
+        <div
+          v-if="isCompact && (leftPanelOpen || rightPanelOpen)"
+          class="compact-backdrop absolute inset-0 z-20 bg-black/25"
+          @click="closeCompactPanels"
+        />
+
         <!-- 左侧：组件库 / 表单项 / 业务套件 -->
-        <div class="relative min-h-0">
+        <div
+          class="designer-side designer-side--left relative min-h-0"
+          :class="{ 'is-open': !isCompact || leftPanelOpen }"
+        >
           <PaletteSidebar
             class="h-full"
             :fields="formSchema.fields"
@@ -50,6 +63,16 @@
               >
                 <!-- 左侧历史、清空与缩放 -->
                 <div class="toolbar-left flex items-center gap-2">
+                  <a-button
+                    v-if="isCompact"
+                    type="text"
+                    :title="leftPanelOpen ? '收起组件库' : '展开组件库'"
+                    @click="toggleLeftPanel"
+                  >
+                    <template #icon>
+                      <Icon name="i-lucide:panel-left" :size="16" />
+                    </template>
+                  </a-button>
                   <a-button
                     type="text"
                     :disabled="!canUndo"
@@ -149,25 +172,36 @@
 
                 <!-- 右侧核心操作 -->
                 <div class="toolbar-right flex items-center gap-8">
+                  <a-button
+                    v-if="isCompact"
+                    type="text"
+                    :title="rightPanelOpen ? '收起属性面板' : '展开属性面板'"
+                    @click="toggleRightPanel"
+                  >
+                    <template #icon>
+                      <Icon name="i-lucide:panel-right" :size="16" />
+                    </template>
+                  </a-button>
+
                   <a-button @click="emits('open-schema')">
                     <template #icon>
                       <Icon name="i-lucide:braces" :size="15" />
                     </template>
-                    Schema
+                    <span class="toolbar-btn-label">Schema</span>
                   </a-button>
 
                   <a-button @click="openPreview(formSchema)">
                     <template #icon>
                       <Icon name="i-lucide:eye" :size="15" />
                     </template>
-                    预览
+                    <span class="toolbar-btn-label">预览</span>
                   </a-button>
 
                   <a-button type="primary" @click="aiDrawerOpen = true">
                     <template #icon>
                       <Icon name="i-lucide:sparkles" :size="15" />
                     </template>
-                    AI 生成表单
+                    <span class="toolbar-btn-label">AI 生成表单</span>
                   </a-button>
                 </div>
               </header>
@@ -215,7 +249,10 @@
               >
                 <CanvasDropArea
                   class="mx-auto min-h-0 w-full flex flex-col origin-top transition-[max-width,transform] duration-200"
-                  :class="canvasStageClass"
+                  :class="[
+                    canvasStageClass,
+                    { 'is-drop-root': dropTarget?.viaRoot },
+                  ]"
                   :style="{
                     maxWidth: canvasMaxWidth,
                     transform: zoom === 1 ? undefined : `scale(${zoom})`,
@@ -309,7 +346,9 @@
                               ? 'vertical'
                               : formSchema.config.layout
                           "
-                          :label-align="formSchema.config.labelAlign"
+                          :label-align="
+                            toFormLabelAlign(formSchema.config.labelAlign)
+                          "
                           :colon="formSchema.config.colon"
                           :size="formSchema.config.size"
                           :label-col="
@@ -465,7 +504,10 @@
         </div>
 
         <!-- 右侧：属性 / 校验与布局 / 联动规则 / 表单全局配置 -->
-        <div class="relative min-h-0">
+        <div
+          class="designer-side designer-side--right relative min-h-0"
+          :class="{ 'is-open': !isCompact || rightPanelOpen }"
+        >
           <div
             class="panel-resizer panel-resizer-left"
             :class="{ 'is-active': resizingSide === 'right' }"
@@ -576,7 +618,7 @@ import {
 import type { FormDragOverlayState } from './dnd'
 import { getWidgetDefinition } from './registry'
 import type { PaletteItem } from './registry'
-import { findNodeLocation } from './schema'
+import { findNodeLocation, toFormLabelAlign } from './schema'
 import { buildKitAppendSchema } from './kits'
 import type { FormBusinessKit } from './kits'
 import { FORM_TEMPLATE_PRESETS } from './templates'
@@ -639,8 +681,34 @@ const previewTarget = shallowRef<ApprovalFormSchema | null>(null)
 const resizingNodeId = shallowRef<string | null>(null)
 const editingNodeId = shallowRef<string | null>(null)
 
-const { resizingSide, shellGridStyle, startResize, resetSideWidth } =
+const { resizingSide, isCompact, shellGridStyle, startResize, resetSideWidth } =
   usePanelResize({ shellRef })
+
+/**
+ * 紧凑模式下左右侧栏浮层的展开状态
+ */
+const leftPanelOpen = shallowRef(false)
+const rightPanelOpen = shallowRef(false)
+
+function toggleLeftPanel() {
+  leftPanelOpen.value = !leftPanelOpen.value
+  if (leftPanelOpen.value) rightPanelOpen.value = false
+}
+
+function toggleRightPanel() {
+  rightPanelOpen.value = !rightPanelOpen.value
+  if (rightPanelOpen.value) leftPanelOpen.value = false
+}
+
+function closeCompactPanels() {
+  leftPanelOpen.value = false
+  rightPanelOpen.value = false
+}
+
+/** 回到三栏布局时收起浮层，避免残留展开状态 */
+watch(isCompact, (compact) => {
+  if (!compact) closeCompactPanels()
+})
 
 function cancelFullscreenAnimation() {
   if (fullscreenAnim) {
@@ -1399,7 +1467,9 @@ function handleClearForm() {
   justify-self: end;
 }
 
-@container (max-width: 659px) {
+/* 三段内容（历史操作 / 设备切换 / 核心操作）在中等宽度下已放不进一行，
+   提前把设备切换换到第二行，避免与左右两端重叠 */
+@container (max-width: 930px) {
   .form-designer-toolbar {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 8px;
@@ -1412,8 +1482,76 @@ function handleClearForm() {
   }
 }
 
+/* 画布进一步变窄时隐藏操作按钮文案，避免左右两段在首行互相挤压 */
+@container (max-width: 700px) {
+  .toolbar-btn-label {
+    display: none;
+  }
+}
+
+/* 极窄时三段改为竖排居中，避免首行左右两段重叠 */
+@container (max-width: 520px) {
+  .form-designer-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+    justify-items: center;
+  }
+
+  .toolbar-left,
+  .toolbar-right {
+    justify-self: center;
+  }
+
+  .toolbar-center {
+    grid-column: auto;
+    order: 0;
+  }
+}
+
+/* ==================== 紧凑模式：画布独占 + 侧栏浮层 ==================== */
+.is-compact .designer-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 30;
+  width: 300px;
+  max-width: calc(100% - 48px);
+  background-color: rgb(var(--w-bg-container));
+  box-shadow: 0 0 24px rgb(15 23 42 / 14%);
+  transition: transform 0.22s ease;
+}
+
+.is-compact .designer-side--left {
+  left: 0;
+  transform: translateX(-100%);
+}
+
+.is-compact .designer-side--right {
+  right: 0;
+  transform: translateX(100%);
+}
+
+.is-compact .designer-side.is-open {
+  transform: none;
+}
+
+/* 浮层模式下不再需要拖拽调宽手柄 */
+.is-compact .panel-resizer {
+  display: none;
+}
+
 .form-canvas-viewport {
   background-color: rgb(var(--w-bg-page));
+}
+
+/* 拖拽悬停在画布空白区域时的整体高亮，弥补仅靠插入指示线无法表达「此处可放置」的问题。
+   outline 不参与布局，且支持虚线，不会挤压画布内容 */
+.is-drop-root {
+  outline: 1px dashed rgb(var(--w-color-primary) / 45%);
+  outline-offset: -1px;
+  background-color: rgb(var(--w-color-primary) / 4%);
+  border-radius: 10px;
+  transition: background-color 0.15s ease;
 }
 
 .form-empty-state {

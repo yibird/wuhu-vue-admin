@@ -2,13 +2,6 @@
   <div
     class="box-border px-15 pt-12 pb-10 [container-type:inline-size] max-[575px]:p-12"
   >
-    <ImageAttachmentList
-      :images="imageList"
-      :remaining-count="imageRemainingCount"
-      @add="triggerFileInput('image')"
-      @remove="removeImage"
-    />
-
     <FileAttachmentList
       :files="pendingFiles"
       @add="triggerFileInput('file')"
@@ -29,10 +22,11 @@
     />
 
     <div
-      class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-10 max-[575px]:grid-cols-[1fr_auto] max-[575px]:items-center"
+      class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-10 max-[575px]:grid-cols-[1fr_auto] max-[575px]:items-center"
     >
       <EditorToolbar
         ref="toolbarRef"
+        class="mt-2"
         :recording="isRecording"
         :feedback="feedback"
         :remaining-count="imageRemainingCount"
@@ -52,28 +46,29 @@
           @select="selectMention"
         />
 
-        <textarea
-          ref="textarea"
-          v-model="inputText"
-          aria-label="输入消息"
-          autocomplete="off"
-          class="box-border block max-h-120 min-h-38 w-full resize-none overflow-y-auto rounded-12 b-1-secondary bg-container px-12 py-8 text-sm text-main leading-20px outline-none transition-[border-color,box-shadow] placeholder:text-placeholder focus:(border-primary ring-2 ring-primary/10) disabled:(cursor-not-allowed bg-secondary text-disabled)"
+        <ComposerInput
+          ref="composerRef"
           :placeholder="computedPlaceholder"
           :disabled="disabled"
-          name="chat-message"
-          rows="1"
-          @input="handleTextInput"
-          @click="updateMentionState"
-          @keyup="updateMentionState"
-          @keydown="handleKeydown"
-          @paste="handlePaste"
-          @focus="handleFocus"
-          @blur="handleBlur"
+          :enter-to-send="settings.enterToSend"
+          :mention-open="mentionOpen"
+          :mention-count="mentionCandidates.length"
+          @change="handleComposerChange"
+          @send="handleSend"
+          @typing="emits('typing')"
+          @stop-typing="emits('stopTyping')"
+          @feedback="showFeedback"
+          @caret-change="updateMentionState"
+          @escape="handleEscape"
+          @edit-last-message="handleEditLastMessage"
+          @mention-navigate="handleMentionNavigate"
+          @mention-select="handleMentionSelect"
+          @mention-close="closeMention"
         />
       </div>
 
       <div
-        class="min-w-0 shrink-0 flex items-center justify-end gap-6 max-[575px]:order-3"
+        class="mt-4 min-w-0 shrink-0 flex items-center justify-end gap-6 max-[575px]:order-3"
       >
         <a-button
           type="primary"
@@ -89,34 +84,6 @@
           </template>
           {{ editMessage ? '保存' : '发送' }}
         </a-button>
-      </div>
-    </div>
-
-    <div
-      class="mt-6 hidden items-center justify-between text-11px text-placeholder sm:flex"
-    >
-      <span>
-        {{
-          isGroupChat
-            ? '支持粘贴截图、拖拽文件，输入 @ 提及成员'
-            : '支持粘贴截图、拖拽文件发送，空输入按 ↑ 编辑上一条'
-        }}
-      </span>
-      <div class="flex items-center gap-10">
-        <span
-          v-if="inputText.length >= 300"
-          class="tabular-nums"
-          :class="inputText.length > 1000 ? 'text-warning' : ''"
-        >
-          {{ inputText.length }} 字
-        </span>
-        <span>
-          {{
-            settings.enterToSend
-              ? 'Enter 发送 · Shift+Enter 换行'
-              : 'Ctrl+Enter 发送 · Enter 换行'
-          }}
-        </span>
       </div>
     </div>
 
@@ -139,7 +106,6 @@
 </template>
 
 <script setup lang="ts">
-import { useTextareaAutosize } from '@vueuse/core'
 import { Icon } from '@/components/icon'
 import { createDefaultChatSettings } from '../../settings/constants'
 import { extractFileExtension, getMessageSummary } from '../../../model/message'
@@ -147,19 +113,20 @@ import {
   ComposeTip,
   EditorToolbar,
   FileAttachmentList,
-  ImageAttachmentList,
   MentionPopover,
   RecordingBar,
 } from './components'
 import type { MentionCandidate } from './components/mention-popover.vue'
-import {
-  MAX_IMAGE_COUNT,
-  MAX_IMAGE_SIZE,
-  useImageAttachments,
-  useMessageRecording,
-} from './hooks'
+import ComposerInput from './composer-input.vue'
+import { MAX_IMAGE_COUNT } from './data'
+import { useMessageRecording } from './hooks'
 import type { Message, MessageEditorEmits } from '../../types'
-import type { EditorAction, EditorProps, PendingFileAttachment } from './types'
+import type {
+  ComposerPayload,
+  EditorAction,
+  EditorProps,
+  PendingFileAttachment,
+} from './types'
 
 const MAX_FILE_COUNT = 5
 const MAX_FILE_SIZE = 50 * 1024 * 1024
@@ -179,20 +146,19 @@ const props = withDefaults(defineProps<EditorProps>(), {
 const emits = defineEmits<MessageEditorEmits>()
 
 const inputText = ref(props.draft)
+const inlineImages = shallowRef<string[]>([])
 const pendingFiles = shallowRef<PendingFileAttachment[]>([])
 const feedback = shallowRef('')
 const mentionOpen = shallowRef(false)
 const mentionQuery = shallowRef('')
-const mentionStart = shallowRef(-1)
 const mentionActiveIndex = shallowRef(0)
 
-const textareaRef = useTemplateRef<HTMLTextAreaElement>('textarea')
+const composerRef = ref<InstanceType<typeof ComposerInput>>()
 const toolbarRef = ref<InstanceType<typeof EditorToolbar>>()
 const imageInputRef = ref<HTMLInputElement>()
 const fileInputRef = ref<HTMLInputElement>()
 
 let feedbackTimer: number | undefined
-let syncingExternalDraft = false
 
 const computedPlaceholder = computed(() => {
   if (props.editMessage) return '修改消息内容，按 Enter 保存…'
@@ -210,10 +176,14 @@ const canSend = computed(() => {
   }
   return (
     Boolean(inputText.value.trim()) ||
-    imageList.value.length > 0 ||
+    inlineImages.value.length > 0 ||
     pendingFiles.value.length > 0
   )
 })
+
+const imageRemainingCount = computed(() =>
+  Math.max(0, MAX_IMAGE_COUNT - inlineImages.value.length)
+)
 
 const mentionCandidates = computed<MentionCandidate[]>(() => {
   if (!props.isGroupChat) return []
@@ -245,16 +215,6 @@ const mentionCandidates = computed<MentionCandidate[]>(() => {
     .slice(0, 8)
 })
 
-const maxImageSizeMB = MAX_IMAGE_SIZE / 1024 / 1024
-
-const { imageList, imageRemainingCount, addImages, clearImages, removeImage } =
-  useImageAttachments({
-    onExceed: (count) =>
-      showFeedback(`最多添加 ${MAX_IMAGE_COUNT} 张图片，已忽略 ${count} 张`),
-    onOversize: () => showFeedback(`单张图片不能超过 ${maxImageSizeMB} MB`),
-    onError: () => showFeedback('图片读取失败，请重试'),
-  })
-
 const {
   isRecording,
   recordingDuration,
@@ -275,9 +235,8 @@ const {
   onStopTyping: () => emits('stopTyping'),
 })
 
-useTextareaAutosize({
-  element: textareaRef,
-  input: inputText,
+onMounted(() => {
+  composerRef.value?.setText(props.editMessage?.content ?? props.draft)
 })
 
 function buildReplyMeta() {
@@ -294,6 +253,12 @@ function buildReplyMeta() {
   }
 }
 
+function handleComposerChange(payload: ComposerPayload) {
+  inputText.value = payload.text
+  inlineImages.value = payload.images
+  if (!props.editMessage) emits('draftChange', payload.text)
+}
+
 function handleSend() {
   const text = inputText.value.trim()
   if (props.editMessage) {
@@ -304,7 +269,7 @@ function handleSend() {
       editId: props.editMessage.id,
     })
     closeMention()
-    inputText.value = props.draft
+    composerRef.value?.setText(props.draft)
     return
   }
 
@@ -321,19 +286,16 @@ function handleSend() {
       content: text,
       ...consumeReplyMeta(),
     })
-    inputText.value = ''
-    emits('draftChange', '')
   }
 
-  if (imageList.value.length > 0) {
-    imageList.value.forEach((img) => {
+  if (inlineImages.value.length > 0) {
+    inlineImages.value.forEach((src) => {
       emits('send', {
         type: 'image',
-        content: img,
+        content: src,
         ...consumeReplyMeta(),
       })
     })
-    clearImages()
   }
 
   if (pendingFiles.value.length > 0) {
@@ -354,78 +316,33 @@ function handleSend() {
     pendingFiles.value = []
   }
 
+  if (text || inlineImages.value.length > 0) {
+    composerRef.value?.clear()
+  }
   closeMention()
   toolbarRef.value?.closePanels()
 }
 
-function handleKeydown(event: KeyboardEvent) {
-  if (event.isComposing || event.keyCode === 229) return
-
-  if (mentionOpen.value && mentionCandidates.value.length > 0) {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      mentionActiveIndex.value =
-        (mentionActiveIndex.value + 1) % mentionCandidates.value.length
-      return
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      mentionActiveIndex.value =
-        (mentionActiveIndex.value - 1 + mentionCandidates.value.length) %
-        mentionCandidates.value.length
-      return
-    }
-    if (event.key === 'Enter' || event.key === 'Tab') {
-      event.preventDefault()
-      const candidate = mentionCandidates.value[mentionActiveIndex.value]
-      if (candidate) selectMention(candidate.name)
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      closeMention()
-      return
-    }
-  }
-
-  if (event.key === 'Escape') {
-    if (props.editMessage || props.replyMessage) {
-      event.preventDefault()
-      handleCancelCompose()
-    }
-    return
-  }
-
-  if (
-    event.key === 'ArrowUp' &&
-    !inputText.value &&
-    !props.editMessage &&
-    !props.replyMessage
-  ) {
-    event.preventDefault()
-    emits('editLastMessage')
-    return
-  }
-
-  if (event.key === 'Enter') {
-    const isModifierSend = event.ctrlKey || event.metaKey
-    if (isModifierSend) {
-      event.preventDefault()
-      handleSend()
-      return
-    }
-    if (!event.shiftKey && props.settings.enterToSend) {
-      event.preventDefault()
-      handleSend()
-    }
+function handleEscape() {
+  if (props.editMessage || props.replyMessage) {
+    handleCancelCompose()
   }
 }
 
-function handleTextInput() {
-  if (!props.editMessage && !syncingExternalDraft) {
-    emits('draftChange', inputText.value)
-  }
-  updateMentionState()
+function handleEditLastMessage() {
+  if (props.editMessage || props.replyMessage) return
+  emits('editLastMessage')
+}
+
+function handleMentionNavigate(delta: number) {
+  const total = mentionCandidates.value.length
+  if (!total) return
+  mentionActiveIndex.value = (mentionActiveIndex.value + delta + total) % total
+}
+
+function handleMentionSelect() {
+  const candidate = mentionCandidates.value[mentionActiveIndex.value]
+  if (candidate) selectMention(candidate.name)
 }
 
 function updateMentionState() {
@@ -433,89 +350,35 @@ function updateMentionState() {
     closeMention()
     return
   }
-  const textarea = textareaRef.value
-  if (!textarea) return
-  const caret = textarea.selectionStart ?? inputText.value.length
-  const beforeCaret = inputText.value.slice(0, caret)
+  const beforeCaret = composerRef.value?.getTextBeforeCaret(24) ?? ''
   const match = /(?:^|\s)@([^\s@]{0,20})$/.exec(beforeCaret)
   if (!match) {
     closeMention()
     return
   }
 
-  const query = match[1] ?? ''
-  mentionStart.value = caret - query.length - 1
-  mentionQuery.value = query
+  mentionQuery.value = match[1] ?? ''
   mentionActiveIndex.value = 0
   mentionOpen.value = true
 }
 
 function selectMention(name: string) {
-  const textarea = textareaRef.value
-  const caret = textarea?.selectionStart ?? inputText.value.length
-  const start = mentionStart.value >= 0 ? mentionStart.value : caret
-  const insertion = `@${name} `
-  inputText.value =
-    inputText.value.slice(0, start) + insertion + inputText.value.slice(caret)
-
-  if (!props.editMessage) emits('draftChange', inputText.value)
+  composerRef.value?.insertText(`@${name} `, mentionQuery.value.length + 1)
   closeMention()
-
-  nextTick(() => {
-    const el = textareaRef.value
-    if (!el) return
-    const nextCaret = start + insertion.length
-    el.focus()
-    el.setSelectionRange(nextCaret, nextCaret)
-  })
 }
 
 function closeMention() {
   mentionOpen.value = false
   mentionQuery.value = ''
-  mentionStart.value = -1
   mentionActiveIndex.value = 0
 }
 
 function insertMention(name: string) {
-  const textarea = textareaRef.value
-  const start = textarea?.selectionStart ?? inputText.value.length
-  const end = textarea?.selectionEnd ?? inputText.value.length
-  const prefix =
-    start > 0 && !/\s$/.test(inputText.value.slice(0, start)) ? ' ' : ''
-  const insertion = `${prefix}@${name} `
-  inputText.value =
-    inputText.value.slice(0, start) + insertion + inputText.value.slice(end)
-  if (!props.editMessage) emits('draftChange', inputText.value)
-
-  nextTick(() => {
-    const el = textareaRef.value
-    if (!el) return
-    const caret = start + insertion.length
-    el.focus()
-    el.setSelectionRange(caret, caret)
-  })
+  composerRef.value?.insertText(`@${name} `)
 }
 
-function handlePaste(event: ClipboardEvent) {
-  if (props.editMessage) return
-  const items = Array.from(event.clipboardData?.items ?? [])
-  const pastedImages: File[] = []
-  for (const item of items) {
-    if (item.kind === 'file' && item.type.startsWith('image/')) {
-      const file = item.getAsFile()
-      if (file) pastedImages.push(file)
-    }
-  }
-  if (pastedImages.length > 0) {
-    event.preventDefault()
-    addImages(pastedImages)
-    showFeedback(
-      pastedImages.length > 1
-        ? `已粘贴 ${pastedImages.length} 张图片`
-        : '已粘贴图片'
-    )
-  }
+function addImages(files: File[]) {
+  composerRef.value?.insertImages(files)
 }
 
 function addPendingFiles(files: File[]) {
@@ -553,7 +416,7 @@ function addDroppedFiles(files: File[]) {
   }
   if (images.length) addImages(images)
   if (others.length) addPendingFiles(others)
-  nextTick(() => textareaRef.value?.focus())
+  nextTick(() => composerRef.value?.focus())
 }
 
 function removePendingFile(id: string) {
@@ -568,22 +431,7 @@ function clearPendingFiles() {
 }
 
 function handleEmojiSelect(emoji: string) {
-  const textarea = textareaRef.value
-  const start = textarea?.selectionStart ?? inputText.value.length
-  const end = textarea?.selectionEnd ?? inputText.value.length
-
-  inputText.value =
-    inputText.value.slice(0, start) + emoji + inputText.value.slice(end)
-  if (!props.editMessage) emits('draftChange', inputText.value)
-
-  nextTick(() => {
-    const element = textareaRef.value
-    if (!element) return
-
-    const caret = start + emoji.length
-    element.focus()
-    element.setSelectionRange(caret, caret)
-  })
+  composerRef.value?.insertText(emoji)
 }
 
 /** 在工具栏上方弹一条短暂的提示气泡。 */
@@ -598,12 +446,9 @@ function showFeedback(text: string) {
 
 function handleExtensionSelect(action: EditorAction) {
   if (action.preset) {
-    inputText.value = inputText.value
-      ? `${inputText.value}\n${action.preset}`
-      : action.preset
-    if (!props.editMessage) emits('draftChange', inputText.value)
+    composerRef.value?.insertBlocks(action.preset.split('\n'))
   }
-  nextTick(() => textareaRef.value?.focus())
+  nextTick(() => composerRef.value?.focus())
 }
 
 function triggerFileInput(type: 'image' | 'file') {
@@ -630,29 +475,18 @@ function handleCancelCompose() {
   const wasEditing = Boolean(props.editMessage)
   emits('cancelCompose')
   if (wasEditing) {
-    syncingExternalDraft = true
-    inputText.value = props.draft
-    syncingExternalDraft = false
+    composerRef.value?.setText(props.draft)
   }
-}
-
-function handleFocus() {
-  emits('typing')
-}
-
-function handleBlur() {
-  emits('stopTyping')
-  closeMention()
 }
 
 watch(
   () => props.conversationId,
   () => {
-    clearImages()
     clearPendingFiles()
     cancelRecording()
     closeMention()
     toolbarRef.value?.closePanels()
+    nextTick(() => composerRef.value?.setText(props.draft))
   }
 )
 
@@ -661,9 +495,7 @@ watch(
   (nextDraft) => {
     if (props.editMessage) return
     if (nextDraft === inputText.value) return
-    syncingExternalDraft = true
-    inputText.value = nextDraft
-    syncingExternalDraft = false
+    composerRef.value?.setText(nextDraft)
   }
 )
 
@@ -672,15 +504,12 @@ watch(
   (message, prevMessage) => {
     if (message) {
       closeMention()
-      inputText.value = message.content
-      nextTick(() => textareaRef.value?.focus())
+      composerRef.value?.setText(message.content)
+      nextTick(() => composerRef.value?.focus())
     } else if (prevMessage) {
-      syncingExternalDraft = true
-      inputText.value = props.draft
-      syncingExternalDraft = false
+      composerRef.value?.setText(props.draft)
     }
-  },
-  { immediate: true }
+  }
 )
 
 onBeforeUnmount(() => {
@@ -689,29 +518,23 @@ onBeforeUnmount(() => {
 })
 
 function resetInput() {
-  inputText.value = ''
-  clearImages()
+  composerRef.value?.clear()
   clearPendingFiles()
   closeMention()
 }
 
 function setDraftText(text: string) {
-  inputText.value = text
+  composerRef.value?.setText(text)
   emits('draftChange', text)
-  nextTick(() => {
-    const el = textareaRef.value
-    if (!el) return
-    el.focus()
-    el.setSelectionRange(text.length, text.length)
-  })
+  nextTick(() => composerRef.value?.focus())
 }
 
 defineExpose({
-  focus: () => textareaRef.value?.focus(),
-  setReply: () => textareaRef.value?.focus(),
+  focus: () => composerRef.value?.focus(),
+  setReply: () => composerRef.value?.focus(),
   setEdit: (message: Message) => {
-    inputText.value = message.content
-    nextTick(() => textareaRef.value?.focus())
+    composerRef.value?.setText(message.content)
+    nextTick(() => composerRef.value?.focus())
   },
   setDraftText,
   insertMention,

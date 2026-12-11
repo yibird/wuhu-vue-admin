@@ -3,7 +3,7 @@
     <button
       v-if="props.show"
       type="button"
-      class="button absolute bottom-16 right-16 z-10 flex items-center gap-6 rounded-full b-1-muted bg-container text-secondary shadow-md transition-colors hover:(bg-hover text-primary)"
+      class="button absolute bottom-16 right-1/2 z-10 flex items-center gap-6 rounded-full b-1-muted bg-container text-secondary shadow-md transition-colors hover:(bg-hover text-primary)"
       :class="
         props.newCount > 0
           ? 'h-34 px-12 text-xs text-primary font-500'

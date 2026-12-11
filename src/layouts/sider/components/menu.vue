@@ -12,6 +12,7 @@
         :items="items"
         :mode="mode"
         :theme="theme"
+        force-sub-menu-render
         @open-change="onOpenChange"
         @click="onClick"
         class="border-none!"
