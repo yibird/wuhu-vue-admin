@@ -1,7 +1,10 @@
 <template>
   <Scrollbar class="flex-1">
     <div
-      @mouseover="onMenuIntent"
+      @mouseenter.capture="onMenuMouseBoundaryCapture"
+      @mouseleave.capture="onMenuMouseBoundaryCapture"
+      @mouseover="onMenuHover"
+      @mouseleave="cancelHoverPrefetch"
       @pointerdown="onMenuIntent"
       @focusin="onMenuIntent"
     >
@@ -12,7 +15,9 @@
         :items="items"
         :mode="mode"
         :theme="theme"
-        force-sub-menu-render
+        :tooltip="menuTooltip"
+        :trigger-sub-menu-action="triggerSubMenuAction"
+        :motion="menuMotion"
         @open-change="onOpenChange"
         @click="onClick"
         class="border-none!"
@@ -49,20 +54,189 @@ const isInlineCollapsed = computed(
 const inlineCollapsed = computed(() =>
   props.mode === 'inline' ? props.collapsed : undefined
 )
+const menuTooltip = computed(() =>
+  isInlineCollapsed.value ? undefined : false
+)
+const triggerSubMenuAction = computed(() =>
+  props.mode === 'inline' && !props.collapsed ? 'click' : 'hover'
+)
 const theme = computed(() => props.theme)
+
+const COLLAPSE_MOTION_CLASS = 'ant-motion-collapse'
+const COLLAPSE_FALLBACK_MS = 320
+const menuTransitionCleanups = new WeakMap<Element, () => void>()
+
+function cleanupCollapseMotion(el: Element, resetStyles = false) {
+  const stop = menuTransitionCleanups.get(el)
+  if (stop) {
+    menuTransitionCleanups.delete(el)
+    stop()
+  }
+  if (!resetStyles) return
+  const node = el as HTMLElement
+  node.classList.remove(COLLAPSE_MOTION_CLASS)
+  node.style.height = ''
+  node.style.opacity = ''
+}
+
+function finishCollapseOnTransitionEnd(node: HTMLElement, done: () => void) {
+  let finished = false
+  const finish = () => {
+    if (finished) return
+    finished = true
+    cleanupCollapseMotion(node)
+    done()
+  }
+  const onEnd = (event: TransitionEvent) => {
+    if (event.target === node && event.propertyName === 'height') {
+      finish()
+    }
+  }
+  const timer = setTimeout(finish, COLLAPSE_FALLBACK_MS)
+  node.addEventListener('transitionend', onEnd)
+  return () => {
+    clearTimeout(timer)
+    node.removeEventListener('transitionend', onEnd)
+  }
+}
+
+/**
+ * 展开态 inline 子菜单折叠动画
+ *
+ * 懒渲染的子菜单在首次展开时会与 v-show 同帧插入 DOM，若同步写入目标高度会跳过过渡；
+ * 这里先提交 0px 初始帧，再于下一帧写入 scrollHeight，无需 force-sub-menu-render 也能平滑展开。
+ */
+const inlineCollapseMotion = {
+  name: COLLAPSE_MOTION_CLASS,
+  appear: true,
+  css: false,
+  onBeforeEnter(el: Element) {
+    cleanupCollapseMotion(el)
+    const node = el as HTMLElement
+    node.classList.add(COLLAPSE_MOTION_CLASS)
+    node.style.height = '0px'
+    node.style.opacity = '0'
+  },
+  onEnter(el: Element, done: () => void) {
+    const node = el as HTMLElement
+    void node.offsetHeight
+    let frameId: number | undefined
+    let stopTransitionListener: (() => void) | undefined
+    menuTransitionCleanups.set(node, () => {
+      if (frameId !== undefined) cancelAnimationFrame(frameId)
+      stopTransitionListener?.()
+    })
+    frameId = requestAnimationFrame(() => {
+      frameId = undefined
+      if (!node.isConnected) {
+        cleanupCollapseMotion(node)
+        done()
+        return
+      }
+      stopTransitionListener = finishCollapseOnTransitionEnd(node, done)
+      node.style.height = `${node.scrollHeight}px`
+      node.style.opacity = '1'
+    })
+  },
+  onAfterEnter(el: Element) {
+    cleanupCollapseMotion(el, true)
+  },
+  onEnterCancelled(el: Element) {
+    cleanupCollapseMotion(el, true)
+  },
+  onBeforeLeave(el: Element) {
+    cleanupCollapseMotion(el)
+    const node = el as HTMLElement
+    node.classList.add(COLLAPSE_MOTION_CLASS)
+    node.style.height = `${node.offsetHeight}px`
+    node.style.opacity = '1'
+  },
+  onLeave(el: Element, done: () => void) {
+    const node = el as HTMLElement
+    void node.offsetHeight
+    const stopTransitionListener = finishCollapseOnTransitionEnd(node, done)
+    menuTransitionCleanups.set(node, stopTransitionListener)
+    node.style.height = '0px'
+    node.style.opacity = '0'
+  },
+  onAfterLeave(el: Element) {
+    cleanupCollapseMotion(el, true)
+  },
+  onLeaveCancelled(el: Element) {
+    cleanupCollapseMotion(el, true)
+  },
+}
+
+const menuMotion = computed(() =>
+  props.mode === 'inline' && !props.collapsed ? inlineCollapseMotion : undefined
+)
+
+/**
+ * 展开态 inline 菜单的悬浮态完全由 CSS :hover 提供。
+ * 拦截菜单项与子菜单上的 mouseenter/mouseleave 传播，避免 @v-c/menu 每次悬浮都更新
+ * 整树共享的 menuContext.activeKey 并触发全部已挂载菜单项与子菜单全量重渲染。
+ */
+function onMenuMouseBoundaryCapture(event: MouseEvent) {
+  if (props.mode !== 'inline' || props.collapsed) return
+  const target = event.target as HTMLElement | null
+  if (!target || target === event.currentTarget) return
+  if (
+    target.matches('.ant-menu-item, .ant-menu-submenu, .ant-menu-submenu-title')
+  ) {
+    event.stopPropagation()
+  }
+}
 
 const { prefetchByMenuId } = useRoutePrefetch()
 
-/**
- * 在鼠标移入/键盘聚焦优先加载目标路由 chunk,
- * 把页面模块的下载与解析从点击任务中移出
- */
-function onMenuIntent(event: Event) {
+const HOVER_PREFETCH_DELAY_MS = 120
+let hoverPrefetchTimer: ReturnType<typeof setTimeout> | undefined
+let lastHoveredMenuId: string | undefined
+
+function resolveMenuId(event: Event) {
   const target = event.target as HTMLElement | null
   const item = target?.closest<HTMLElement>('.ant-menu-item')
-  const menuId = item?.dataset.menuId?.split('-').pop()
-  if (menuId) prefetchByMenuId(menuId)
+  return item?.dataset.menuId?.split('-').pop()
 }
+
+function cancelHoverPrefetch() {
+  if (hoverPrefetchTimer !== undefined) {
+    clearTimeout(hoverPrefetchTimer)
+    hoverPrefetchTimer = undefined
+  }
+  lastHoveredMenuId = undefined
+}
+
+/**
+ * 鼠标移入菜单项时增加悬停意图防抖，避免快速扫过侧边栏触发批量模块预取
+ */
+function onMenuHover(event: Event) {
+  const menuId = resolveMenuId(event)
+  if (!menuId) {
+    cancelHoverPrefetch()
+    return
+  }
+  if (menuId === lastHoveredMenuId) return
+  cancelHoverPrefetch()
+  lastHoveredMenuId = menuId
+  hoverPrefetchTimer = setTimeout(() => {
+    hoverPrefetchTimer = undefined
+    prefetchByMenuId(menuId)
+  }, HOVER_PREFETCH_DELAY_MS)
+}
+
+/**
+ * 按下或键盘聚焦属于明确导航意图，立即预加载目标路由 chunk
+ */
+function onMenuIntent(event: Event) {
+  const menuId = resolveMenuId(event)
+  if (menuId) {
+    cancelHoverPrefetch()
+    prefetchByMenuId(menuId)
+  }
+}
+
+onBeforeUnmount(cancelHoverPrefetch)
 
 const items = computed(() => {
   return renderMenus(

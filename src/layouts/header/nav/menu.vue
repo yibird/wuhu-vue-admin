@@ -2,6 +2,7 @@
   <a-menu
     v-model:selected-keys="selectedKeys"
     :items="options"
+    :tooltip="false"
     mode="horizontal"
     @click="onClick"
     class="layout-menu-horizontal min-w-0 flex-auto overflow-hidden"
