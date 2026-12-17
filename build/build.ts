@@ -137,6 +137,10 @@ export function createBuild(
     rolldownOptions: {
       output: {
         codeSplitting: {
+          // 将小于 20 KiB（压缩前）的自动共享小 chunk 内联到使用方，减少首屏与路由切换的 JS 请求数
+          inlineChunks: {
+            maxSize: 20 * 1024,
+          },
           groups: chunkGroups.map(createCodeSplittingGroup),
         },
       },
