@@ -1,6 +1,6 @@
 <template>
   <article
-    class="group min-w-0 cursor-pointer overflow-hidden rounded-8 b-1-secondary bg-container outline-none transition-[border-color,box-shadow,transform] duration-200 hover:(-translate-y-2 border-primary shadow-xs)"
+    class="group flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-8 b-1-secondary bg-container outline-none transition-[border-color,box-shadow,transform] duration-200 hover:(-translate-y-2 border-primary shadow-xs)"
     :aria-label="`查看工单：${props.ticket.subject}`"
     role="button"
     tabindex="0"
@@ -15,27 +15,31 @@
         <Icon :name="categoryMeta.icon" :size="21" />
       </span>
 
-      <div class="min-w-0 flex-1 flex items-start gap-8">
-        <div class="min-w-0 flex-1">
-          <span class="truncate text-xs text-secondary">
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center justify-between gap-8">
+          <span class="min-w-0 truncate text-xs text-secondary">
             {{ props.ticket.id }}
           </span>
 
-          <h3 class="mt-4 line-clamp-2 text-md text-main font-700">
-            {{ props.ticket.subject }}
-          </h3>
+          <a-tag
+            :bordered="false"
+            :color="statusMeta.color"
+            class="m-0 shrink-0"
+          >
+            <span class="inline-flex items-center gap-4">
+              <Icon :name="statusMeta.icon" :size="12" />
+              {{ statusMeta.label }}
+            </span>
+          </a-tag>
         </div>
 
-        <a-tag :bordered="false" :color="statusMeta.color" class="m-0 shrink-0">
-          <span class="inline-flex items-center gap-4">
-            <Icon :name="statusMeta.icon" :size="12" />
-            {{ statusMeta.label }}
-          </span>
-        </a-tag>
+        <h3 class="m-0 mt-4 line-clamp-2 text-md text-main font-700">
+          {{ props.ticket.subject }}
+        </h3>
       </div>
     </div>
 
-    <div class="px-14 pb-14">
+    <div class="flex-1 px-14 pb-14">
       <p class="m-0 line-clamp-2 min-h-38 text-sm text-regular">
         {{ props.ticket.description }}
       </p>
