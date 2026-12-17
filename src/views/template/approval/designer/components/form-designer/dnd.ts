@@ -34,6 +34,14 @@ export type FormDndDragData =
        * @desc 被拖拽的表单节点
        */
       node: FormNodeSchema
+      /**
+       * @desc 节点所属父容器 ID（null 表示根画布顶层节点）
+       */
+      parentId: string | null
+      /**
+       * @desc 节点在当前视图下是否按水平轴参与多列排布
+       */
+      horizontal: boolean
     }
 
 /**
@@ -65,6 +73,10 @@ export type FormDndDropData =
        * @desc 目标节点 ID
        */
       nodeId: string
+      /**
+       * @desc 目标节点所属父容器 ID（null 表示根画布顶层节点）
+       */
+      parentId: string | null
       /**
        * @desc 是否按水平轴（左右）判定前后插槽
        */
@@ -100,11 +112,259 @@ export interface FormDragOverlayState {
 type FormCollisionDetector = NonNullable<DroppableInput['collisionDetector']>
 type FormCollision = NonNullable<ReturnType<FormCollisionDetector>>
 
+/**
+ * 拖拽二维坐标点
+ */
+export interface DragPoint {
+  /**
+   * @desc 横坐标（视口坐标系，px）
+   */
+  x: number
+  /**
+   * @desc 纵坐标（视口坐标系，px）
+   */
+  y: number
+}
+
+interface DragRect {
+  left: number
+  right: number
+  top: number
+  bottom: number
+  width: number
+  height: number
+}
+
+/**
+ * 拖拽落点解析所需的最小 DragOperation 结构（兼容实时状态与事件快照）
+ */
+export interface FormDragOperationLike {
+  /**
+   * @desc 当前拖拽源实例（包含自定义载荷与源 DOM 节点）
+   */
+  source?: {
+    data?: unknown
+    element?: Element | null
+  } | null
+  /**
+   * @desc 拖拽起止指针坐标
+   */
+  position: {
+    initial: DragPoint
+    current: DragPoint
+  }
+  /**
+   * @desc 拖拽浮层几何信息
+   */
+  shape: {
+    current: {
+      boundingRectangle: DragRect
+    }
+  } | null
+}
+
+/**
+ * 由当前拖拽状态推导出的两类落点参考坐标
+ */
+export interface DragAnchorPoints {
+  /**
+   * @desc 夹紧到浮层卡片内部的基准光标点（避免从顶部悬浮工具栏手柄起拖时落点漂浮在卡片上方）
+   */
+  anchor: DragPoint
+  /**
+   * @desc 沿拖拽位移方向平滑推进到浮层前导边的探测点（用于同容器节点重排，消除点击偏左/偏右导致的拖距放大）
+   */
+  probe: DragPoint
+  /**
+   * @desc 拖拽源所属父容器 ID（非节点拖拽时为 null）
+   */
+  sourceParentId: string | null
+  /**
+   * @desc 本次拖拽是否具备有效的前导边探测点（组件库/紧凑胶囊浮层始终居中于光标，无需前导推进）
+   */
+  hasLeadProbe: boolean
+}
+
 const COLLISION_TYPE_POINTER = 2 as FormCollision['type']
 const COLLISION_TYPE_PROXIMITY = 0 as FormCollision['type']
 
 /** 节点间距吸附半径（略大于行间距 18px 的一半，避免鼠标滑过缝隙时落点闪烁） */
 const NODE_GAP_SNAP_PX = 11
+
+/** 超过该高度的节点卡片自动改用紧凑浮层居中跟随光标 */
+const COMPACT_NODE_HEIGHT_PX = 180
+
+/**
+ * 判断画布节点拖拽是否使用紧凑浮层（容器节点或超高卡片）
+ */
+export function isCompactNodeDrag(
+  node: FormNodeSchema,
+  height: number | null | undefined
+): boolean {
+  return (
+    node.type === 'section' ||
+    node.type === 'subform' ||
+    (height ?? 0) > COMPACT_NODE_HEIGHT_PX
+  )
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(value, max))
+}
+
+function distanceToRect(point: DragPoint, rect: DragRect): number {
+  const clampedX = clamp(point.x, rect.left, rect.right)
+  const clampedY = clamp(point.y, rect.top, rect.bottom)
+  return Math.hypot(point.x - clampedX, point.y - clampedY)
+}
+
+/**
+ * 解析当前非紧凑节点拖拽浮层在指定指针处的实时包围盒
+ *
+ * 紧凑浮层（组件库条目、分组/子表、超高卡片）已通过静态偏移居中到光标，返回 null 直接以指针为准；
+ * 常规实景卡片保留了抓取点相对偏移，当 event.to 领先于 operation.position.current 一帧时同步平移包围盒。
+ */
+function resolveActiveDragCardRect(
+  operation: FormDragOperationLike,
+  pointer: DragPoint
+): DragRect | null {
+  const source = operation.source
+  if (
+    !source ||
+    !isFormDndDragData(source.data) ||
+    source.data.kind !== 'node'
+  ) {
+    return null
+  }
+
+  const sourceElRect = source.element?.getBoundingClientRect()
+  const shapeRect = operation.shape?.current.boundingRectangle
+  const referenceHeight =
+    sourceElRect && sourceElRect.height > 0
+      ? sourceElRect.height
+      : shapeRect?.height
+  if (isCompactNodeDrag(source.data.node, referenceHeight)) {
+    return null
+  }
+
+  if (shapeRect && shapeRect.width > 0 && shapeRect.height > 0) {
+    const shiftX = pointer.x - operation.position.current.x
+    const shiftY = pointer.y - operation.position.current.y
+    return {
+      left: shapeRect.left + shiftX,
+      right: shapeRect.right + shiftX,
+      top: shapeRect.top + shiftY,
+      bottom: shapeRect.bottom + shiftY,
+      width: shapeRect.width,
+      height: shapeRect.height,
+    }
+  }
+
+  if (sourceElRect && sourceElRect.width > 0 && sourceElRect.height > 0) {
+    const dx = pointer.x - operation.position.initial.x
+    const dy = pointer.y - operation.position.initial.y
+    return {
+      left: sourceElRect.left + dx,
+      right: sourceElRect.right + dx,
+      top: sourceElRect.top + dy,
+      bottom: sourceElRect.bottom + dy,
+      width: sourceElRect.width,
+      height: sourceElRect.height,
+    }
+  }
+
+  return null
+}
+
+/**
+ * 根据当前拖拽操作与指针位置计算基准锚点与前导探测点
+ *
+ * 实景节点卡片较宽（如 12 栅格约 400px），用户习惯按住左侧标签区向右拖拽：
+ * 若仅以鼠标光标判断跨过目标中线，需要拖出卡片宽度的 130%~150%（浮层超出画布）才能换位。
+ * 此处随位移量在半张卡片范围内将探测点从光标连续平滑推进到卡片前导边，并按位移方向分量加权，
+ * 使任意抓取位置下拖过目标一半即可稳定换位，同时保持水平拖拽不串行、跨容器始终精确跟随光标。
+ */
+export function resolveDragAnchorPoints(
+  operation: FormDragOperationLike | null | undefined,
+  pointer: DragPoint
+): DragAnchorPoints {
+  const sourceData = operation?.source?.data
+  const sourceNodeData =
+    isFormDndDragData(sourceData) && sourceData.kind === 'node'
+      ? sourceData
+      : null
+
+  if (!operation || !sourceNodeData) {
+    return {
+      anchor: pointer,
+      probe: pointer,
+      sourceParentId: null,
+      hasLeadProbe: false,
+    }
+  }
+
+  const cardRect = resolveActiveDragCardRect(operation, pointer)
+  if (!cardRect) {
+    return {
+      anchor: pointer,
+      probe: pointer,
+      sourceParentId: sourceNodeData.parentId,
+      hasLeadProbe: false,
+    }
+  }
+
+  const insetX = Math.min(8, cardRect.width / 4)
+  const insetY = Math.min(8, cardRect.height / 4)
+  const anchor: DragPoint = {
+    x: clamp(pointer.x, cardRect.left + insetX, cardRect.right - insetX),
+    y: clamp(pointer.y, cardRect.top + insetY, cardRect.bottom - insetY),
+  }
+
+  const dx = pointer.x - operation.position.initial.x
+  const dy = pointer.y - operation.position.initial.y
+  const distSq = dx * dx + dy * dy
+  if (distSq === 0) {
+    return {
+      anchor,
+      probe: anchor,
+      sourceParentId: sourceNodeData.parentId,
+      hasLeadProbe: false,
+    }
+  }
+
+  const horizontalWeight = sourceNodeData.horizontal ? (dx * dx) / distSq : 0
+  const verticalWeight = sourceNodeData.horizontal ? (dy * dy) / distSq : 1
+
+  const progressX =
+    Math.min(1, Math.abs(dx) / Math.max(1, cardRect.width / 2)) *
+    horizontalWeight
+  const progressY =
+    Math.min(1, Math.abs(dy) / Math.max(1, cardRect.height / 2)) *
+    verticalWeight
+
+  const leadX =
+    dx > 0
+      ? Math.max(0, cardRect.right - anchor.x) * progressX
+      : dx < 0
+        ? Math.min(0, cardRect.left - anchor.x) * progressX
+        : 0
+  const leadY =
+    dy > 0
+      ? Math.max(0, cardRect.bottom - anchor.y) * progressY
+      : dy < 0
+        ? Math.min(0, cardRect.top - anchor.y) * progressY
+        : 0
+
+  return {
+    anchor,
+    probe: {
+      x: anchor.x + leadX,
+      y: anchor.y + leadY,
+    },
+    sourceParentId: sourceNodeData.parentId,
+    hasLeadProbe: leadX !== 0 || leadY !== 0,
+  }
+}
 
 /** 不触发拖拽的设计器内部交互元素选择器 */
 const NON_DRAG_INTERACTIVE_SELECTOR =
@@ -149,7 +409,8 @@ export const rootCollisionDetector: FormCollisionDetector = ({
   const pointer = dragOperation.position.current
   const shape = droppable.shape
   if (!pointer || !shape) return null
-  if (!shape.containsPoint(pointer)) return null
+  const { anchor } = resolveDragAnchorPoints(dragOperation, pointer)
+  if (!shape.containsPoint(anchor)) return null
   return {
     id: droppable.id,
     priority: 0,
@@ -172,10 +433,11 @@ export function createContainerCollisionDetector(
     const pointer = dragOperation.position.current
     const shape = droppable.shape
     if (!pointer || !shape) return null
-    if (!shape.containsPoint(pointer)) return null
+    const { anchor } = resolveDragAnchorPoints(dragOperation, pointer)
+    if (!shape.containsPoint(anchor)) return null
     const dist = Math.hypot(
-      pointer.x - shape.center.x,
-      pointer.y - shape.center.y
+      anchor.x - shape.center.x,
+      anchor.y - shape.center.y
     )
     return {
       id: droppable.id,
@@ -187,44 +449,78 @@ export function createContainerCollisionDetector(
 }
 
 /**
- * 创建表单节点卡片的指针 + 缝隙吸附碰撞检测器
+ * 创建表单节点卡片的指针 + 前导边 + 缝隙吸附碰撞检测器
  *
- * 精确命中优先级为 10 + depth * 20；落在相邻节点行/列间隙（<= 11px）时降级 1 级就近吸附，
- * 消除拖拽经过栅格间隙时的落点跳动。
+ * 同父容器内排序优先按浮层前导探测点命中（10 + depth * 20），再回退到光标基准点（9 + depth * 20）
+ * 与相邻缝隙吸附（<= 11px），保证拖过目标一半即触发换位且拖过末项边缘时仍保持稳定落点。
  */
 export function createNodeCollisionDetector(
   depth: number
 ): FormCollisionDetector {
-  const exactPriority = 10 + depth * 20
-  const snapPriority = exactPriority - 1
+  const probeExactPriority = 10 + depth * 20
+  const anchorExactPriority = probeExactPriority - 1
+  const probeSnapPriority = probeExactPriority - 2
+  const anchorSnapPriority = probeExactPriority - 3
+
   return ({ droppable, dragOperation }) => {
     const pointer = dragOperation.position.current
     const shape = droppable.shape
     if (!pointer || !shape) return null
 
-    if (shape.containsPoint(pointer)) {
+    const { anchor, probe, sourceParentId, hasLeadProbe } =
+      resolveDragAnchorPoints(dragOperation, pointer)
+    const sameParent =
+      hasLeadProbe &&
+      isFormDndDropData(droppable.data) &&
+      droppable.data.kind === 'node' &&
+      droppable.data.parentId === sourceParentId
+
+    if (sameParent && shape.containsPoint(probe)) {
       const dist = Math.hypot(
-        pointer.x - shape.center.x,
-        pointer.y - shape.center.y
+        probe.x - shape.center.x,
+        probe.y - shape.center.y
       )
       return {
         id: droppable.id,
-        priority: exactPriority,
+        priority: probeExactPriority,
+        type: COLLISION_TYPE_POINTER,
+        value: 1 / Math.max(1, dist),
+      }
+    }
+
+    if (shape.containsPoint(anchor)) {
+      const dist = Math.hypot(
+        anchor.x - shape.center.x,
+        anchor.y - shape.center.y
+      )
+      return {
+        id: droppable.id,
+        priority: anchorExactPriority,
         type: COLLISION_TYPE_POINTER,
         value: 1 / Math.max(1, dist),
       }
     }
 
     const rect = shape.boundingRectangle
-    const clampedX = Math.max(rect.left, Math.min(pointer.x, rect.right))
-    const clampedY = Math.max(rect.top, Math.min(pointer.y, rect.bottom))
-    const dist = Math.hypot(pointer.x - clampedX, pointer.y - clampedY)
-    if (dist <= NODE_GAP_SNAP_PX) {
+    if (sameParent) {
+      const probeDist = distanceToRect(probe, rect)
+      if (probeDist <= NODE_GAP_SNAP_PX) {
+        return {
+          id: droppable.id,
+          priority: probeSnapPriority,
+          type: COLLISION_TYPE_PROXIMITY,
+          value: 1 / Math.max(0.5, probeDist),
+        }
+      }
+    }
+
+    const anchorDist = distanceToRect(anchor, rect)
+    if (anchorDist <= NODE_GAP_SNAP_PX) {
       return {
         id: droppable.id,
-        priority: snapPriority,
+        priority: anchorSnapPriority,
         type: COLLISION_TYPE_PROXIMITY,
-        value: 1 / Math.max(0.5, dist),
+        value: 1 / Math.max(0.5, anchorDist),
       }
     }
 
@@ -259,9 +555,10 @@ export function isFormDndDropData(value: unknown): value is FormDndDropData {
  */
 export function resolveDropTargetFromDnd(
   target: Droppable | null | undefined,
-  pointer: { x: number; y: number } | null | undefined,
+  pointer: DragPoint | null | undefined,
   topLevelFields: readonly FormNodeSchema[],
-  viewportEl: HTMLElement | null
+  viewportEl: HTMLElement | null,
+  operation?: FormDragOperationLike | null
 ): FormDropTarget | null {
   if (!target || !isFormDndDropData(target.data)) return null
   const data = target.data
@@ -270,24 +567,43 @@ export function resolveDropTargetFromDnd(
     return { targetId: data.containerId, position: 'inside' }
   }
 
+  const points =
+    pointer && operation ? resolveDragAnchorPoints(operation, pointer) : null
+
   if (data.kind === 'node') {
     const rect =
       target.shape?.boundingRectangle ?? target.element?.getBoundingClientRect()
-    if (!rect || !pointer) {
+    const effectivePoint = points
+      ? points.hasLeadProbe && data.parentId === points.sourceParentId
+        ? points.probe
+        : points.anchor
+      : pointer
+    if (!rect || !effectivePoint) {
       return { targetId: data.nodeId, position: 'after' }
     }
     const position = data.horizontal
-      ? pointer.x < rect.left + rect.width / 2
+      ? effectivePoint.x < rect.left + rect.width / 2
         ? 'before'
         : 'after'
-      : pointer.y < rect.top + rect.height / 2
+      : effectivePoint.y < rect.top + rect.height / 2
         ? 'before'
         : 'after'
     return { targetId: data.nodeId, position }
   }
 
-  // 根画布空白区域兜底：按指针所在的栅格行与行内位置解析插入点
-  const rootTarget = resolveRootDropTarget(pointer, topLevelFields, viewportEl)
+  // 根画布空白区域兜底：行归属以基准光标 Y 为准（避免纵向导前越过当前行空半栏），行内横向位置优先采用前导探测点
+  const rootAnchor = points?.anchor ?? pointer
+  const rootProbe = points
+    ? points.hasLeadProbe && points.sourceParentId === null
+      ? points.probe
+      : points.anchor
+    : pointer
+  const rootTarget = resolveRootDropTarget(
+    rootAnchor,
+    rootProbe,
+    topLevelFields,
+    viewportEl
+  )
   return rootTarget ? { ...rootTarget, viaRoot: true } : null
 }
 
@@ -295,11 +611,12 @@ export function resolveDropTargetFromDnd(
  * 解析画布空白区域（根 Droppable）的落点
  *
  * 24 栅格下同一行可能存在未被填满的空槽位，仅靠「首项之前 / 尾项之后」会把落点错误地
- * 固定到末尾（拖拽末尾节点时还会被判成拖到自身而静默失败）。此处按指针所在行选取锚点：
- * 落在行内最后一个节点的右半侧之后插，否则前插；不在任何行内时按最近的行决定前插或追加。
+ * 固定到末尾（拖拽末尾节点时还会被判成拖到自身而静默失败）。此处按基准纵坐标锁定所在行、
+ * 再按前导横坐标选取行内锚点：落在节点右半侧之后插，否则前插；不在任何行内时按最近的行决定前插或追加。
  */
 function resolveRootDropTarget(
-  pointer: { x: number; y: number } | null | undefined,
+  anchor: DragPoint | null | undefined,
+  probe: DragPoint | null | undefined,
   topLevelFields: readonly FormNodeSchema[],
   viewportEl: HTMLElement | null
 ): FormDropTarget | null {
@@ -308,7 +625,7 @@ function resolveRootDropTarget(
   }
 
   const lastNode = topLevelFields[topLevelFields.length - 1]
-  if (!pointer || !viewportEl) {
+  if (!anchor || !probe || !viewportEl) {
     return { targetId: lastNode.id, position: 'after' }
   }
 
@@ -327,19 +644,19 @@ function resolveRootDropTarget(
   }
 
   const sameRow = rows.filter(
-    (item) => pointer.y >= item.rect.top && pointer.y <= item.rect.bottom
+    (item) => anchor.y >= item.rect.top && anchor.y <= item.rect.bottom
   )
   if (sameRow.length > 0) {
-    let anchor: (typeof sameRow)[number] | null = null
+    let matched: (typeof sameRow)[number] | null = null
     for (const item of sameRow) {
-      if (pointer.x >= item.rect.left + item.rect.width / 2) anchor = item
+      if (probe.x >= item.rect.left + item.rect.width / 2) matched = item
     }
-    return anchor
-      ? { targetId: anchor.node.id, position: 'after' }
+    return matched
+      ? { targetId: matched.node.id, position: 'after' }
       : { targetId: sameRow[0].node.id, position: 'before' }
   }
 
-  const nextRow = rows.find((item) => pointer.y < item.rect.top)
+  const nextRow = rows.find((item) => probe.y < item.rect.top)
   return nextRow
     ? { targetId: nextRow.node.id, position: 'before' }
     : { targetId: rows[rows.length - 1].node.id, position: 'after' }
