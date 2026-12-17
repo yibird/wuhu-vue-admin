@@ -28,6 +28,7 @@ const {
   showSetting,
   showRefresh,
   showColumnSetting,
+  showFilter,
   showExport,
   showFullscreen,
 } = useContext()
@@ -41,6 +42,7 @@ const hasHeader = computed(() =>
     showSetting.value ||
     showRefresh.value ||
     showColumnSetting.value ||
+    showFilter.value ||
     showExport.value ||
     showFullscreen.value ||
     slots.headerLeft ||

@@ -42,6 +42,7 @@ export function useColumnPresets(options: UseColumnPresetsOptions) {
     return (parsed as TablePlusColumnPreset[]).map((preset) => ({
       ...preset,
       isDefault: Boolean(preset.isDefault),
+      isPublic: Boolean(preset.isPublic),
     }))
   }
 
@@ -92,7 +93,9 @@ export function useColumnPresets(options: UseColumnPresetsOptions) {
       : saved
 
     persist()
-    activeName.value = preset.name
+    if (originalName && activeName.value === originalName) {
+      activeName.value = preset.name
+    }
     return preset
   }
 

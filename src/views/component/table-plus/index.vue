@@ -12,7 +12,7 @@
           <div class="min-w-0">
             <h1 class="m-0 text-xl text-main font-600">TablePlus</h1>
             <p class="mb-0 mt-6 text-sm leading-22 text-secondary">
-              表格容器：工具栏设置、列显隐与排序、导出、全屏、刷新、多选与分页。
+              表格容器：工具栏设置、列显隐与排序、高级筛选、导出、全屏、刷新、多选与分页。
             </p>
           </div>
           <a-tag color="blue">src/components/table-plus</a-tag>
@@ -177,8 +177,30 @@ const memberStatusMeta: Record<MemberRow['status'], { color: string }> = {
 const projectColumns: TablePlusColumn<ProjectRow>[] = [
   { key: 'name', dataIndex: 'name', title: '项目名称', width: 200 },
   { key: 'owner', dataIndex: 'owner', title: '负责人', width: 100 },
-  { key: 'status', dataIndex: 'status', title: '状态', width: 100 },
-  { key: 'priority', dataIndex: 'priority', title: '优先级', width: 90 },
+  {
+    key: 'status',
+    dataIndex: 'status',
+    title: '状态',
+    width: 100,
+    filterType: 'select',
+    filterOptions: [
+      { label: '进行中', value: '进行中' },
+      { label: '已完成', value: '已完成' },
+      { label: '风险', value: '风险' },
+    ],
+  },
+  {
+    key: 'priority',
+    dataIndex: 'priority',
+    title: '优先级',
+    width: 90,
+    filterType: 'select',
+    filterOptions: [
+      { label: '高', value: '高' },
+      { label: '中', value: '中' },
+      { label: '低', value: '低' },
+    ],
+  },
   { key: 'progress', dataIndex: 'progress', title: '进度', width: 180 },
   { key: 'updatedAt', dataIndex: 'updatedAt', title: '更新时间', width: 160 },
   { key: 'actions', title: '操作', width: 130, fixed: 'right' },
@@ -186,9 +208,32 @@ const projectColumns: TablePlusColumn<ProjectRow>[] = [
 
 const memberColumns: TablePlusColumn<MemberRow>[] = [
   { key: 'name', dataIndex: 'name', title: '成员', width: 160 },
-  { key: 'role', dataIndex: 'role', title: '角色', width: 120 },
-  { key: 'department', dataIndex: 'department', title: '部门', width: 140 },
-  { key: 'status', dataIndex: 'status', title: '状态', width: 100 },
+  {
+    key: 'role',
+    dataIndex: 'role',
+    title: '角色',
+    width: 120,
+    filterType: 'select',
+  },
+  {
+    key: 'department',
+    dataIndex: 'department',
+    title: '部门',
+    width: 140,
+    filterType: 'select',
+  },
+  {
+    key: 'status',
+    dataIndex: 'status',
+    title: '状态',
+    width: 100,
+    filterType: 'select',
+    filterOptions: [
+      { label: '在线', value: '在线' },
+      { label: '忙碌', value: '忙碌' },
+      { label: '离线', value: '离线' },
+    ],
+  },
   { key: 'joinedAt', dataIndex: 'joinedAt', title: '加入时间', width: 140 },
 ]
 

@@ -11,6 +11,8 @@
       </template>
     </Header>
 
+    <FilterBar v-if="showFilter && pinnedFilterConditions.length > 0" />
+
     <Content>
       <template v-if="$slots.bodyCell" #bodyCell="slotProps">
         <slot name="bodyCell" v-bind="slotProps" />
@@ -23,12 +25,24 @@
 </template>
 
 <script lang="ts" setup generic="T extends Record<string, unknown>">
-import { Header, Content } from './components'
+import { Header, Content, FilterBar } from './components'
 import { provideContext } from './context'
-import { useColumnPresets } from './hooks'
+import {
+  collectDistinctFilterOptions,
+  filterTableRows,
+  inferFilterFieldType,
+  isEffectiveFilterCondition,
+  sanitizeFilterConditions,
+} from './filter'
+import { useColumnPresets, useFilterPresets } from './hooks'
 import type {
   TablePlusColumn,
+  TablePlusColumnSettingItem,
   TablePlusEmits,
+  TablePlusFilterCondition,
+  TablePlusFilterFieldMeta,
+  TablePlusFilterLogic,
+  TablePlusPaginationPlacement,
   TablePlusProps,
   TablePlusSize,
   TablePlusSlots,
@@ -50,6 +64,8 @@ const props = withDefaults(defineProps<TablePlusProps<T>>(), {
   showSetting: true,
   showRefresh: true,
   showColumnSetting: true,
+  showFilter: true,
+  clientFilter: true,
   showExport: true,
   showFullscreen: true,
 })
@@ -59,10 +75,16 @@ defineSlots<TablePlusSlots<T>>()
 
 const hiddenKeys = ref<string[]>([])
 const columnOrder = ref<string[]>([])
-const currentSize = ref<TablePlusSize>(props.size ?? 'middle')
-const currentStriped = ref(props.striped)
-const currentIndexCol = ref(props.indexCol)
-const currentSelectionCol = ref(props.selectionCol)
+const currentSize = shallowRef<TablePlusSize>(props.size ?? 'middle')
+const currentStriped = shallowRef(props.striped)
+const currentIndexCol = shallowRef(props.indexCol)
+const currentSelectionCol = shallowRef(props.selectionCol)
+const currentShowPagination = shallowRef(props.pagination !== false)
+const currentPaginationPlacement = shallowRef<TablePlusPaginationPlacement>(
+  extractBottomPaginationPlacement(props.pagination) ?? 'bottomEnd'
+)
+const filterConditions = ref<TablePlusFilterCondition[]>([])
+const filterLogic = shallowRef<TablePlusFilterLogic>('and')
 
 const orderedColumns = computed(() => {
   const entries = props.columns.map((column, index) => ({
@@ -85,6 +107,14 @@ const columnSettingItems = computed(() =>
   }))
 )
 
+const defaultColumnItems = computed<TablePlusColumnSettingItem[]>(() =>
+  props.columns.map((column, index) => ({
+    key: getColumnKey(column, index),
+    label: getColumnLabel(column, index),
+    visible: column.show !== false,
+  }))
+)
+
 const columnMetas = computed(() =>
   orderedColumns.value.map((entry) => ({
     key: entry.key,
@@ -92,6 +122,71 @@ const columnMetas = computed(() =>
   }))
 )
 const columnKeys = computed(() => orderedColumns.value.map((item) => item.key))
+
+const filterFields = computed<TablePlusFilterFieldMeta[]>(() =>
+  orderedColumns.value
+    .filter((entry) => {
+      if (entry.column.filterable === false) return false
+      return entry.column.dataIndex !== undefined || entry.column.filterable
+    })
+    .map((entry) => {
+      const col = entry.column
+      const dataIndex = col.dataIndex ?? entry.key
+      const explicitOptions =
+        col.filterOptions ??
+        col.filters?.map((item) => ({
+          label: String(item.text),
+          value:
+            typeof item.value === 'number' ? item.value : String(item.value),
+        }))
+      const type =
+        col.filterType ??
+        inferFilterFieldType(
+          props.dataSource,
+          dataIndex,
+          Boolean(explicitOptions?.length)
+        )
+      const options =
+        type === 'select'
+          ? (explicitOptions ??
+            collectDistinctFilterOptions(props.dataSource, dataIndex))
+          : undefined
+      return {
+        key: entry.key,
+        label: entry.label,
+        dataIndex,
+        type,
+        options,
+      }
+    })
+)
+
+const filterFieldMap = computed(
+  () => new Map(filterFields.value.map((field) => [field.key, field]))
+)
+const filterFieldKeys = computed(() =>
+  filterFields.value.map((field) => field.key)
+)
+
+const activeFilterCount = computed(
+  () => filterConditions.value.filter(isEffectiveFilterCondition).length
+)
+
+const pinnedFilterConditions = computed(() =>
+  filterConditions.value.filter((item) => item.pinned && item.field)
+)
+
+const filteredDataSource = computed<T[]>(() => {
+  if (!props.clientFilter || activeFilterCount.value === 0) {
+    return props.dataSource
+  }
+  return filterTableRows(
+    props.dataSource,
+    filterConditions.value,
+    filterLogic.value,
+    filterFieldMap.value
+  )
+})
 
 const visibleColumns = computed(() =>
   orderedColumns.value
@@ -119,6 +214,14 @@ const { readPresets, getPresetStorageKey } = useColumnPresets({
   columnKeys,
 })
 
+const {
+  readPresets: readFilterPresets,
+  getPresetStorageKey: getFilterPresetStorageKey,
+} = useFilterPresets({
+  id: props.id,
+  fieldKeys: filterFieldKeys,
+})
+
 watch(
   () => props.columns,
   (columns) => {
@@ -140,8 +243,9 @@ watch(
   { immediate: true }
 )
 
-// 初始化时应用默认预设,此处 columnOrder 已就绪
+// 初始化时应用默认预设,此处 columnOrder 与 filterFields 已就绪
 applyDefaultPreset()
+applyDefaultFilterPreset()
 
 watch(
   () => props.size,
@@ -171,6 +275,39 @@ watch(
   }
 )
 
+watch(
+  () => props.pagination === false,
+  (disabled) => {
+    currentShowPagination.value = !disabled
+  }
+)
+
+watch(
+  () => extractBottomPaginationPlacement(props.pagination),
+  (placement) => {
+    if (placement) currentPaginationPlacement.value = placement
+  }
+)
+
+/**
+ * 从分页配置中提取底部分页位置，兼容 placement 与已弃用的 position
+ */
+function extractBottomPaginationPlacement(
+  pagination: TableProps['pagination']
+): TablePlusPaginationPlacement | undefined {
+  if (!pagination || typeof pagination !== 'object') return undefined
+  const raw = pagination.placement ?? pagination.position
+  const bottom = Array.isArray(raw)
+    ? raw.find((item) => item.includes('bottom'))
+    : undefined
+  if (!bottom) return undefined
+
+  const lower = bottom.toLowerCase()
+  if (lower.includes('center')) return 'bottomCenter'
+  if (lower.includes('start') || lower.includes('left')) return 'bottomStart'
+  return 'bottomEnd'
+}
+
 /**
  * 列的稳定标识
  *
@@ -194,23 +331,22 @@ function getColumnLabel(column: TablePlusColumn<T>, index: number) {
   return String(column.key ?? column.dataIndex ?? `列 ${index + 1}`)
 }
 
-function toggleColumn(key: string) {
-  if (!hiddenKeys.value.includes(key) && visibleColumns.value.length <= 1) {
-    return
-  }
-
-  hiddenKeys.value = hiddenKeys.value.includes(key)
-    ? hiddenKeys.value.filter((item) => item !== key)
-    : [...hiddenKeys.value, key]
-}
-
-function reorderColumns(keys: string[]) {
+function applyColumnSettings(items: TablePlusColumnSettingItem[]) {
   const known = new Set(columnOrder.value)
-  const next = keys.filter((key) => known.has(key))
+  const nextOrder = items
+    .map((item) => item.key)
+    .filter((key) => known.has(key))
   for (const key of columnOrder.value) {
-    if (!next.includes(key)) next.push(key)
+    if (!nextOrder.includes(key)) nextOrder.push(key)
   }
-  columnOrder.value = next
+
+  const nextHidden = items
+    .filter((item) => !item.visible && known.has(item.key))
+    .map((item) => item.key)
+  if (nextHidden.length >= nextOrder.length) return
+
+  columnOrder.value = nextOrder
+  hiddenKeys.value = nextHidden
 }
 
 function applyColumnPreset(keys: string[]) {
@@ -239,6 +375,70 @@ function applyDefaultPreset() {
   applyColumnPreset(preset.keys)
 }
 
+/**
+ * 应用默认筛选预设
+ */
+function applyDefaultFilterPreset() {
+  if (!props.showFilter || filterFieldKeys.value.length === 0) return
+
+  const preset = readFilterPresets(
+    getFilterPresetStorageKey(props.id, filterFieldKeys.value)
+  ).find((item) => item.isDefault)
+  if (!preset) return
+
+  const validKeys = new Set(filterFieldKeys.value)
+  const validConditions = sanitizeFilterConditions(preset.conditions, validKeys)
+  if (!validConditions.length) return
+
+  filterConditions.value = validConditions
+  filterLogic.value = preset.logic
+}
+
+function emitFilterChange() {
+  emits('filterChange', {
+    logic: filterLogic.value,
+    conditions: filterConditions.value
+      .filter(isEffectiveFilterCondition)
+      .map((item) => ({
+        ...item,
+        value: Array.isArray(item.value) ? [...item.value] : item.value,
+      })),
+  })
+}
+
+function applyFilters(
+  conditions: TablePlusFilterCondition[],
+  logic: TablePlusFilterLogic
+) {
+  const validKeys = new Set(filterFieldKeys.value)
+  filterConditions.value = sanitizeFilterConditions(conditions, validKeys)
+  filterLogic.value = logic
+  emitFilterChange()
+}
+
+function resetFilters() {
+  filterConditions.value = []
+  filterLogic.value = 'and'
+  emitFilterChange()
+}
+
+function updatePinnedFilterValue(
+  id: string,
+  value: TablePlusFilterCondition['value']
+) {
+  filterConditions.value = filterConditions.value.map((item) =>
+    item.id === id ? { ...item, value } : item
+  )
+  emitFilterChange()
+}
+
+function unpinFilterCondition(id: string) {
+  filterConditions.value = filterConditions.value
+    .map((item) => (item.id === id ? { ...item, pinned: false } : item))
+    .filter((item) => isEffectiveFilterCondition(item) || item.pinned)
+  emitFilterChange()
+}
+
 function getRowClassName(_record: T, index: number) {
   return currentStriped.value && index % 2 === 1 ? 'table-plus-row-striped' : ''
 }
@@ -251,16 +451,25 @@ provideContext({
   showSetting: computed(() => props.showSetting),
   showRefresh: computed(() => props.showRefresh),
   showColumnSetting: computed(() => props.showColumnSetting),
+  showFilter: computed(() => props.showFilter && filterFields.value.length > 0),
   showExport: computed(() => props.showExport),
   showFullscreen: computed(() => props.showFullscreen),
   columnItems: columnSettingItems,
+  defaultColumnItems,
   columnMetas,
+  filterFields,
+  filterConditions: computed(() => filterConditions.value),
+  filterLogic: computed(() => filterLogic.value),
+  activeFilterCount,
+  pinnedFilterConditions,
   size: currentSize,
   striped: currentStriped,
   indexCol: currentIndexCol,
   selectionCol: currentSelectionCol,
+  showPagination: currentShowPagination,
+  paginationPlacement: currentPaginationPlacement,
   columns: tableColumns,
-  dataSource: computed(() => props.dataSource),
+  dataSource: filteredDataSource,
   rowKey: computed(() => props.rowKey as TableProps['rowKey']),
   rowSelection: computed(
     () => props.rowSelection as TableProps['rowSelection']
@@ -269,9 +478,12 @@ provideContext({
   bordered: computed(() => props.bordered),
   scroll: computed(() => props.scroll),
   getRowClassName: (record, index) => getRowClassName(record as T, index),
-  toggleColumn,
-  reorderColumns,
+  applyColumnSettings,
   applyColumnPreset,
+  applyFilters,
+  resetFilters,
+  updatePinnedFilterValue,
+  unpinFilterCondition,
   refresh: () => emits('refresh'),
 })
 </script>
@@ -284,6 +496,10 @@ provideContext({
 
   :deep(.ant-table-tbody > tr.table-plus-row-striped:hover > td) {
     background-color: rgb(var(--w-bg-hover));
+  }
+
+  :deep(.ant-table-pagination.ant-pagination) {
+    padding-inline: 14px;
   }
 }
 </style>

@@ -6,7 +6,7 @@
       :loading="loading"
       :row-key="rowKey"
       :row-selection="resolvedRowSelection"
-      :pagination="pagination"
+      :pagination="resolvedPagination"
       :size="size"
       :bordered="bordered"
       :scroll="scroll"
@@ -23,7 +23,12 @@
 </template>
 
 <script lang="ts" setup>
+import type { TablePaginationConfig, TableProps } from 'antdv-next'
 import { useContext } from '../../context'
+
+type TablePaginationPlacement = NonNullable<
+  TablePaginationConfig['placement']
+>[number]
 
 const {
   columns,
@@ -32,6 +37,8 @@ const {
   rowKey,
   rowSelection,
   selectionCol,
+  showPagination,
+  paginationPlacement,
   pagination,
   size,
   bordered,
@@ -42,4 +49,33 @@ const {
 const resolvedRowSelection = computed(() =>
   selectionCol.value ? rowSelection.value : undefined
 )
+
+const resolvedPagination = computed<TableProps['pagination']>(() => {
+  if (!showPagination.value) return false
+
+  const base =
+    pagination.value && typeof pagination.value === 'object'
+      ? pagination.value
+      : {}
+  const { position, placement, ...rest } = base
+  const existing = Array.isArray(placement)
+    ? placement
+    : Array.isArray(position)
+      ? position
+      : []
+  const topPlacement = existing.find((item) => item.includes('top'))
+  const nextPlacement: TablePaginationPlacement[] = topPlacement
+    ? [
+        topPlacement
+          .replace('Left', 'Start')
+          .replace('Right', 'End') as TablePaginationPlacement,
+        paginationPlacement.value,
+      ]
+    : [paginationPlacement.value]
+
+  return {
+    ...rest,
+    placement: nextPlacement,
+  }
+})
 </script>
