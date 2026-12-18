@@ -9,6 +9,7 @@ import type {
   TablePlusFilterLogic,
   TablePlusPaginationPlacement,
   TablePlusSize,
+  TablePlusToolbarItem,
 } from './types'
 
 type TablePlusRecord = Record<string, unknown>
@@ -35,34 +36,9 @@ export interface TablePlusContext {
   loading: ComputedRef<boolean>
 
   /**
-   * @desc 是否显示表格设置
+   * @desc 实际渲染的工具栏项列表（已按配置顺序与列过滤解析）
    */
-  showSetting: ComputedRef<boolean>
-
-  /**
-   * @desc 是否显示刷新
-   */
-  showRefresh: ComputedRef<boolean>
-
-  /**
-   * @desc 是否显示列设置
-   */
-  showColumnSetting: ComputedRef<boolean>
-
-  /**
-   * @desc 是否显示高级筛选
-   */
-  showFilter: ComputedRef<boolean>
-
-  /**
-   * @desc 是否显示导出
-   */
-  showExport: ComputedRef<boolean>
-
-  /**
-   * @desc 是否显示全屏
-   */
-  showFullscreen: ComputedRef<boolean>
+  toolbarItems: ComputedRef<TablePlusToolbarItem[]>
 
   /**
    * @desc 列设置项
@@ -209,6 +185,16 @@ export interface TablePlusContext {
    * @desc 取消钉选指定条件
    */
   unpinFilterCondition: (id: string) => void
+
+  /**
+   * @desc 是否处于全屏状态
+   */
+  isFullscreen: ComputedRef<boolean>
+
+  /**
+   * @desc 切换全屏状态
+   */
+  toggleFullscreen: () => void
 
   /**
    * @desc 触发刷新

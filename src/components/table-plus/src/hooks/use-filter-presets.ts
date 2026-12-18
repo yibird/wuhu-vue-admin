@@ -123,12 +123,27 @@ export function useFilterPresets(options: UseFilterPresetsOptions) {
     }
   }
 
+  function reorderPresets(names: string[]) {
+    const map = new Map(presets.value.map((preset) => [preset.name, preset]))
+    const next = names
+      .map((name) => map.get(name))
+      .filter((preset): preset is TablePlusFilterPreset => Boolean(preset))
+    for (const preset of presets.value) {
+      if (!next.some((item) => item.name === preset.name)) {
+        next.push(preset)
+      }
+    }
+    presets.value = next
+    persist()
+  }
+
   return {
     presets,
     activeName,
     activePreset,
     savePreset,
     removePreset,
+    reorderPresets,
     getPresetStorageKey,
     readPresets,
     writePresets,

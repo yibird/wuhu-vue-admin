@@ -9,110 +9,38 @@
     destroy-on-hidden
   >
     <template #title>
-      <div class="min-w-0 flex items-center justify-between gap-12 pr-36">
-        <div class="flex items-center gap-8">
-          <span class="text-md text-main font-600">预设配置</span>
-          <span
-            v-if="presets.length > 0"
-            class="rounded-4 bg-fill px-6 py-1 text-xs text-secondary font-400"
-          >
-            {{ presets.length }} 个预设
-          </span>
-        </div>
-        <a-button type="primary" @click="startCreate">
-          <template #icon>
-            <Icon name="i-lucide:plus" :size="15" />
-          </template>
-          添加预设
-        </a-button>
+      <div class="flex items-center gap-8">
+        <span class="text-md text-main font-600">预设配置</span>
+        <span
+          v-if="presets.length > 0"
+          class="rounded-4 bg-fill px-6 py-1 text-xs text-secondary font-400"
+        >
+          {{ presets.length }} 个预设
+        </span>
       </div>
     </template>
 
+    <div class="mb-12 flex items-center justify-end">
+      <a-button type="primary" @click="startCreate">
+        <template #icon>
+          <Icon name="i-lucide:plus" :size="15" />
+        </template>
+        添加预设
+      </a-button>
+    </div>
+
     <div
-      class="grid h-620 max-h-[82vh] grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-8 b-1-muted"
+      class="grid h-600 max-h-[78vh] grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-8 b-1-muted"
     >
-      <!-- 左侧：预设列表菜单 -->
-      <aside class="min-h-0 flex flex-col b-r-1-muted bg-secondary/35">
-        <div class="flex-none b-b-1-muted px-12 py-10 text-xs text-secondary">
-          预设列表
-        </div>
-        <div class="min-h-0 flex-1 overflow-y-auto p-6">
-          <ul
-            v-if="presets.length > 0 || isCreating"
-            class="m-0 flex list-none flex-col gap-4 p-0"
-          >
-            <li
-              v-if="isCreating"
-              class="preset-menu-item is-active"
-              role="button"
-              tabindex="0"
-            >
-              <span class="min-w-0 flex-1 truncate text-sm">
-                {{ name.trim() || '未命名预设' }}
-              </span>
-              <span
-                class="shrink-0 rounded-4 bg-primary/14 px-5 py-1 text-11px text-primary font-500"
-              >
-                新建
-              </span>
-            </li>
-
-            <li
-              v-for="item in presets"
-              :key="item.name"
-              class="preset-menu-item group"
-              :class="{
-                'is-active': !isCreating && selectedName === item.name,
-              }"
-              role="button"
-              tabindex="0"
-              @click="selectPreset(item.name)"
-              @keydown.enter="selectPreset(item.name)"
-            >
-              <span class="min-w-0 flex-1 truncate text-sm">
-                {{ item.name }}
-              </span>
-              <span
-                v-if="item.isDefault"
-                class="shrink-0 rounded-4 bg-primary/12 px-5 py-1 text-11px text-primary font-500"
-              >
-                默认
-              </span>
-              <span
-                v-if="item.isPublic"
-                class="shrink-0 rounded-4 bg-success/12 px-5 py-1 text-11px text-success font-500"
-              >
-                公开
-              </span>
-              <a-popconfirm
-                title="删除后不可恢复，确定删除该预设？"
-                ok-text="删除"
-                cancel-text="取消"
-                :z-index="1300"
-                @confirm="handleDelete(item.name)"
-              >
-                <button
-                  type="button"
-                  title="删除预设"
-                  aria-label="删除预设"
-                  class="preset-delete-btn"
-                  @click.stop
-                >
-                  <Icon name="i-lucide:trash-2" :size="14" />
-                </button>
-              </a-popconfirm>
-            </li>
-          </ul>
-
-          <div
-            v-else
-            class="h-full flex flex-col items-center justify-center gap-6 px-12 text-center text-xs text-muted"
-          >
-            <Icon name="i-lucide:bookmark" :size="20" class="opacity-60" />
-            <span>暂无预设</span>
-          </div>
-        </div>
-      </aside>
+      <PresetSidebar
+        :items="presets"
+        :selected-name="selectedName"
+        :is-creating="isCreating"
+        :draft-name="name"
+        @select="selectPreset"
+        @delete="handleDelete"
+        @reorder="emit('reorder', $event)"
+      />
 
       <!-- 右侧：当前选中预设的配置详情 -->
       <section class="min-h-0 flex flex-col bg-container">
@@ -193,6 +121,7 @@ import { useId } from 'vue'
 import { message } from 'antdv-next'
 import { Icon } from '@/components/icon'
 import ColumnPicker from '../column-picker.vue'
+import PresetSidebar from '../preset-sidebar.vue'
 import type {
   TablePlusColumnMeta,
   TablePlusColumnPreset,
@@ -233,6 +162,11 @@ const emit = defineEmits<{
    * @desc 删除指定名称的预设
    */
   remove: [name: string]
+
+  /**
+   * @desc 调整预设排序
+   */
+  reorder: [names: string[]]
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
@@ -273,6 +207,8 @@ function loadPresetForm(preset?: TablePlusColumnPreset) {
 }
 
 function selectPreset(presetName: string) {
+  if (!isCreating.value && selectedName.value === presetName) return
+
   const target = props.presets.find((item) => item.name === presetName)
   if (!target) return
 
@@ -356,72 +292,3 @@ function handleDelete(presetName: string) {
   }
 }
 </script>
-
-<style scoped lang="less">
-.preset-menu-item {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  min-height: 36px;
-  padding: 6px 8px 6px 10px;
-  color: rgb(var(--w-text-regular));
-  cursor: pointer;
-  user-select: none;
-  border-radius: 6px;
-  transition:
-    color 0.15s,
-    background-color 0.15s;
-
-  &:hover {
-    color: rgb(var(--w-text-main));
-    background-color: rgb(var(--w-bg-hover));
-  }
-
-  &.is-active {
-    font-weight: 500;
-    color: rgb(var(--w-color-primary));
-    background-color: rgb(var(--w-color-primary) / 10%);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px rgb(var(--w-color-primary) / 24%);
-  }
-}
-
-.preset-delete-btn {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  color: rgb(var(--w-text-secondary));
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: 4px;
-  opacity: 0;
-  transition:
-    opacity 0.15s,
-    color 0.15s,
-    background-color 0.15s;
-
-  .preset-menu-item:hover &,
-  .preset-menu-item.is-active &,
-  &:focus-visible {
-    opacity: 1;
-  }
-
-  &:hover {
-    color: rgb(var(--w-color-error));
-    background-color: rgb(var(--w-color-error) / 10%);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px rgb(var(--w-color-error) / 24%);
-  }
-}
-</style>

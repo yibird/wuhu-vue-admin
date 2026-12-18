@@ -68,6 +68,7 @@
       :current-logic="draftLogic"
       @save="onSavePreset"
       @remove="onRemovePreset"
+      @reorder="reorderPresets"
     />
   </div>
 </template>
@@ -122,10 +123,11 @@ const {
 const fieldKeys = computed(() => filterFields.value.map((field) => field.key))
 const validFieldKeys = computed(() => new Set(fieldKeys.value))
 
-const { presets, activeName, savePreset, removePreset } = useFilterPresets({
-  id,
-  fieldKeys,
-})
+const { presets, activeName, savePreset, removePreset, reorderPresets } =
+  useFilterPresets({
+    id,
+    fieldKeys,
+  })
 
 const draftConditions = ref<TablePlusFilterCondition[]>([])
 const draftLogic = shallowRef<TablePlusFilterLogic>('and')

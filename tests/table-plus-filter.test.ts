@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   MAX_FILTER_CONDITIONS,
   collectDistinctFilterOptions,
+  createNextFilterCondition,
   filterTableRows,
   getDefaultOperatorForType,
   getFilterOperatorLabel,
@@ -405,4 +406,28 @@ test('条件数量上限与清洗逻辑：去重字段、忽略未知列、截�
     sanitizeFilterConditions(manyConditions).length,
     MAX_FILTER_CONDITIONS
   )
+})
+
+test('createNextFilterCondition 自动选择首个未使用的字段并填充默认操作符', () => {
+  const fields = [...fieldMap.values()]
+
+  const first = createNextFilterCondition(fields, [
+    cond({ field: undefined, operator: undefined }),
+  ])
+  assert.equal(first.field, 'name')
+  assert.equal(first.operator, 'contains')
+
+  const next = createNextFilterCondition(fields, [
+    cond({ field: 'name' }),
+    cond({ field: 'progress' }),
+  ])
+  assert.equal(next.field, 'status')
+  assert.equal(next.operator, 'eq')
+
+  const exhausted = createNextFilterCondition(
+    fields,
+    fields.map((field, index) => cond({ id: `f-${index}`, field: field.key }))
+  )
+  assert.equal(exhausted.field, undefined)
+  assert.equal(exhausted.operator, undefined)
 })

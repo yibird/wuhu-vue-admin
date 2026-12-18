@@ -1,9 +1,13 @@
 export { default as TablePlus } from './src/index.vue'
 export type {
   TablePlusColumn,
+  TablePlusColumnFixed,
   TablePlusColumnMeta,
   TablePlusColumnSettingItem,
   TablePlusEmits,
+  TablePlusExportFormat,
+  TablePlusExportPreset,
+  TablePlusExportTemplate,
   TablePlusFilterCondition,
   TablePlusFilterFieldMeta,
   TablePlusFilterFieldType,
@@ -16,4 +20,7 @@ export type {
   TablePlusProps,
   TablePlusSize,
   TablePlusSlots,
+  TablePlusToolbar,
+  TablePlusToolbarConfig,
+  TablePlusToolbarItem,
 } from './src/types'

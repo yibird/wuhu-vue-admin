@@ -28,6 +28,31 @@ export interface TablePlusColumn<
 
 export type TablePlusSize = 'small' | 'medium' | 'middle' | 'large'
 
+export type TablePlusToolbarItem =
+  | 'setting'
+  | 'refresh'
+  | 'columnSetting'
+  | 'filter'
+  | 'export'
+  | 'fullscreen'
+
+export interface TablePlusToolbarConfig {
+  /**
+   * @desc 指定要显示的工具栏项（按传入顺序渲染）；与 excludes 同时传入时以 includes 为准
+   */
+  includes?: TablePlusToolbarItem[]
+
+  /**
+   * @desc 未设置 includes 时，从默认全部项中剔除的工具栏项
+   */
+  excludes?: TablePlusToolbarItem[]
+}
+
+export type TablePlusToolbar =
+  | boolean
+  | TablePlusToolbarItem[]
+  | TablePlusToolbarConfig
+
 export type TablePlusPaginationPlacement =
   | 'bottomStart'
   | 'bottomCenter'
@@ -174,11 +199,18 @@ export interface TablePlusColumnMeta {
   label: string
 }
 
+export type TablePlusColumnFixed = 'left' | 'right'
+
 export interface TablePlusColumnSettingItem extends TablePlusColumnMeta {
   /**
    * @desc 当前列是否显示
    */
   visible: boolean
+
+  /**
+   * @desc 列固定位置（未设置表示不固定）
+   */
+  fixed?: TablePlusColumnFixed
 }
 
 export interface TablePlusColumnPreset {
@@ -194,6 +226,52 @@ export interface TablePlusColumnPreset {
 
   /**
    * @desc 是否为默认预设,表格初始化时自动应用
+   * @default false
+   */
+  isDefault: boolean
+
+  /**
+   * @desc 是否公开，公开后其他成员可见并使用
+   * @default false
+   */
+  isPublic: boolean
+}
+
+export type TablePlusExportFormat = 'xlsx' | 'csv' | 'json'
+
+export type TablePlusExportTemplate = 'default' | 'current' | 'custom'
+
+export interface TablePlusExportPreset {
+  /**
+   * @desc 预设名称，同一表格内唯一
+   */
+  name: string
+
+  /**
+   * @desc 预设包含的导出列 key，顺序即导出列顺序
+   */
+  columns: string[]
+
+  /**
+   * @desc 导出文件格式
+   * @default 'xlsx'
+   */
+  format: TablePlusExportFormat
+
+  /**
+   * @desc 导出文件名
+   * @default '数据导出'
+   */
+  filename: string
+
+  /**
+   * @desc 导出模板
+   * @default 'default'
+   */
+  template: TablePlusExportTemplate
+
+  /**
+   * @desc 是否为默认预设，打开导出弹窗时自动应用
    * @default false
    */
   isDefault: boolean
@@ -289,46 +367,16 @@ export interface TablePlusProps<T extends Record<string, unknown>> {
   description?: string
 
   /**
-   * @desc 是否显示表格设置按钮
+   * @desc 工具栏展示配置，支持布尔开关、工具项数组或 { includes, excludes } 对象
    * @default true
    */
-  showSetting?: boolean
-
-  /**
-   * @desc 是否显示刷新按钮
-   * @default true
-   */
-  showRefresh?: boolean
-
-  /**
-   * @desc 是否显示列设置按钮
-   * @default true
-   */
-  showColumnSetting?: boolean
-
-  /**
-   * @desc 是否显示高级筛选按钮
-   * @default true
-   */
-  showFilter?: boolean
+  toolbar?: TablePlusToolbar
 
   /**
    * @desc 是否由组件内置执行前端筛选（服务端筛选时传 false 并监听 filterChange）
    * @default true
    */
   clientFilter?: boolean
-
-  /**
-   * @desc 是否显示导出按钮
-   * @default true
-   */
-  showExport?: boolean
-
-  /**
-   * @desc 是否显示全屏按钮
-   * @default true
-   */
-  showFullscreen?: boolean
 }
 
 export interface TablePlusEmits {

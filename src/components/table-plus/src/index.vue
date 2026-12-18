@@ -1,27 +1,38 @@
 <template>
-  <section
-    class="table-plus flex flex-col overflow-hidden rounded-8 b-1-muted bg-container"
-  >
-    <Header>
-      <template v-if="$slots.headerLeft" #headerLeft>
-        <slot name="headerLeft" />
-      </template>
-      <template v-if="$slots.headerRight" #headerRight>
-        <slot name="headerRight" />
-      </template>
-    </Header>
+  <div ref="slotRef" class="min-w-0" :style="placeholderStyle">
+    <Teleport to="body" :disabled="!isFullscreen">
+      <section
+        ref="tableRef"
+        tabindex="-1"
+        class="table-plus flex flex-col overflow-hidden bg-container"
+        :class="isFullscreen ? 'is-fullscreen' : 'rounded-8 b-1-muted'"
+        :style="transitionNameStyle"
+      >
+        <Header class="flex-none">
+          <template v-if="$slots.headerLeft" #headerLeft>
+            <slot name="headerLeft" />
+          </template>
+          <template v-if="$slots.headerRight" #headerRight>
+            <slot name="headerRight" />
+          </template>
+        </Header>
 
-    <FilterBar v-if="showFilter && pinnedFilterConditions.length > 0" />
+        <FilterBar
+          v-if="hasFilterToolbar && pinnedFilterConditions.length > 0"
+          class="flex-none"
+        />
 
-    <Content>
-      <template v-if="$slots.bodyCell" #bodyCell="slotProps">
-        <slot name="bodyCell" v-bind="slotProps" />
-      </template>
-      <template v-if="$slots.emptyText" #emptyText>
-        <slot name="emptyText" />
-      </template>
-    </Content>
-  </section>
+        <Content>
+          <template v-if="$slots.bodyCell" #bodyCell="slotProps">
+            <slot name="bodyCell" v-bind="slotProps" />
+          </template>
+          <template v-if="$slots.emptyText" #emptyText>
+            <slot name="emptyText" />
+          </template>
+        </Content>
+      </section>
+    </Teleport>
+  </div>
 </template>
 
 <script lang="ts" setup generic="T extends Record<string, unknown>">
@@ -35,8 +46,10 @@ import {
   sanitizeFilterConditions,
 } from './filter'
 import { useColumnPresets, useFilterPresets } from './hooks'
+import { resolveToolbarItems } from './toolbar'
 import type {
   TablePlusColumn,
+  TablePlusColumnFixed,
   TablePlusColumnSettingItem,
   TablePlusEmits,
   TablePlusFilterCondition,
@@ -46,6 +59,7 @@ import type {
   TablePlusProps,
   TablePlusSize,
   TablePlusSlots,
+  TablePlusToolbarItem,
 } from './types'
 import type { TableColumnsType, TableColumnType, TableProps } from 'antdv-next'
 
@@ -61,13 +75,8 @@ const props = withDefaults(defineProps<TablePlusProps<T>>(), {
   striped: false,
   indexCol: true,
   selectionCol: true,
-  showSetting: true,
-  showRefresh: true,
-  showColumnSetting: true,
-  showFilter: true,
+  toolbar: true,
   clientFilter: true,
-  showExport: true,
-  showFullscreen: true,
 })
 
 const emits = defineEmits<TablePlusEmits>()
@@ -75,6 +84,7 @@ defineSlots<TablePlusSlots<T>>()
 
 const hiddenKeys = ref<string[]>([])
 const columnOrder = ref<string[]>([])
+const columnFixed = ref<Record<string, TablePlusColumnFixed | undefined>>({})
 const currentSize = shallowRef<TablePlusSize>(props.size ?? 'middle')
 const currentStriped = shallowRef(props.striped)
 const currentIndexCol = shallowRef(props.indexCol)
@@ -85,6 +95,27 @@ const currentPaginationPlacement = shallowRef<TablePlusPaginationPlacement>(
 )
 const filterConditions = ref<TablePlusFilterCondition[]>([])
 const filterLogic = shallowRef<TablePlusFilterLogic>('and')
+
+const slotRef = useTemplateRef<HTMLElement>('slotRef')
+const tableRef = useTemplateRef<HTMLElement>('tableRef')
+const isFullscreen = shallowRef(false)
+const isFullscreenTransitioning = shallowRef(false)
+const placeholderHeight = shallowRef<number>()
+let fullscreenAnim: Animation | null = null
+let prevBodyOverflow = ''
+let isBodyScrollLocked = false
+
+const placeholderStyle = computed(() =>
+  placeholderHeight.value !== undefined
+    ? { minHeight: `${placeholderHeight.value}px` }
+    : undefined
+)
+
+const transitionNameStyle = computed(() =>
+  isFullscreenTransitioning.value
+    ? { viewTransitionName: 'table-plus-fullscreen' }
+    : undefined
+)
 
 const orderedColumns = computed(() => {
   const entries = props.columns.map((column, index) => ({
@@ -99,11 +130,12 @@ const orderedColumns = computed(() => {
     .filter((entry): entry is (typeof entries)[number] => Boolean(entry))
 })
 
-const columnSettingItems = computed(() =>
+const columnSettingItems = computed<TablePlusColumnSettingItem[]>(() =>
   orderedColumns.value.map((entry) => ({
     key: entry.key,
     label: entry.label,
     visible: !hiddenKeys.value.includes(entry.key),
+    fixed: columnFixed.value[entry.key],
   }))
 )
 
@@ -112,6 +144,7 @@ const defaultColumnItems = computed<TablePlusColumnSettingItem[]>(() =>
     key: getColumnKey(column, index),
     label: getColumnLabel(column, index),
     visible: column.show !== false,
+    fixed: normalizeColumnFixed(column.fixed),
   }))
 )
 
@@ -168,6 +201,15 @@ const filterFieldKeys = computed(() =>
   filterFields.value.map((field) => field.key)
 )
 
+const toolbarItems = computed<TablePlusToolbarItem[]>(() => {
+  const items = resolveToolbarItems(props.toolbar)
+  return filterFields.value.length > 0
+    ? items
+    : items.filter((item) => item !== 'filter')
+})
+
+const hasFilterToolbar = computed(() => toolbarItems.value.includes('filter'))
+
 const activeFilterCount = computed(
   () => filterConditions.value.filter(isEffectiveFilterCondition).length
 )
@@ -188,21 +230,38 @@ const filteredDataSource = computed<T[]>(() => {
   )
 })
 
-const visibleColumns = computed(() =>
-  orderedColumns.value
-    .filter((entry) => !hiddenKeys.value.includes(entry.key))
-    .map((entry) => entry.column)
-)
+const visibleColumns = computed(() => {
+  const leftFixed: TablePlusColumn<T>[] = []
+  const normal: TablePlusColumn<T>[] = []
+  const rightFixed: TablePlusColumn<T>[] = []
+
+  for (const entry of orderedColumns.value) {
+    if (hiddenKeys.value.includes(entry.key)) continue
+    const fixed = columnFixed.value[entry.key]
+    const resolved: TablePlusColumn<T> = { ...entry.column, fixed }
+    if (fixed === 'left') {
+      leftFixed.push(resolved)
+    } else if (fixed === 'right') {
+      rightFixed.push(resolved)
+    } else {
+      normal.push(resolved)
+    }
+  }
+
+  return [...leftFixed, ...normal, ...rightFixed]
+})
 
 const tableColumns = computed<TableColumnsType>(() => {
   const columns = visibleColumns.value as TableColumnsType
   if (!currentIndexCol.value) return columns
 
+  const hasLeftFixed = columns.some((column) => column.fixed === 'left')
   const indexColumn: TableColumnType = {
     key: '__index',
     title: '序号',
     width: 64,
     align: 'center',
+    fixed: hasLeftFixed ? 'left' : undefined,
     render: (_value, _record, index) => index + 1,
   }
 
@@ -235,10 +294,16 @@ watch(
     ]
 
     const hidden = hiddenKeys.value.filter((key) => keySet.has(key))
+    const nextFixed: Record<string, TablePlusColumnFixed | undefined> = {}
     columns.forEach((column, index) => {
-      if (column.show === false) hidden.push(getColumnKey(column, index))
+      const key = getColumnKey(column, index)
+      if (column.show === false) hidden.push(key)
+      nextFixed[key] = Object.hasOwn(columnFixed.value, key)
+        ? columnFixed.value[key]
+        : normalizeColumnFixed(column.fixed)
     })
     hiddenKeys.value = [...new Set(hidden)]
+    columnFixed.value = nextFixed
   },
   { immediate: true }
 )
@@ -309,6 +374,17 @@ function extractBottomPaginationPlacement(
 }
 
 /**
+ * 将列配置中的 fixed 属性归一化为 'left' | 'right' | undefined
+ */
+function normalizeColumnFixed(
+  fixed: TableColumnType['fixed']
+): TablePlusColumnFixed | undefined {
+  if (fixed === true || fixed === 'left' || fixed === 'start') return 'left'
+  if (fixed === 'right' || fixed === 'end') return 'right'
+  return undefined
+}
+
+/**
  * 列的稳定标识
  *
  * @param column 列配置
@@ -345,8 +421,18 @@ function applyColumnSettings(items: TablePlusColumnSettingItem[]) {
     .map((item) => item.key)
   if (nextHidden.length >= nextOrder.length) return
 
+  const nextFixed: Record<string, TablePlusColumnFixed | undefined> = {
+    ...columnFixed.value,
+  }
+  for (const item of items) {
+    if (known.has(item.key)) {
+      nextFixed[item.key] = item.fixed
+    }
+  }
+
   columnOrder.value = nextOrder
   hiddenKeys.value = nextHidden
+  columnFixed.value = nextFixed
 }
 
 function applyColumnPreset(keys: string[]) {
@@ -379,7 +465,7 @@ function applyDefaultPreset() {
  * 应用默认筛选预设
  */
 function applyDefaultFilterPreset() {
-  if (!props.showFilter || filterFieldKeys.value.length === 0) return
+  if (!hasFilterToolbar.value || filterFieldKeys.value.length === 0) return
 
   const preset = readFilterPresets(
     getFilterPresetStorageKey(props.id, filterFieldKeys.value)
@@ -443,17 +529,233 @@ function getRowClassName(_record: T, index: number) {
   return currentStriped.value && index % 2 === 1 ? 'table-plus-row-striped' : ''
 }
 
+function setBodyScrollLocked(locked: boolean) {
+  if (typeof document === 'undefined') return
+  if (locked && !isBodyScrollLocked) {
+    prevBodyOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    isBodyScrollLocked = true
+  } else if (!locked && isBodyScrollLocked) {
+    document.body.style.overflow = prevBodyOverflow
+    isBodyScrollLocked = false
+  }
+}
+
+function focusFullscreenTarget() {
+  const trigger = tableRef.value?.querySelector<HTMLButtonElement>(
+    '[data-table-plus-fullscreen-btn]'
+  )
+  ;(trigger ?? tableRef.value)?.focus({ preventScroll: true })
+}
+
+function cancelFullscreenAnimation() {
+  if (fullscreenAnim) {
+    fullscreenAnim.cancel()
+    fullscreenAnim = null
+  }
+}
+
+async function runFallbackFlipTransition(next: boolean) {
+  const el = tableRef.value
+  const fromRect = el?.getBoundingClientRect()
+
+  if (next) {
+    if (fromRect && fromRect.height > 0) {
+      placeholderHeight.value = fromRect.height
+    }
+    isFullscreen.value = true
+    setBodyScrollLocked(true)
+    await nextTick()
+
+    const targetEl = tableRef.value
+    if (
+      !targetEl ||
+      !fromRect ||
+      fromRect.width <= 0 ||
+      fromRect.height <= 0 ||
+      typeof targetEl.animate !== 'function'
+    ) {
+      focusFullscreenTarget()
+      return
+    }
+
+    const scaleX = fromRect.width / window.innerWidth
+    const scaleY = fromRect.height / window.innerHeight
+    const anim = targetEl.animate(
+      [
+        {
+          transformOrigin: 'top left',
+          transform: `translate(${fromRect.left}px, ${fromRect.top}px) scale(${scaleX}, ${scaleY})`,
+          opacity: 0.9,
+        },
+        {
+          transformOrigin: 'top left',
+          transform: 'translate(0, 0) scale(1, 1)',
+          opacity: 1,
+        },
+      ],
+      {
+        duration: 280,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      }
+    )
+    fullscreenAnim = anim
+    try {
+      await anim.finished
+    } catch {
+      // 快速打断时忽略 AbortError
+    } finally {
+      if (fullscreenAnim === anim) fullscreenAnim = null
+      focusFullscreenTarget()
+    }
+    return
+  }
+
+  const toRect = slotRef.value?.getBoundingClientRect()
+  if (
+    !el ||
+    !toRect ||
+    toRect.width <= 0 ||
+    toRect.height <= 0 ||
+    typeof el.animate !== 'function'
+  ) {
+    isFullscreen.value = false
+    placeholderHeight.value = undefined
+    setBodyScrollLocked(false)
+    await nextTick()
+    focusFullscreenTarget()
+    return
+  }
+
+  const scaleX = toRect.width / window.innerWidth
+  const scaleY = toRect.height / window.innerHeight
+  const anim = el.animate(
+    [
+      {
+        transformOrigin: 'top left',
+        transform: 'translate(0, 0) scale(1, 1)',
+        opacity: 1,
+      },
+      {
+        transformOrigin: 'top left',
+        transform: `translate(${toRect.left}px, ${toRect.top}px) scale(${scaleX}, ${scaleY})`,
+        opacity: 0.9,
+      },
+    ],
+    {
+      duration: 240,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'forwards',
+    }
+  )
+  fullscreenAnim = anim
+  try {
+    await anim.finished
+  } catch {
+    return
+  } finally {
+    if (fullscreenAnim === anim) fullscreenAnim = null
+  }
+
+  isFullscreen.value = false
+  placeholderHeight.value = undefined
+  setBodyScrollLocked(false)
+  anim.cancel()
+  await nextTick()
+  focusFullscreenTarget()
+}
+
+async function toggleFullscreen() {
+  if (isFullscreenTransitioning.value) return
+
+  const next = !isFullscreen.value
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  cancelFullscreenAnimation()
+
+  if (prefersReducedMotion) {
+    if (next) {
+      const rect = tableRef.value?.getBoundingClientRect()
+      if (rect && rect.height > 0) placeholderHeight.value = rect.height
+    }
+    isFullscreen.value = next
+    setBodyScrollLocked(next)
+    if (!next) placeholderHeight.value = undefined
+    await nextTick()
+    focusFullscreenTarget()
+    return
+  }
+
+  if (typeof document !== 'undefined' && 'startViewTransition' in document) {
+    if (next) {
+      const rect = tableRef.value?.getBoundingClientRect()
+      if (rect && rect.height > 0) placeholderHeight.value = rect.height
+    }
+
+    isFullscreenTransitioning.value = true
+    await nextTick()
+
+    try {
+      const transition = document.startViewTransition(async () => {
+        isFullscreen.value = next
+        setBodyScrollLocked(next)
+        if (!next) placeholderHeight.value = undefined
+        await nextTick()
+      })
+      await transition.finished
+    } catch {
+      isFullscreen.value = next
+      setBodyScrollLocked(next)
+      if (!next) placeholderHeight.value = undefined
+    } finally {
+      isFullscreenTransitioning.value = false
+      focusFullscreenTarget()
+    }
+    return
+  }
+
+  isFullscreenTransitioning.value = true
+  try {
+    await runFallbackFlipTransition(next)
+  } finally {
+    isFullscreenTransitioning.value = false
+  }
+}
+
+function handleFullscreenKeydown(event: KeyboardEvent) {
+  if (
+    event.key !== 'Escape' ||
+    !isFullscreen.value ||
+    isFullscreenTransitioning.value
+  ) {
+    return
+  }
+  const hasOpenModal = Boolean(
+    document.querySelector('.ant-modal-wrap:not([style*="display: none"])')
+  )
+  if (hasOpenModal) return
+
+  void toggleFullscreen()
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleFullscreenKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleFullscreenKeydown)
+  cancelFullscreenAnimation()
+  setBodyScrollLocked(false)
+})
+
 provideContext({
   id: computed(() => props.id),
   title: computed(() => props.title),
   description: computed(() => props.description),
   loading: computed(() => props.loading),
-  showSetting: computed(() => props.showSetting),
-  showRefresh: computed(() => props.showRefresh),
-  showColumnSetting: computed(() => props.showColumnSetting),
-  showFilter: computed(() => props.showFilter && filterFields.value.length > 0),
-  showExport: computed(() => props.showExport),
-  showFullscreen: computed(() => props.showFullscreen),
+  toolbarItems,
   columnItems: columnSettingItems,
   defaultColumnItems,
   columnMetas,
@@ -484,12 +786,27 @@ provideContext({
   resetFilters,
   updatePinnedFilterValue,
   unpinFilterCondition,
+  isFullscreen: computed(() => isFullscreen.value),
+  toggleFullscreen,
   refresh: () => emits('refresh'),
 })
 </script>
 
 <style lang="less" scoped>
 .table-plus {
+  &.is-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1005;
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  &:focus {
+    outline: none;
+  }
+
   :deep(.ant-table-tbody > tr.table-plus-row-striped > td) {
     background-color: rgb(var(--w-bg-secondary));
   }
@@ -500,6 +817,33 @@ provideContext({
 
   :deep(.ant-table-pagination.ant-pagination) {
     padding-inline: 14px;
+  }
+}
+</style>
+
+<style lang="less">
+::view-transition-group(table-plus-fullscreen) {
+  z-index: 2;
+  overflow: hidden;
+  background-color: rgb(var(--w-bg-container));
+  box-shadow: 0 24px 64px rgb(15 23 42 / 22%);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+::view-transition-old(table-plus-fullscreen),
+::view-transition-new(table-plus-fullscreen) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 </style>

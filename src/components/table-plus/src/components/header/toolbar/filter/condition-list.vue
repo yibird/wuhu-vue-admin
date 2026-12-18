@@ -114,6 +114,7 @@ import { Icon } from '@/components/icon'
 import {
   FILTER_OPERATORS_BY_TYPE,
   createEmptyFilterCondition,
+  createNextFilterCondition,
   getDefaultOperatorForType,
   getMaxFilterConditionCount,
   isMultiValueFilterOperator,
@@ -302,7 +303,10 @@ function togglePin(id: string) {
 
 function addCondition() {
   if (!canAddCondition.value) return
-  conditions.value = [...conditions.value, createEmptyFilterCondition()]
+  conditions.value = [
+    ...conditions.value,
+    createNextFilterCondition(props.fields, conditions.value),
+  ]
   emit('mutate')
 }
 

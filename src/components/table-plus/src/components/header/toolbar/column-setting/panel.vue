@@ -25,12 +25,13 @@
     <ColumnList
       :items="draftItems"
       @toggle="toggleDraftColumn"
+      @toggle-fixed="toggleDraftFixed"
       @reorder="reorderDraftColumns"
     />
 
     <footer class="flex items-center justify-end gap-8 b-t-1-muted px-12 py-10">
       <a-button size="small" @click="handleReset">重置</a-button>
-      <a-button size="small" type="primary" @click="handleSave">保存</a-button>
+      <a-button size="small" type="primary" @click="handleSave">确认</a-button>
     </footer>
 
     <Preset
@@ -40,6 +41,7 @@
       :active-name="draftPresetName"
       @save="onSavePreset"
       @remove="onRemovePreset"
+      @reorder="reorderPresets"
     />
   </div>
 </template>
@@ -51,7 +53,10 @@ import { useContext } from '@/components/table-plus/src/context'
 import { useColumnPresets } from '@/components/table-plus/src/hooks/use-column-presets'
 import ColumnList from './column-list.vue'
 import Preset from './preset.vue'
-import type { TablePlusColumnSettingItem } from '@/components/table-plus/src/types'
+import type {
+  TablePlusColumnFixed,
+  TablePlusColumnSettingItem,
+} from '@/components/table-plus/src/types'
 
 const props = defineProps<{
   /**
@@ -75,10 +80,11 @@ const {
   applyColumnSettings,
 } = useContext()
 
-const { presets, activeName, savePreset, removePreset } = useColumnPresets({
-  id,
-  columnKeys: computed(() => columnItems.value.map((item) => item.key)),
-})
+const { presets, activeName, savePreset, removePreset, reorderPresets } =
+  useColumnPresets({
+    id,
+    columnKeys: computed(() => columnItems.value.map((item) => item.key)),
+  })
 
 const draftItems = ref<TablePlusColumnSettingItem[]>([])
 const draftPresetName = shallowRef<string>()
@@ -165,6 +171,15 @@ function toggleDraftColumn(key: string) {
 
   draftItems.value = draftItems.value.map((item) =>
     item.key === key ? { ...item, visible: !item.visible } : item
+  )
+  draftPresetName.value = undefined
+}
+
+function toggleDraftFixed(key: string, side: TablePlusColumnFixed) {
+  draftItems.value = draftItems.value.map((item) =>
+    item.key === key
+      ? { ...item, fixed: item.fixed === side ? undefined : side }
+      : item
   )
   draftPresetName.value = undefined
 }

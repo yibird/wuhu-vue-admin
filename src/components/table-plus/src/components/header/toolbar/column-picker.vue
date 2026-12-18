@@ -4,8 +4,16 @@
     :class="fillHeight ? 'min-h-0 flex-1' : 'h-380'"
   >
     <div class="min-h-0 flex flex-col gap-8 rounded-6 b-1-muted p-12">
-      <div class="flex items-center justify-between text-secondary">
-        全部列({{ leftColumns.length }})
+      <div class="min-h-22 flex items-center justify-between text-secondary">
+        <span>全部列({{ leftColumns.length }})</span>
+        <a-checkbox
+          :checked="isAllLeftSelected"
+          :indeterminate="isLeftIndeterminate"
+          :disabled="leftColumns.length === 0"
+          @change="toggleSelectAll"
+        >
+          <span class="text-xs text-secondary">全选</span>
+        </a-checkbox>
       </div>
       <a-input v-model:value="keyword" allow-clear placeholder="搜索列名">
         <template #prefix>
@@ -32,8 +40,17 @@
     </div>
 
     <div class="min-h-0 flex flex-col gap-8 rounded-6 b-1-muted p-12">
-      <div class="flex items-center justify-between text-secondary">
-        已选列({{ selectedColumns.length }})
+      <div class="min-h-22 flex items-center justify-between text-secondary">
+        <span>已选列({{ selectedColumns.length }})</span>
+        <a-button
+          type="link"
+          size="small"
+          class="h-auto px-0 text-xs"
+          :disabled="rightColumns.length === 0"
+          @click="clearSelected"
+        >
+          清空
+        </a-button>
       </div>
       <a-input v-model:value="rightKeyword" allow-clear placeholder="搜索列名">
         <template #prefix>
@@ -133,6 +150,24 @@ const leftColumns = computed(() => {
   )
 })
 
+const leftSelectedCount = computed(
+  () =>
+    leftColumns.value.filter((column) => selectedSet.value.has(column.key))
+      .length
+)
+
+const isAllLeftSelected = computed(
+  () =>
+    leftColumns.value.length > 0 &&
+    leftSelectedCount.value === leftColumns.value.length
+)
+
+const isLeftIndeterminate = computed(
+  () =>
+    leftSelectedCount.value > 0 &&
+    leftSelectedCount.value < leftColumns.value.length
+)
+
 const selectedColumns = computed(() => {
   const map = new Map(props.columns.map((column) => [column.key, column]))
 
@@ -166,6 +201,33 @@ function toggleColumn(key: string) {
   selected.value = selectedSet.value.has(key)
     ? selected.value.filter((item) => item !== key)
     : [...selected.value, key]
+}
+
+function toggleSelectAll() {
+  if (leftColumns.value.length === 0) return
+
+  if (isAllLeftSelected.value) {
+    const removeSet = new Set(leftColumns.value.map((column) => column.key))
+    selected.value = selected.value.filter((key) => !removeSet.has(key))
+    return
+  }
+
+  const missing = leftColumns.value
+    .map((column) => column.key)
+    .filter((key) => !selectedSet.value.has(key))
+  selected.value = [...selected.value, ...missing]
+}
+
+function clearSelected() {
+  if (rightColumns.value.length === 0) return
+
+  if (!rightKeyword.value.trim()) {
+    selected.value = []
+    return
+  }
+
+  const removeSet = new Set(rightColumns.value.map((column) => column.key))
+  selected.value = selected.value.filter((key) => !removeSet.has(key))
 }
 
 function removeColumn(key: string) {

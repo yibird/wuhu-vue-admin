@@ -98,6 +98,28 @@ export function createEmptyFilterCondition(): TablePlusFilterCondition {
 }
 
 /**
+ * 为首个尚未使用的字段创建默认筛选条件（若无可用字段则返回空白条件）
+ */
+export function createNextFilterCondition(
+  fields: readonly TablePlusFilterFieldMeta[],
+  existingConditions: readonly TablePlusFilterCondition[]
+): TablePlusFilterCondition {
+  const usedFields = new Set(
+    existingConditions
+      .map((item) => item.field)
+      .filter((field): field is string => Boolean(field))
+  )
+  const nextField = fields.find((field) => !usedFields.has(field.key))
+  if (!nextField) return createEmptyFilterCondition()
+
+  return {
+    ...createEmptyFilterCondition(),
+    field: nextField.key,
+    operator: getDefaultOperatorForType(nextField.type),
+  }
+}
+
+/**
  * 克隆单条筛选条件（深拷贝数组值）
  */
 export function cloneFilterCondition(

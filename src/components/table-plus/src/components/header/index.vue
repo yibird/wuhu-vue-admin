@@ -22,16 +22,7 @@ import Title from './title.vue'
 import Toolbar from './toolbar/index.vue'
 import { useContext } from '../../context'
 
-const {
-  title,
-  description,
-  showSetting,
-  showRefresh,
-  showColumnSetting,
-  showFilter,
-  showExport,
-  showFullscreen,
-} = useContext()
+const { title, description, toolbarItems } = useContext()
 
 const slots = useSlots()
 
@@ -39,12 +30,7 @@ const hasHeader = computed(() =>
   Boolean(
     title.value ||
     description.value ||
-    showSetting.value ||
-    showRefresh.value ||
-    showColumnSetting.value ||
-    showFilter.value ||
-    showExport.value ||
-    showFullscreen.value ||
+    toolbarItems.value.length > 0 ||
     slots.headerLeft ||
     slots.headerRight
   )
