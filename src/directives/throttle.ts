@@ -1,4 +1,4 @@
-import { throttle as createThrottled } from 'es-toolkit'
+import { throttle as createThrottled } from 'es-toolkit/function/throttle'
 import type { Directive } from 'vue'
 
 type EventCallback = (event: Event) => unknown

@@ -1,4 +1,4 @@
-import { partition } from 'es-toolkit'
+import { partition } from 'es-toolkit/array/partition'
 import { getComponentName } from '@/router/utils/route'
 import type { IMenu, TabOption } from '#/config'
 import type { LocationQueryRaw } from 'vue-router'

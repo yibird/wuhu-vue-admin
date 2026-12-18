@@ -247,7 +247,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { message } from 'antdv-next'
-import { cloneDeep } from 'es-toolkit'
+import { cloneDeep } from 'es-toolkit/object/cloneDeep'
 import { Icon } from '@/components/icon'
 import { formatSerialNumberPreview } from '@/components/approval-designer'
 import type {

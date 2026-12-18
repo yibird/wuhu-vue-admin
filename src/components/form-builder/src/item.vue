@@ -17,7 +17,7 @@
 </template>
 
 <script lang="ts" setup>
-import { omit } from 'es-toolkit/compat'
+import omit from 'es-toolkit/compat/omit'
 import { getFormBuilderControl } from './registry'
 import type { FormBuilderItem } from './types'
 

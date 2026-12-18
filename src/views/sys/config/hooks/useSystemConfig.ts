@@ -1,5 +1,5 @@
 import { message, Modal } from 'antdv-next'
-import { cloneDeep } from 'es-toolkit'
+import { cloneDeep } from 'es-toolkit/object/cloneDeep'
 
 const savedConfigs = new Map<string, object>()
 

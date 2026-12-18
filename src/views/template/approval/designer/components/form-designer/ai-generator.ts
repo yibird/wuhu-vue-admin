@@ -1,4 +1,4 @@
-import { cloneDeep } from 'es-toolkit'
+import { cloneDeep } from 'es-toolkit/object/cloneDeep'
 import { resolveLlmConfig, streamChatCompletion } from '@/apis/ai'
 import type {
   ApprovalFormFieldType,

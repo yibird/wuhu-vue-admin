@@ -194,7 +194,7 @@
 <script setup lang="ts">
 import { message } from 'antdv-next'
 import dayjs from 'dayjs'
-import { cloneDeep } from 'es-toolkit'
+import { cloneDeep } from 'es-toolkit/object/cloneDeep'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@/components/icon'

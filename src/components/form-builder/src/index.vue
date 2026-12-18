@@ -33,7 +33,10 @@
 </template>
 
 <script setup lang="ts" generic="Values extends Record<string, any>">
-import { get, omit, set, cloneDeep } from 'es-toolkit/compat'
+import cloneDeep from 'es-toolkit/compat/cloneDeep'
+import get from 'es-toolkit/compat/get'
+import omit from 'es-toolkit/compat/omit'
+import set from 'es-toolkit/compat/set'
 import FormItem from './item.vue'
 import type {
   FormBuilderComponent,

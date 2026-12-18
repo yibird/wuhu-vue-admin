@@ -8,6 +8,8 @@
     "source.fixAll.oxc": "explicit"
   },
   "json.format.enable": true,
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
   "typescript.format.enable": true,
   "javascript.format.enable": true,
   "[javascript]": {

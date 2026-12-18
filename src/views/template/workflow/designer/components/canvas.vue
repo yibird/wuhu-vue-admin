@@ -18,7 +18,7 @@
       @toggle-source="$emit('toggle-source')"
     />
 
-    <VueFlow
+    <WorkflowVueFlow
       v-if="activeTab === 'design'"
       :id="WORKFLOW_FLOW_ID"
       v-model:nodes="nodes"
@@ -95,7 +95,7 @@
       <template #edge-custom="edgeProps">
         <CustomEdge v-bind="edgeProps" />
       </template>
-    </VueFlow>
+    </WorkflowVueFlow>
 
     <div
       v-else-if="activeTab === 'test'"
@@ -289,7 +289,7 @@
 </template>
 
 <script setup lang="ts">
-import type { CSSProperties } from 'vue'
+import type { CSSProperties, DefineSetupFnComponent, SlotsType } from 'vue'
 import { useTheme } from '@/theme'
 import { THEME_MODE } from '@/constants'
 import {
@@ -309,6 +309,9 @@ import {
   type IsValidConnection,
   type NodeDragEvent,
   type NodeMouseEvent,
+  type VueFlowEmits,
+  type VueFlowProps,
+  type VueFlowSlots,
 } from '@xyflow/vue'
 import '@xyflow/vue/style.css'
 import CanvasHeader from './canvas-header.vue'
@@ -335,6 +338,36 @@ const { fitView, zoomIn, zoomOut, zoomTo, viewport } = useVueFlow<
   WorkflowNode,
   WorkflowEdge
 >()
+
+type WorkflowVueFlowRawEmits = VueFlowEmits<WorkflowNode, WorkflowEdge>
+type WorkflowVueFlowEmits = {
+  'update:nodes': [nodes: WorkflowNode[]]
+  'update:edges': [edges: WorkflowEdge[]]
+} & Pick<
+  WorkflowVueFlowRawEmits,
+  | 'connect'
+  | 'edgeContextMenu'
+  | 'init'
+  | 'nodeClick'
+  | 'nodeContextMenu'
+  | 'nodeDragStart'
+  | 'nodeDragStop'
+  | 'paneClick'
+  | 'paneContextMenu'
+>
+
+/**
+ * 规避 @xyflow/vue 52 个 emit 函数重载交叉类型在 Volar 模板检查中触发 TS2589，
+ * 直接基于官方导出的 Props / Emits / Slots 保留完整类型约束。
+ */
+const WorkflowVueFlow = VueFlow as unknown as DefineSetupFnComponent<
+  VueFlowProps<WorkflowNode, WorkflowEdge> & {
+    nodes?: WorkflowNode[]
+    edges?: WorkflowEdge[]
+  },
+  WorkflowVueFlowEmits,
+  SlotsType<VueFlowSlots<WorkflowNode, WorkflowEdge>>
+>
 
 const props = defineProps<{
   aiPanelOpen: boolean

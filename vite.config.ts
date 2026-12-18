@@ -1,26 +1,27 @@
-import { defineConfig, loadEnv, type ConfigEnv } from 'vite'
 import { resolve } from 'node:path'
-import {
-  createPlugin,
-  createResolve,
-  createServer,
-  createOptimizeDeps,
-  createBuild,
-  createCss,
-  lint,
-  fmt,
-} from './build/index.ts'
+import { defineConfig, loadEnv, type ConfigEnv } from 'vite'
+import { lazyPlugins } from 'vite-plus'
+import { createBuild } from './build/build.ts'
+import { createCss } from './build/css.ts'
+import { fmt } from './build/fmt.ts'
+import { lint } from './build/lint.ts'
+import { createOptimizeDeps } from './build/optimize-deps.ts'
+import { createResolve } from './build/resolve.ts'
+import { run } from './build/run.ts'
+import { createServer } from './build/server.ts'
 
-export default defineConfig(async ({ command, mode }: ConfigEnv) => {
+export default defineConfig(({ command, mode }: ConfigEnv) => {
   const envDir = resolve(process.cwd(), 'env')
   const env = loadEnv(mode, envDir, '')
-  const plugins = await createPlugin({ command, mode, env })
 
   return {
     envDir,
     resolve: createResolve(),
     server: createServer(env),
-    plugins,
+    plugins: lazyPlugins(async () => {
+      const { createPlugin } = await import('./build/plugins/index.ts')
+      return createPlugin({ command, mode, env })
+    }),
     optimizeDeps: createOptimizeDeps(),
     build: createBuild(command),
     devtools: { enabled: false },
@@ -30,5 +31,6 @@ export default defineConfig(async ({ command, mode }: ConfigEnv) => {
     css: createCss(),
     lint,
     fmt,
+    run,
   }
 })

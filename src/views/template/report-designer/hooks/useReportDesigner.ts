@@ -1,4 +1,4 @@
-import { debounce } from 'es-toolkit'
+import { debounce } from 'es-toolkit/function/debounce'
 import { message } from 'antdv-next'
 import type { IWorkbookData } from '@univerjs/core'
 import { THEME_MODE } from '@/constants'
