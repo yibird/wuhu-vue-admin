@@ -1,150 +1,132 @@
 <template>
-  <Teleport to="body">
-    <Transition name="fade" appear @after-leave="restoreFocus">
+  <CommandMenu
+    v-model:open="open"
+    :items="commandItems"
+    :filter="filterMenuItem"
+    :width="560"
+    :max-height="360"
+    :z-index="'var(--w-global-search-z-index)'"
+    placeholder="请输入搜索内容"
+    aria-label="全局搜索"
+    data-testid="search-modal"
+    @search="handleSearch"
+    @select="handleSelect"
+    @close="handleClose"
+  >
+    <template #item="{ item, active }">
       <div
-        v-show="open"
-        data-testid="search-modal"
-        class="fixed inset-0 z-[var(--w-global-search-z-index)] full bg-black/40 backdrop-blur-3"
-        role="dialog"
-        aria-label="全局搜索"
-        aria-modal="true"
-        @click.self="onClickOut"
-        @mousedown="onMousedown"
-        @mouseup="onMouseUp"
+        data-testid="search-modal-item"
+        class="min-w-0 flex flex-1 items-center gap-10"
+        :title="
+          item.description ? `${item.label} · ${item.description}` : item.label
+        "
       >
-        <div
-          ref="containerRef"
-          class="absolute left-1/2 top-80 w-560 max-w-[calc(100vw-24px)] -translate-x-1/2 sm:top-112"
-          @click.stop
+        <span
+          class="size-32 flex shrink-0 items-center justify-center rounded-6 transition-colors duration-200"
+          :class="active ? 'bg-primary text-white' : 'bg-muted text-secondary'"
         >
-          <Transition name="fade-zoom" appear>
-            <div
-              v-show="open"
-              class="w-full origin-top translate-y-0 scale-100 transform-gpu overflow-hidden rounded-8 b-1-secondary bg-overlay shadow-2xl shadow-ink/28 will-change-[transform,opacity]"
+          <Icon
+            :name="menuMap.get(String(item.key))?.icon || 'i-lucide:search'"
+            :size="18"
+          />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-sm font-500 leading-18px">
+            <span
+              v-for="(segment, segmentIndex) in highlight(
+                item.label,
+                searchQuery
+              )"
+              :key="`${segment.text}-${segmentIndex}`"
+              :class="{
+                'rounded-2 bg-primary px-2 font-600 text-white':
+                  segment.matched,
+              }"
             >
-              <Search ref="searchRef" v-model.lazy="searchValue" />
-              <List
-                :items="searchableMenus"
-                :searchValue="searchValue"
-                @select="onSelect"
-              />
-              <div
-                class="flex items-center justify-end gap-6 b-t-1-regular px-14 py-8 text-xs text-muted"
-              >
-                <span>按</span>
-                <kbd
-                  class="rounded-4 b-1-secondary bg-secondary px-6 py-2 font-500 text-main leading-16px"
-                >
-                  Esc
-                </kbd>
-                <span>关闭</span>
-              </div>
-            </div>
-          </Transition>
-        </div>
+              {{ segment.text }}
+            </span>
+          </span>
+          <span
+            v-if="item.description"
+            class="mt-3 block truncate text-xs text-muted leading-14px"
+          >
+            {{ item.description }}
+          </span>
+        </span>
       </div>
-    </Transition>
-  </Teleport>
+    </template>
+
+    <template #empty>
+      <div class="flex flex-col items-center justify-center py-24 text-center">
+        <div
+          class="size-44 flex items-center justify-center rounded-full bg-muted text-muted"
+        >
+          <Icon name="i-lucide:search-x" :size="20" />
+        </div>
+        <div class="mt-12 text-sm text-main font-500">没有找到匹配菜单</div>
+        <div class="mt-5 text-xs text-muted">尝试缩短关键词或更换搜索内容</div>
+      </div>
+    </template>
+  </CommandMenu>
 </template>
+
 <script lang="ts" setup>
-import { useEventListener } from '@vueuse/core'
-import { Search, List } from './components'
-import { loadPinyinMatch } from '@/utils'
-import { useTabs } from '@/hooks'
+import { CommandMenu, type CommandMenuItem } from '@wuhu-vue-ui/command-menu'
+import { usePinyinSearch, useTabs } from '@/hooks'
 import { isSearchableMenu } from '@/router/utils'
 import { usePermissionStore } from '@/store'
 import type { SearchModalEmits } from '../types'
-import type { IMenu } from '#/config'
 
-const open = defineModel('open', { default: false })
+const open = defineModel<boolean>('open', { default: false })
 const emits = defineEmits<SearchModalEmits>()
 
-const containerRef = ref<HTMLDivElement>()
-const searchRef = ref<InstanceType<typeof Search> | null>(null)
-const searchValue = ref('')
-const isMouseDownInside = ref(false)
-const previouslyFocusedElement = shallowRef<HTMLElement | null>(null)
+const searchQuery = shallowRef('')
 const { flatMenus } = usePermissionStore()
 const { openTab } = useTabs()
+const { preload, matchText, highlight } = usePinyinSearch({ preload: true })
+
 const searchableMenus = computed(() => flatMenus.value.filter(isSearchableMenu))
+const menuMap = computed(
+  () => new Map(searchableMenus.value.map((menu) => [menu.id, menu]))
+)
 
-const close = () => {
-  if (!open.value) return
-  open.value = false
-  emits('close')
-}
+const commandItems = computed<CommandMenuItem[]>(() =>
+  searchableMenus.value.map((menu) => ({
+    key: menu.id,
+    label: menu.title,
+    description: menu.path,
+    keywords: menu.path ? [menu.path] : undefined,
+  }))
+)
 
-// 打开即预热拼音匹配,避免首个关键词漏掉拼音命中
-// 组件在首次打开时才挂载,immediate 才能覆盖"挂载时已经打开"这一次
 watch(
   open,
   (value) => {
-    if (value) void loadPinyinMatch()
+    if (value) void preload()
+    else searchQuery.value = ''
   },
   { immediate: true }
 )
 
-function handleWindowKeydown(event: KeyboardEvent) {
-  if (!open.value || event.key !== 'Escape') return
-
-  event.preventDefault()
-  event.stopPropagation()
-  close()
+function filterMenuItem(item: CommandMenuItem, query: string) {
+  return Boolean(
+    matchText(item.label, query) ||
+    (item.description && matchText(item.description, query))
+  )
 }
 
-useEventListener(window, 'keydown', handleWindowKeydown, { capture: true })
-
-const onMousedown = (e: MouseEvent) => {
-  const target = e.target as HTMLElement
-  const container = containerRef.value
-  isMouseDownInside.value = container?.contains(target) || false
+function handleSearch(value: string) {
+  searchQuery.value = value
 }
 
-const onMouseUp = () => {
-  setTimeout(() => {
-    isMouseDownInside.value = false
-  }, 0)
+function handleSelect(item: CommandMenuItem) {
+  const menu = menuMap.value.get(String(item.key))
+  if (!menu) return
+  openTab(menu.id)
 }
 
-const onClickOut = (e: MouseEvent) => {
-  const targetEl = e.target as HTMLElement
-  const containerEl = containerRef.value
-
-  if (
-    containerEl &&
-    !containerEl.contains(targetEl) &&
-    !isMouseDownInside.value
-  ) {
-    close()
-  }
+function handleClose() {
+  searchQuery.value = ''
+  emits('close')
 }
-
-const onSelect = ({ item }: { item: IMenu; index: number }) => {
-  openTab(item.id)
-  close()
-}
-
-const restoreFocus = () => {
-  const element = previouslyFocusedElement.value
-  previouslyFocusedElement.value = null
-  if (element?.isConnected) element.focus({ preventScroll: true })
-}
-
-watch(
-  open,
-  async (value) => {
-    if (!value) {
-      searchValue.value = ''
-      return
-    }
-
-    previouslyFocusedElement.value =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null
-    await nextTick()
-    searchRef.value?.focus()
-  },
-  { immediate: true }
-)
 </script>
