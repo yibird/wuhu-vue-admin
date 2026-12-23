@@ -16,8 +16,8 @@ export const routes: IRoute[] = [
         // 兜底路由挂在布局下,未匹配的路径在内容区渲染 404,保留侧边栏与头部
         name: '404',
         path: ':catchAll(.*)',
-        component: () =>
-          import('@/components/exception').then((m) => m.NotFound),
+        component: () => import('@/pages/exception/index.vue'),
+        props: { type: 'notFound' },
         meta: { title: '页面不存在' },
       },
     ],
@@ -37,8 +37,8 @@ export const routes: IRoute[] = [
   {
     name: 'forbidden',
     path: '/403',
-    component: () =>
-      import('@/components/exception').then((m) => m.NotAuthorized),
+    component: () => import('@/pages/exception/index.vue'),
+    props: { type: 'forbidden' },
   },
   {
     name: 'lowCodeRuntime',
