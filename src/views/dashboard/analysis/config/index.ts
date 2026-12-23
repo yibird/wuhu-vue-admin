@@ -10,7 +10,7 @@ export const cards: OverviewCard[] = [
     title: '访问数',
     values: { year: 986, month: 312, day: 100 },
     description: '总访问数',
-    totalValue: '1000',
+    totalValue: 1000,
     icon: visitCountIcon,
   },
   {
@@ -18,7 +18,7 @@ export const cards: OverviewCard[] = [
     title: '成交额',
     values: { year: 920, month: 286, day: 64 },
     description: '总成交额',
-    totalValue: '1000',
+    totalValue: 1000,
     icon: transactionIcon,
   },
   {
@@ -26,7 +26,7 @@ export const cards: OverviewCard[] = [
     title: '下载数',
     values: { year: 874, month: 253, day: 86 },
     description: '总下载数',
-    totalValue: '1000',
+    totalValue: 1000,
     icon: downloadCountIcon,
   },
   {
@@ -34,7 +34,7 @@ export const cards: OverviewCard[] = [
     title: '成交数',
     values: { year: 234, month: 118, day: 42 },
     description: '总成交数',
-    totalValue: '1000',
+    totalValue: 1000,
     icon: totalSalesIcon,
   },
 ]

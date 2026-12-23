@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="false" class="bg-page">
+  <View :full="true" class="bg-page">
     <div
       class="h-full min-h-full w-full p-16 md:p-20 overflow-x-hidden overflow-y-auto"
     >
@@ -12,21 +12,24 @@
           <div class="min-w-0">
             <h1 class="m-0 text-xl text-main font-600">Copy</h1>
             <p class="mb-0 mt-6 text-sm leading-22 text-secondary">
-              点击组件任意位置复制默认插槽中的文本，支持前缀、默认、后缀三个插槽。
+              通过 text
+              函数返回待复制内容，支持图标/按钮模式以及前缀与后缀插槽。
             </p>
           </div>
-          <a-tag color="blue">src/components/copy</a-tag>
+          <a-tag color="blue">@wuhu-vue-ui/copy</a-tag>
         </header>
 
         <div class="grid gap-18">
           <div class="rounded-6 bg-secondary p-18">
             <p class="m-0 text-xs text-muted">默认用法</p>
-            <Copy class="mt-8 text-sm text-main"> 需要复制的文本内容 </Copy>
+            <Copy :text="getDefaultText" class="mt-8 text-sm text-main">
+              需要复制的文本内容
+            </Copy>
           </div>
 
           <div class="rounded-6 bg-secondary p-18">
             <p class="m-0 text-xs text-muted">带前缀图标</p>
-            <Copy class="mt-8 text-sm text-main">
+            <Copy :text="getLinkText" class="mt-8 text-sm text-main">
               <template #prefix>
                 <Icon name="i-lucide:link" :size="14" class="text-muted" />
               </template>
@@ -36,9 +39,8 @@
 
           <div class="rounded-6 bg-secondary p-18">
             <p class="m-0 text-xs text-muted">自定义后缀</p>
-            <Copy class="mt-8 text-sm text-main">
-              <template #prefix>任务编号：</template>
-              TK-20251011-001
+            <Copy :text="getTaskCode" class="mt-8 text-sm text-main">
+              <template #prefix>任务编号：TK-20251011-001</template>
               <template #suffix>
                 <a-tag :bordered="false" color="blue">复制</a-tag>
               </template>
@@ -51,5 +53,10 @@
 </template>
 
 <script setup lang="ts">
-import { Copy, Icon } from '@/components'
+import { Copy } from '@wuhu-vue-ui/copy'
+import { Icon } from '@/components'
+
+const getDefaultText = () => '需要复制的文本内容'
+const getLinkText = () => 'https://github.com/yibird/wuhu-admin-vue'
+const getTaskCode = () => 'TK-20251011-001'
 </script>

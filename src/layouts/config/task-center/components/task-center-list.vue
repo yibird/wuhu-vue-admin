@@ -7,7 +7,11 @@
       <a-tag>{{ items.length }} 项</a-tag>
     </div>
 
-    <Scrollbar v-if="items.length" class="min-h-0 flex-1" content-class="p-8">
+    <Scrollbar
+      v-if="items.length"
+      class="min-h-0 flex-1"
+      :classes="{ view: 'p-8' }"
+    >
       <button
         v-for="item in items"
         :key="item.id"
@@ -74,7 +78,7 @@
 
 <script setup lang="ts">
 import { taskStatusMeta, taskTypeMeta } from '../constants'
-import { Scrollbar } from '@/components/scrollbar'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import type { TaskCenterItem } from '../types'
 
 defineProps<{

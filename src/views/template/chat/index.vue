@@ -1,5 +1,5 @@
 <template>
-  <View class="chat-page">
+  <View class="chat-page bg-page p-10">
     <div class="h-full min-h-0 flex overflow-hidden bg-container">
       <Nav
         v-model:active-key="activeKey"

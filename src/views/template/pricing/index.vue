@@ -1,5 +1,5 @@
 <template>
-  <View :padding="0">
+  <View>
     <div
       class="h-full bg-page min-h-full w-full overflow-x-hidden overflow-y-auto"
     >

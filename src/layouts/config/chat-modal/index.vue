@@ -72,7 +72,7 @@
           <Scrollbar
             ref="messageList"
             class="min-h-0 flex-1"
-            content-class="min-h-full p-16"
+            :classes="{ view: 'min-h-full p-16' }"
           >
             <div class="mx-auto flex max-w-680 flex-col gap-12">
               <div
@@ -160,7 +160,7 @@
 <script setup lang="ts">
 import dayjs from 'dayjs'
 import { useMediaQuery } from '@vueuse/core'
-import { Scrollbar, type ScrollbarInstance } from '@/components/scrollbar'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 
 type AiRole = 'assistant' | 'user'
 
@@ -185,7 +185,8 @@ const drawerSize = computed(() => (isNarrowScreen.value ? '100%' : 860))
 const inputText = shallowRef('')
 const activeMode = shallowRef('运营')
 const thinking = shallowRef(false)
-const messageListRef = useTemplateRef<ScrollbarInstance>('messageList')
+const messageListRef =
+  useTemplateRef<InstanceType<typeof Scrollbar>>('messageList')
 let replyTimer: number | null = null
 onUnmounted(() => {
   if (replyTimer) clearTimeout(replyTimer)
@@ -236,7 +237,7 @@ const canSend = computed(
 
 function scrollToBottom() {
   nextTick(() => {
-    const element = messageListRef.value?.getScrollElement()
+    const element = messageListRef.value?.wrapRef
     element?.scrollTo({ top: element.scrollHeight, behavior: 'smooth' })
   })
 }

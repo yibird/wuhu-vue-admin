@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="0">
+  <View :full="true">
     <div
       ref="scrollRef"
       class="h-full w-full overflow-x-hidden overflow-y-auto bg-page"

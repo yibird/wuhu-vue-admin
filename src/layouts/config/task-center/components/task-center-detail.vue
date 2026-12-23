@@ -65,7 +65,7 @@
         </div>
       </div>
 
-      <Scrollbar class="min-h-0 flex-1" content-class="p-16">
+      <Scrollbar class="min-h-0 flex-1" :classes="{ view: 'p-16' }">
         <p class="m-0 text-sm text-regular">{{ task.description }}</p>
 
         <div class="mt-16 rounded-6 b-1-secondary p-14">
@@ -157,7 +157,7 @@
 
 <script setup lang="ts">
 import { taskStatusMeta, taskTypeMeta } from '../constants'
-import { Scrollbar } from '@/components/scrollbar'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import type { TaskCenterItem } from '../types'
 
 const props = defineProps<{

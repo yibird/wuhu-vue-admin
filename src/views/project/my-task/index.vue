@@ -1,5 +1,5 @@
 <template>
-  <View>
+  <View class="bg-page p-10">
     <div
       class="min-h-0 min-w-0 flex flex-col gap-10 w-full h-full overflow-x-hidden overflow-y-auto"
     >

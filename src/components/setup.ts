@@ -1,6 +1,12 @@
 import { Icon } from './icon'
 import { ActionButton } from './action-button'
-import { View, ViewHeader, ViewContent, ViewFooter, ViewSider } from './view'
+import {
+  View,
+  ViewHeader,
+  ViewContent,
+  ViewFooter,
+  ViewSider,
+} from '@wuhu-vue-ui/view'
 import type { App, Component } from 'vue'
 
 const components: Record<string, Component> = {

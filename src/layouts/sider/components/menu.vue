@@ -29,7 +29,7 @@
 import { useTabs } from '@/hooks'
 import { useRoutePrefetch } from '@/router'
 import { permissionStore } from '@/store'
-import { Scrollbar } from '@/components/scrollbar'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import { renderIcon, renderMenus } from '@/utils'
 import type { MenuProps } from './types'
 import type { IMenu } from '#/config'

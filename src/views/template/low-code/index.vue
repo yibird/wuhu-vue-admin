@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="0" class="overflow-hidden bg-page">
+  <View :full="true" class="overflow-hidden bg-page">
     <div class="h-full min-h-0 flex flex-col">
       <DesignerHeader
         @open-ai="openAi"

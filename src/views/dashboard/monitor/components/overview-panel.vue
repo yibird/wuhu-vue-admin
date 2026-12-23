@@ -53,7 +53,7 @@
 </template>
 
 <script lang="ts" setup>
-import { NumberTicker } from '@/components/number-ticker'
+import { NumberTicker } from '@wuhu-vue-ui/number-ticker'
 import Card from './card.vue'
 import type { MonitorTone, OverviewProps } from './types'
 

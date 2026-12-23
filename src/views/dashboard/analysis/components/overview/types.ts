@@ -16,7 +16,7 @@ export interface OverviewCard {
   /** 各周期的数值,随卡片右上角的周期切换 */
   values: PeriodValues
   /** 累计值,不随周期变化 */
-  totalValue: string
+  totalValue: number
 }
 
 export interface CardListProps {

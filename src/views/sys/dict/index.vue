@@ -1,11 +1,5 @@
 <template>
-  <View
-    :full="true"
-    :gap="10"
-    :padding="10"
-    class="bg-page"
-    direction="horizontal"
-  >
+  <View :full="true" :gap="10" class="bg-page p-10" direction="horizontal">
     <ViewSider class="h-full overflow-hidden rounded-6 b-1-muted" width="260px">
       <Sider
         :data="dictionaries"
@@ -18,7 +12,7 @@
       />
     </ViewSider>
 
-    <View :full="false" :gap="10" :padding="false" class="min-w-0 flex-1">
+    <View :full="false" :gap="10" class="min-w-0 flex-1">
       <ViewHeader class="shrink-0 rounded-6 b-1-muted bg-container px-14 py-10">
         <DictHeader
           v-model:keyword="itemKeyword"

@@ -273,7 +273,8 @@
 <script setup lang="ts">
 import { message } from 'antdv-next'
 import { computed, shallowRef } from 'vue'
-import { Icon, Scrollbar } from '@/components'
+import { Icon } from '@/components'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 
 import type { AiApplyMode } from '../../core'
 import { useDesignerAi, useDesignerContext } from '../../hooks'

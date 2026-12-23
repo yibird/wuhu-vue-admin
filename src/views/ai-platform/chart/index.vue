@@ -1,5 +1,5 @@
 <template>
-  <View full :padding="false" class="bg-page">
+  <View full class="bg-page">
     <div class="box-border h-full min-h-full min-w-0 bg-page p-10 max-md:p-8">
       <div
         class="h-full min-h-0 min-w-0 flex overflow-hidden rounded-8 b-1-muted bg-container shadow-b-sm max-xl:flex-col"

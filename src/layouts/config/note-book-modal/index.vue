@@ -41,7 +41,7 @@
           <Scrollbar
             v-if="filteredNotes.length"
             class="min-h-0 flex-1"
-            content-class="p-8"
+            :classes="{ view: 'p-8' }"
           >
             <button
               v-for="note in filteredNotes"
@@ -177,7 +177,8 @@
 <script setup lang="ts">
 import { useMediaQuery } from '@vueuse/core'
 import { message } from 'antdv-next'
-import { Icon, Scrollbar } from '@/components'
+import { Icon } from '@/components'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import { useNotebook } from './hooks'
 import type { NoteItem } from './types'
 

@@ -1,42 +1,45 @@
 <template>
-  <Scrollbar
-    ref="scrollbarRef"
-    class="min-h-0 h-full w-full"
-    content-class="min-h-full p-10"
-    :events="scrollbarEvents"
-  >
-    <div
-      v-if="items.length"
-      class="relative w-full"
-      role="list"
-      :aria-label="ariaLabel"
-      :style="surfaceStyle"
+  <ResizeContainer class="min-h-0 h-full w-full" @resize="handleViewportResize">
+    <Scrollbar
+      ref="scrollbarRef"
+      class="min-h-0 h-full w-full"
+      :classes="{ view: 'min-h-full p-10' }"
+      @scroll="emits('scroll')"
     >
       <div
-        v-for="virtualItem in virtualItems"
-        :key="getVirtualItemKey(virtualItem)"
-        :ref="measureElement"
-        :data-index="virtualItem.index"
-        class="absolute left-0 top-0 w-full will-change-transform"
-        role="listitem"
-        :style="getItemStyle(virtualItem)"
+        v-if="items.length"
+        class="relative w-full"
+        role="list"
+        :aria-label="ariaLabel"
+        :style="surfaceStyle"
       >
-        <slot :item="getItem(virtualItem.index)" :index="virtualItem.index" />
+        <div
+          v-for="virtualItem in virtualItems"
+          :key="getVirtualItemKey(virtualItem)"
+          :ref="measureElement"
+          :data-index="virtualItem.index"
+          class="absolute left-0 top-0 w-full will-change-transform"
+          role="listitem"
+          :style="getItemStyle(virtualItem)"
+        >
+          <slot :item="getItem(virtualItem.index)" :index="virtualItem.index" />
+        </div>
       </div>
-    </div>
-    <div v-else class="h-full min-h-full">
-      <slot name="empty" />
-    </div>
-  </Scrollbar>
+      <div v-else class="h-full min-h-full">
+        <slot name="empty" />
+      </div>
+    </Scrollbar>
+  </ResizeContainer>
 </template>
 
 <script setup lang="ts" generic="T">
-import { useElementSize } from '@vueuse/core'
 import { useVirtualizer } from '@tanstack/vue-virtual'
-import { Scrollbar } from '@/components/scrollbar'
-import type { ScrollbarInstance } from '@/components/scrollbar'
+import {
+  ResizeContainer,
+  type ResizeContainerResizeEvent,
+} from '@wuhu-vue-ui/resize-container'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import type { ComponentPublicInstance, CSSProperties } from 'vue'
-import type { EventListeners } from 'overlayscrollbars'
 import type { VirtualItem } from '@tanstack/vue-virtual'
 
 const props = withDefaults(
@@ -62,7 +65,7 @@ const props = withDefaults(
 )
 
 const emits = defineEmits<{
-  scroll: [event: Event]
+  scroll: []
 }>()
 
 defineSlots<{
@@ -71,19 +74,12 @@ defineSlots<{
 }>()
 
 /**
- * 滚动容器交给项目统一的 Scrollbar 组件(OverlayScrollbars),
- * 虚拟列表仍然以它的 viewport 作为滚动元素
+ * 滚动容器交给 @wuhu-vue-ui/scrollbar,
+ * 虚拟列表仍然以它的 wrapRef 作为滚动元素
  */
-const scrollbarRef = useTemplateRef<ScrollbarInstance>('scrollbarRef')
-const getScrollElement = () => scrollbarRef.value?.getScrollElement() ?? null
-
-/**
- * 实际的滚动事件发生在 OverlayScrollbars 的 viewport 上,
- * 不会冒泡到根节点,因此通过组件的 events 选项转发
- */
-const scrollbarEvents = {
-  scroll: (_instance, event) => emits('scroll', event),
-} satisfies EventListeners
+const scrollbarRef =
+  useTemplateRef<InstanceType<typeof Scrollbar>>('scrollbarRef')
+const getScrollElement = () => scrollbarRef.value?.wrapRef ?? null
 
 const virtualizerOptions = computed(() => ({
   count: props.items.length,
@@ -102,18 +98,11 @@ const virtualizer = useVirtualizer<HTMLElement, HTMLElement>(virtualizerOptions)
 const virtualItems = computed(() => virtualizer.value.getVirtualItems())
 const totalSize = computed(() => virtualizer.value.getTotalSize())
 
-const rootElement = shallowRef<HTMLElement | null>(null)
+const viewportHeight = shallowRef(0)
 
-watch(
-  scrollbarRef,
-  (instance) => {
-    rootElement.value = instance?.getElement() ?? null
-  },
-  { immediate: true, flush: 'post' }
-)
-
-/** 视口高度取自滚动容器根节点,不依赖 OverlayScrollbars 实例是否已初始化 */
-const { height: viewportHeight } = useElementSize(rootElement)
+function handleViewportResize(size: ResizeContainerResizeEvent) {
+  viewportHeight.value = size.height
+}
 
 /**
  * 内容实际高度
@@ -131,8 +120,7 @@ const contentHeight = computed(() => {
 /**
  * 内容不足一屏时垂直居中
  *
- * OverlayScrollbars 的内容层高度由内容撑开,min-height:100% 在这里不生效,
- * 因此直接测量视口高度,用 margin-top 把不足一屏的内容推到中间;
+ * 直接测量视口高度,用 margin-top 把不足一屏的内容推到中间;
  * 内容超出时偏移为 0,不影响正常滚动。
  */
 const surfaceStyle = computed<CSSProperties>(() => {

@@ -202,8 +202,9 @@ export function useMessageList(options: UseMessageListOptions) {
     return item.type === 'message' ? item.message.id : item.id
   }
 
-  function handleScroll(event: Event) {
-    const target = event.target as HTMLElement
+  function handleScroll() {
+    const target = options.getScrollElement()
+    if (!target) return
     const distanceToBottom =
       target.scrollHeight - target.scrollTop - target.clientHeight
     isAtBottom.value = distanceToBottom < BOTTOM_THRESHOLD

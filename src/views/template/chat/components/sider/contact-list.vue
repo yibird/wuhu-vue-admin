@@ -147,7 +147,8 @@
 </template>
 
 <script setup lang="ts">
-import { Scrollbar, Icon } from '@/components'
+import { Icon } from '@/components'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import Search from './search.vue'
 import Tabs from './tabs.vue'
 import { useContactGroups, type ContactGroupMode } from './hooks'

@@ -1,5 +1,5 @@
 <template>
-  <View class="full-flex">
+  <View class="full-flex bg-page p-10">
     <div
       ref="viewerRef"
       data-testid="document-viewer"

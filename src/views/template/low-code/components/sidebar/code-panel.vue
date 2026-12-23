@@ -13,7 +13,7 @@
     </div>
 
     <div class="min-h-0 flex-1 w-full overflow-hidden">
-      <Scrollbar class="h-full" :options="{ overflow: { x: 'hidden' } }">
+      <Scrollbar class="h-full" :classes="{ wrap: 'overflow-x-hidden!' }">
         <div class="flex flex-col gap-12 p-10 w-full min-w-0 box-border">
           <!-- 页面自定义 CSS -->
           <section class="flex flex-col gap-6 min-w-0 w-full">
@@ -57,7 +57,8 @@
 <script setup lang="ts">
 import { message } from 'antdv-next'
 import { computed } from 'vue'
-import { Icon, Scrollbar } from '@/components'
+import { Icon } from '@/components'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import { useDesignerContext } from '../../hooks'
 
 const emits = defineEmits<{

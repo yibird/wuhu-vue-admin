@@ -24,7 +24,9 @@
 
         <Scrollbar
           class="min-h-0 flex-1"
-          content-class="min-h-full grid grid-cols-[360px_minmax(0,1fr)] gap-12 max-lg:grid-cols-1 max-lg:grid-rows-[minmax(280px,40vh)_minmax(420px,1fr)]"
+          :classes="{
+            view: 'min-h-full grid grid-cols-[360px_minmax(0,1fr)] gap-12 max-lg:grid-cols-1 max-lg:grid-rows-[minmax(280px,40vh)_minmax(420px,1fr)]',
+          }"
         >
           <TaskCenterList
             :active-task-id="activeTaskId"
@@ -60,7 +62,7 @@ import TaskCenterList from './components/task-center-list.vue'
 import TaskCenterStats from './components/task-center-stats.vue'
 import TaskCreateModal from './components/task-create-modal.vue'
 import { useTaskCenter } from './hooks'
-import { Scrollbar } from '@/components/scrollbar'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 
 const show = defineModel('show', { default: false })
 const isNarrowScreen = useMediaQuery('(max-width: 768px)')

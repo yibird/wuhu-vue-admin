@@ -1,5 +1,5 @@
 <template>
-  <View :full="false" class="p-10 overflow-hidden">
+  <View :full="false" class="bg-page p-10 overflow-hidden">
     <div class="page-view flex flex-col gap-12">
       <Overview :items="cards" :loading="loading" />
       <Statistics :loading="loading" />
@@ -9,14 +9,42 @@
       >
         <main class="min-w-0 flex flex-col gap-12">
           <VisitStatistics :loading="loading" />
-          <ConversionFunnel :loading="loading" />
-          <RiskAlerts :loading="loading" />
+          <LazyContainer once root-margin="240px 0px">
+            <template #placeholder>
+              <Card title="转化漏斗">
+                <a-skeleton active :paragraph="{ rows: 6 }" />
+              </Card>
+            </template>
+            <ConversionFunnel :loading="loading" />
+          </LazyContainer>
+          <LazyContainer once root-margin="240px 0px">
+            <template #placeholder>
+              <Card title="异常预警">
+                <a-skeleton active :paragraph="{ rows: 6 }" />
+              </Card>
+            </template>
+            <RiskAlerts :loading="loading" />
+          </LazyContainer>
         </main>
         <aside class="min-w-0 flex flex-col gap-12">
           <HotSearch :loading="loading" />
           <HotItems :loading="loading" />
-          <TrafficSource :loading="loading" />
-          <SalesRanking :loading="loading" />
+          <LazyContainer once root-margin="240px 0px">
+            <template #placeholder>
+              <Card title="流量来源">
+                <a-skeleton active :paragraph="{ rows: 5 }" />
+              </Card>
+            </template>
+            <TrafficSource :loading="loading" />
+          </LazyContainer>
+          <LazyContainer once root-margin="240px 0px">
+            <template #placeholder>
+              <Card title="成交排行">
+                <a-skeleton active :paragraph="{ rows: 6 }" />
+              </Card>
+            </template>
+            <SalesRanking :loading="loading" />
+          </LazyContainer>
         </aside>
       </div>
     </div>
@@ -24,6 +52,8 @@
 </template>
 
 <script lang="ts" setup>
+import { LazyContainer } from '@wuhu-vue-ui/lazy-container'
+import { Card } from '@/components'
 import { useLoading } from '@/hooks'
 import {
   Overview,
