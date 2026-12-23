@@ -26,7 +26,7 @@
         <SlidingHighlight
           v-if="announcements.length"
           :inset="4"
-          pill-class-name="rounded-6 bg-hover"
+          :classes="{ pill: 'rounded-6 bg-hover' }"
           class="flex flex-col gap-5"
         >
           <button
@@ -151,7 +151,8 @@
 </template>
 
 <script lang="ts" setup>
-import { SlidingHighlight, Card } from '@/components'
+import { SlidingHighlight } from '@wuhu-vue-ui/sliding-highlight'
+import { Card } from '@/components'
 import { useTabs } from '@/hooks'
 import type { WorkbenchAnnouncement } from './types'
 

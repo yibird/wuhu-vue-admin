@@ -10,7 +10,7 @@
       <SlidingHighlight
         ref="highlightRef"
         :inset="4"
-        pill-class-name="rounded-8 bg-hover"
+        :classes="{ pill: 'rounded-8 bg-hover' }"
         role="list"
       >
         <div
@@ -71,8 +71,11 @@
 </template>
 
 <script lang="ts" setup>
-import { SlidingHighlight, Card } from '@/components'
-import type { SlidingHighlightInstance } from '@/components/sliding-highlight'
+import {
+  SlidingHighlight,
+  type SlidingHighlightInstance,
+} from '@wuhu-vue-ui/sliding-highlight'
+import { Card } from '@/components'
 
 const props = withDefaults(defineProps<{ loading?: boolean }>(), {
   loading: false,
