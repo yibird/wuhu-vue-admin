@@ -17,7 +17,6 @@
 
     <div class="dept-org flex gap-12">
       <section
-        ref="chartHostRef"
         class="dept-org-chart relative h-[calc(100vh-260px)] min-w-0 flex-1 overflow-hidden rounded-12 b-1-muted bg-secondary"
       >
         <div
@@ -63,33 +62,85 @@
           <a-empty description="暂无部门数据" />
         </div>
 
-        <Vue3TreeOrg
+        <OrgTree
           v-else
-          ref="treeOrgRef"
-          :click-delay="120"
+          ref="orgTreeRef"
+          :center="true"
           :collapsable="true"
-          :data="tree"
-          :filter-node-method="filterNodeMethod"
+          :context-menu="false"
+          :data="displayData"
+          :expand-keys="effectiveExpandKeys"
           :horizontal="false"
+          :keys="TREE_KEYS"
+          :min-height="'100%'"
           :node-draggable="false"
-          :props="TREE_KEYS"
           :scalable="true"
-          :selected-key="selectedId"
-          :tool-bar="TOOL_BAR"
-          @on-node-click="handleNodeClick"
+          :selected-key="selectedId || null"
+          :wheel-zoom="'always'"
+          class="h-full"
+          empty-text="未找到匹配的部门或岗位"
+          @node-click="handleNodeClick"
+          @update:expand-keys="handleExpandKeysUpdate"
+          @zoom="handleZoom"
         >
-          <template #default="{ node }">
+          <template #node="{ node }">
             <OrgNode
-              :code="node.$$data.code"
-              :count="node.children?.length ?? 0"
-              :leader="node.$$data.leader"
-              :name="node.$$data.name"
-              :root="node.$$data.id === ROOT_ID"
-              :selected="node.$$data.id === selectedId"
-              :type="node.$$data.type"
+              :code="asChartNode(node).code"
+              :count="asChartNode(node).children.length"
+              :leader="asChartNode(node).leader"
+              :name="asChartNode(node).name"
+              :root="asChartNode(node).id === ROOT_ID"
+              :selected="asChartNode(node).id === selectedId"
+              :type="asChartNode(node).type"
             />
           </template>
-        </Vue3TreeOrg>
+        </OrgTree>
+
+        <div
+          v-if="!loading && depts.length > 0"
+          class="absolute bottom-14 right-14 z-20 flex flex-col items-center gap-6"
+        >
+          <a-tooltip title="放大" placement="left">
+            <button
+              type="button"
+              class="dept-org-tool-btn"
+              aria-label="放大"
+              @click="orgTreeRef?.zoomIn()"
+            >
+              <Icon name="i-lucide:plus" :size="15" />
+            </button>
+          </a-tooltip>
+          <a-tooltip title="点击重置缩放" placement="left">
+            <button
+              type="button"
+              class="dept-org-tool-btn tabular-nums text-11px"
+              aria-label="重置缩放"
+              @click="resetChartView"
+            >
+              {{ Math.round(scale * 100) }}%
+            </button>
+          </a-tooltip>
+          <a-tooltip title="缩小" placement="left">
+            <button
+              type="button"
+              class="dept-org-tool-btn"
+              aria-label="缩小"
+              @click="orgTreeRef?.zoomOut()"
+            >
+              <Icon name="i-lucide:minus" :size="15" />
+            </button>
+          </a-tooltip>
+          <a-tooltip title="适应画布" placement="left">
+            <button
+              type="button"
+              class="dept-org-tool-btn"
+              aria-label="适应画布"
+              @click="orgTreeRef?.fit()"
+            >
+              <Icon name="i-lucide:scan" :size="15" />
+            </button>
+          </a-tooltip>
+        </div>
 
         <div
           class="pointer-events-none absolute bottom-12 left-12 z-20 flex flex-wrap items-center gap-10 text-xs text-secondary"
@@ -115,7 +166,7 @@
       <Transition name="fade-slide-right">
         <aside
           v-if="selectedDept"
-          class="flex w-236 flex-none flex-col b-1-muted rounded-12 bg-container p-14 shadow-xs"
+          class="w-236 flex flex-none flex-col rounded-12 b-1-muted bg-container p-14 shadow-xs"
         >
           <header class="flex items-start gap-8">
             <span
@@ -167,47 +218,39 @@
 </template>
 
 <script setup lang="ts">
-import { Vue3TreeOrg } from 'vue3-tree-org'
-import 'vue3-tree-org/lib/vue3-tree-org.css'
+import { OrgTree } from '@wuhu-vue-ui/org-tree'
+import type {
+  OrgTreeId,
+  OrgTreeInstance,
+  OrgTreeNode,
+  OrgTreeZoomEvent,
+} from '@wuhu-vue-ui/org-tree'
 import { getDeptPageListApi, type SysDept, type DeptType } from '@/apis'
 import { Icon } from '@/components/icon'
 import { resolveDeptAccent } from '../data'
 import OrgNode from './org-node.vue'
 
-/** 虚拟根节点 ID:库要求单根,平铺数据中的多个顶级部门统一挂到它下面 */
+/** 虚拟根节点 ID:平铺数据中的多个顶级部门统一挂到它下面 */
 const ROOT_ID = 'dept-org-root'
 
 /** 图例:与节点卡片、详情面板共用同一套类型配色 */
 const LEGEND = [resolveDeptAccent(1), resolveDeptAccent(2)]
 
-/** 库的字段映射:本项目父节点字段为 parentId,必须显式指定 */
 const TREE_KEYS = {
   id: 'id',
-  pid: 'parentId',
   label: 'name',
-  expand: 'expand',
   children: 'children',
 } as const
 
-/**
- * 库自带工具条:只保留缩放与还原
- *
- * 展开/收起全部改用自绘按钮(库的实现依赖 iconfont 字形),全屏与弹窗叠加体验冲突故关闭。
- */
-const TOOL_BAR = {
-  expand: false,
-  scale: true,
-  zoom: true,
-  restore: true,
-  fullscreen: false,
-} as const
-
-/** 树节点(平铺部门数据组装后的结构) */
-interface OrgChartNode {
+interface OrgChartNode extends OrgTreeNode {
   /**
    * @desc 节点 ID
    */
   id: string
+  /**
+   * @desc 节点展示标签
+   */
+  label: string
   /**
    * @desc 上级节点 ID
    */
@@ -237,33 +280,9 @@ interface OrgChartNode {
    */
   email: string
   /**
-   * @desc 初始展开态
-   *
-   * 库只在数据重新规范化时按该字段播种展开集合,因此初始展开度必须由数据本身给出,
-   * 不能依赖 defaultExpandLevel(重算时展开集合会被清空)。
-   */
-  expand: boolean
-  /**
    * @desc 子节点
    */
   children: OrgChartNode[]
-}
-
-/**
- * 库通过 setup 返回值暴露的实例成员
- *
- * 库未提供 expose 类型,这里只声明实际用到的部分。
- */
-interface TreeOrgExpose {
-  /**
-   * @desc 内部树元素,组件声明的 ref 在实例代理解包后为元素本身
-   */
-  readonly treeRef?: HTMLElement | Ref<HTMLElement | undefined>
-  restoreOrgchart: () => void
-  onDrag: (x: number, y: number) => void
-  onDragStop: (x: number, y: number) => void
-  expandChange: () => void
-  filter: (value: unknown) => void
 }
 
 const open = defineModel<boolean>('open', { required: true })
@@ -276,12 +295,30 @@ const loading = shallowRef(false)
 const depts = shallowRef<SysDept[]>([])
 const keyword = shallowRef('')
 const selectedId = shallowRef('')
-const expandedAll = shallowRef(false)
+const scale = shallowRef(1)
+const expandKeys = ref<OrgTreeId[]>([ROOT_ID])
 
-const chartHostRef = useTemplateRef<HTMLElement>('chartHostRef')
-const treeOrgRef = useTemplateRef<TreeOrgExpose>('treeOrgRef')
+const orgTreeRef = useTemplateRef<OrgTreeInstance>('orgTreeRef')
 
 const tree = computed(() => buildOrgTree(depts.value))
+const allBranchIds = computed(() => collectBranchIds(tree.value))
+const displayTree = computed<OrgChartNode | null>(() => {
+  const text = keyword.value.trim().toLowerCase()
+  if (!text) return tree.value
+  return filterOrgTree(tree.value, text)
+})
+const displayData = computed<OrgTreeNode[]>(() =>
+  displayTree.value ? [displayTree.value] : []
+)
+const effectiveExpandKeys = computed<OrgTreeId[]>(() =>
+  keyword.value.trim() ? collectBranchIds(displayTree.value) : expandKeys.value
+)
+const expandedAll = computed(
+  () =>
+    allBranchIds.value.length > 0 &&
+    allBranchIds.value.every((id) => effectiveExpandKeys.value.includes(id))
+)
+
 const deptCount = computed(
   () => depts.value.filter((dept) => dept.type === 1).length
 )
@@ -318,8 +355,9 @@ const selectedRows = computed(() => {
   ]
 })
 
-watch(keyword, (value) => {
-  treeOrgRef.value?.filter(value)
+watch(keyword, async () => {
+  await nextTick()
+  orgTreeRef.value?.center()
 })
 
 watch(open, async (value) => {
@@ -327,17 +365,17 @@ watch(open, async (value) => {
 
   keyword.value = ''
   selectedId.value = ''
-  expandedAll.value = false
+  scale.value = 1
+  expandKeys.value = [ROOT_ID]
   await loadDepts()
   await nextTick()
-  await resetChartView()
+  orgTreeRef.value?.resetView()
 })
 
 /**
  * 平铺部门数据组装为单棵树
  *
  * 上级不在结果集内的节点(如跨页取数遗漏)挂到虚拟根节点下,避免整棵子树丢失。
- * 展开态只给根节点,首屏呈现「根 + 各一级部门」;更深的层级由用户按需展开。
  */
 function buildOrgTree(items: SysDept[]): OrgChartNode {
   const nodes = new Map<string, OrgChartNode>()
@@ -345,6 +383,7 @@ function buildOrgTree(items: SysDept[]): OrgChartNode {
   items.forEach((item) => {
     nodes.set(item.id, {
       id: item.id,
+      label: item.name,
       parentId: item.parentId,
       name: item.name,
       code: item.code,
@@ -352,13 +391,13 @@ function buildOrgTree(items: SysDept[]): OrgChartNode {
       leader: item.leader,
       phone: item.phone,
       email: item.email,
-      expand: false,
       children: [],
     })
   })
 
   const root: OrgChartNode = {
     id: ROOT_ID,
+    label: '组织架构',
     parentId: '',
     name: '组织架构',
     code: '',
@@ -366,7 +405,6 @@ function buildOrgTree(items: SysDept[]): OrgChartNode {
     leader: '',
     phone: '',
     email: '',
-    expand: true,
     children: [],
   }
 
@@ -378,26 +416,55 @@ function buildOrgTree(items: SysDept[]): OrgChartNode {
   return root
 }
 
-/**
- * 库的节点过滤回调:返回 true 表示命中
- */
-function filterNodeMethod(value: string, node: { $$data: OrgChartNode }) {
-  const text = String(value ?? '')
-    .trim()
-    .toLowerCase()
-  if (!text) return true
+function filterOrgTree(node: OrgChartNode, query: string): OrgChartNode | null {
+  const matchedChildren = node.children
+    .map((child) => filterOrgTree(child, query))
+    .filter((child): child is OrgChartNode => Boolean(child))
 
-  const { name, code, leader } = node.$$data
-  return [name, code, leader].some((field) =>
-    String(field ?? '')
-      .toLowerCase()
-      .includes(text)
-  )
+  const isMatch =
+    node.id !== ROOT_ID &&
+    [node.name, node.code, node.leader].some((field) =>
+      String(field ?? '')
+        .toLowerCase()
+        .includes(query)
+    )
+
+  if (!isMatch && matchedChildren.length === 0) return null
+
+  return {
+    ...node,
+    children: matchedChildren,
+  }
 }
 
-function handleNodeClick(_event: MouseEvent, data: Record<string, unknown>) {
-  // 虚拟根节点不参与选中,避免详情面板展示空数据
-  const id = String(data.id ?? '')
+function collectBranchIds(root: OrgChartNode | null): string[] {
+  if (!root) return []
+  const ids: string[] = []
+  const walk = (node: OrgChartNode) => {
+    if (node.children.length > 0) {
+      ids.push(node.id)
+      node.children.forEach(walk)
+    }
+  }
+  walk(root)
+  return ids
+}
+
+function asChartNode(node: OrgTreeNode): OrgChartNode {
+  return node as OrgChartNode
+}
+
+function handleExpandKeysUpdate(keys: OrgTreeId[]) {
+  if (keyword.value.trim()) return
+  expandKeys.value = keys
+}
+
+function handleZoom(event: OrgTreeZoomEvent) {
+  scale.value = event.scale
+}
+
+function handleNodeClick(node: OrgTreeNode) {
+  const id = String(node.id ?? '')
   selectedId.value = id === ROOT_ID ? '' : id
 }
 
@@ -406,16 +473,18 @@ function handleEdit() {
   if (dept) emits('edit', dept.id)
 }
 
-/**
- * 展开/收起全部
- *
- * 整图尺寸会随之剧变,所以切换后复位视图,避免用户看到被裁掉一半的图。
- */
 async function toggleExpandAll() {
-  expandedAll.value = !expandedAll.value
-  treeOrgRef.value?.expandChange()
+  if (expandedAll.value) {
+    expandKeys.value = [ROOT_ID]
+  } else {
+    expandKeys.value = [...allBranchIds.value]
+  }
   await nextTick()
-  await resetChartView()
+  orgTreeRef.value?.resetView()
+}
+
+function resetChartView() {
+  orgTreeRef.value?.resetView()
 }
 
 async function loadDepts() {
@@ -430,51 +499,12 @@ async function loadDepts() {
     loading.value = false
   }
 }
-
-/**
- * 复位视图:缩放回到 100% 并把整张图居中
- *
- * 不按视口比例缩小整图 —— 宽出视口数倍的组织树缩到 30% 后文字已不可读,
- * 需要看全貌时用右下角的缩放/拖拽自己调整。
- * 库的平移区间按容器尺寸夹取,所以必须等缩放回到 100% 渲染完成后再定位。
- */
-async function resetChartView() {
-  const instance = treeOrgRef.value
-  const host = chartHostRef.value
-  const element = resolveTreeElement(instance?.treeRef)
-  if (!instance || !host || !element) return
-
-  const hostWidth = host.clientWidth
-  const hostHeight = host.clientHeight
-  const treeWidth = element.clientWidth
-  const treeHeight = element.clientHeight
-  if (!hostWidth || !hostHeight || !treeWidth || !treeHeight) return
-
-  instance.restoreOrgchart()
-  await nextTick()
-
-  // 缩放固定为 100%,容器内部坐标系与视口一致,直接按尺寸差居中
-  const left = (hostWidth - treeWidth) / 2
-  const top = (hostHeight - treeHeight) / 2
-  instance.onDrag(left, top)
-  instance.onDragStop(left, top)
-}
-
-function resolveTreeElement(value: TreeOrgExpose['treeRef']) {
-  if (!value) return undefined
-  return value instanceof HTMLElement ? value : value.value
-}
 </script>
 
 <style lang="less">
 @import '../token.less';
 
-/**
- * vue3-tree-org 未暴露主题变量,只能按内部类名覆盖;统一下沉到 .dept-org-chart 命名空间,
- * 因此这里使用非 scoped 样式块,而不是在 scoped 中逐条 :deep()。
- */
 .dept-org-chart {
-  // 画布底色上叠一层顶部光晕,让整张图有纵深
   background-image: radial-gradient(
     72% 58% at 50% 0%,
     color-mix(
@@ -485,78 +515,81 @@ function resolveTreeElement(value: TreeOrgExpose['treeRef']) {
     transparent var(--w-dept-canvas-glow-stop)
   );
 
-  .zm-tree-org {
+  .w-org-tree {
+    --w-org-tree-bg: transparent;
+    --w-org-tree-card-bg: transparent;
+    --w-org-tree-border: transparent;
+    --w-org-tree-text: rgb(var(--w-text-main));
+    --w-org-tree-text-muted: rgb(var(--w-text-secondary));
+    --w-org-tree-accent: rgb(var(--w-color-primary));
+    --w-org-tree-line-color: rgb(var(--w-border-regular));
+    --w-org-tree-shadow: none;
+    --w-org-tree-shadow-hover: none;
+    --w-org-tree-shadow-selected: none;
+
     height: 100%;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .w-org-tree__node-card {
+    max-width: none;
     padding: 0;
     background: transparent;
-  }
-
-  // 节点视觉由 OrgNode 卡片提供,去掉库默认的圆角与投影
-  .tree-org-node__content .tree-org-node__inner {
+    border: 0;
     border-radius: 0;
     box-shadow: none;
+
+    &.is-selected {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+    }
   }
 
-  .tree-org-node__content .tree-org-node__text {
-    padding: 0;
-  }
-
-  // 连接线跟随主题
-  .tree-org-node::after,
-  .tree-org-node:not(:first-child)::before,
-  .tree-org-node:not(:last-child)::after,
-  .tree-org-node__children::before,
-  .collapsable .tree-org-node.collapsed .tree-org-node__content::after {
-    border-color: rgb(var(--w-border-regular));
-  }
-
-  .tree-org-node__expand {
+  .w-org-tree__toggle {
     color: rgb(var(--w-text-secondary));
     background-color: rgb(var(--w-bg-overlay));
     border-color: rgb(var(--w-border-regular));
     box-shadow: var(--w-shadow-button);
-  }
 
-  // 悬浮时填充主色渐变,与节点强调色块同一套语言
-  .tree-org-node__expand:hover {
-    color: #fff;
-    background-image: linear-gradient(
-      135deg,
-      color-mix(in srgb, rgb(var(--w-color-primary)) 74%, #fff),
-      rgb(var(--w-color-primary))
-    );
-    border-color: rgb(var(--w-color-primary));
-    box-shadow: 0 4px 10px
-      color-mix(
-        in srgb,
-        rgb(var(--w-color-primary)) var(--w-dept-node-accent-glow-opacity),
-        transparent
+    &:hover {
+      color: #fff;
+      background-image: linear-gradient(
+        135deg,
+        color-mix(in srgb, rgb(var(--w-color-primary)) 74%, #fff),
+        rgb(var(--w-color-primary))
       );
+      border-color: rgb(var(--w-color-primary));
+      box-shadow: 0 4px 10px
+        color-mix(
+          in srgb,
+          rgb(var(--w-color-primary)) var(--w-dept-node-accent-glow-opacity),
+          transparent
+        );
+    }
   }
+}
 
-  .tree-org-node__expand .tree-org-node__expand-btn::before,
-  .tree-org-node__expand .tree-org-node__expand-btn::after {
-    border-color: currentcolor;
-  }
+.dept-org-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 30px;
+  padding: 0;
+  color: rgb(var(--w-text-secondary));
+  cursor: pointer;
+  background-color: rgb(var(--w-bg-overlay));
+  border: 1px solid rgb(var(--w-border-regular));
+  border-radius: 8px;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    border-color 0.15s;
 
-  .zm-tree-handle {
-    right: 14px;
-    bottom: 14px;
-  }
-
-  .zm-tree-handle .zm-tree-percent,
-  .zm-tree-handle .zm-tree-handle-item {
-    width: 34px;
-    height: 30px;
-    margin-bottom: 8px;
-    line-height: 28px;
-    color: rgb(var(--w-text-secondary));
-    background-color: rgb(var(--w-bg-overlay));
-    border: 1px solid rgb(var(--w-border-regular));
-    border-radius: 8px;
-  }
-
-  .zm-tree-handle .zm-tree-handle-item:hover {
+  &:hover {
     color: #fff;
     background-image: linear-gradient(
       135deg,
@@ -566,15 +599,9 @@ function resolveTreeElement(value: TreeOrgExpose['treeRef']) {
     border-color: rgb(var(--w-color-primary));
   }
 
-  .zm-tree-handle .zm-tree-handle-item .zm-tree-restore,
-  .zm-tree-handle .zm-tree-handle-item .zm-tree-restore::after {
-    border-color: rgb(var(--w-text-muted));
-  }
-
-  // 工具条悬浮后底色转为渐变,图标需要跟着翻白
-  .zm-tree-handle .zm-tree-handle-item:hover .zm-tree-restore,
-  .zm-tree-handle .zm-tree-handle-item:hover .zm-tree-restore::after {
-    border-color: currentcolor;
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px rgb(var(--w-color-primary) / 24%);
   }
 }
 </style>

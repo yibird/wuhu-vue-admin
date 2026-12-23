@@ -1,91 +1,28 @@
+/**
+ * 将 @wuhu-vue-ui/gantt 设计令牌桥接到项目主题变量
+ *
+ * 含 Teleport 到 body 的 .w-gantt__popover，因此保持非 scoped。
+ */
+.w-gantt,
+.w-gantt__popover {
+  --w-gantt-bg: rgb(var(--w-bg-container));
+  --w-gantt-surface-subtle: rgb(var(--w-bg-secondary));
+  --w-gantt-surface-elevated: rgb(var(--w-bg-overlay));
+  --w-gantt-border: rgb(var(--w-border-regular));
+  --w-gantt-text: rgb(var(--w-text-main));
+  --w-gantt-text-muted: rgb(var(--w-text-secondary));
+  --w-gantt-accent: rgb(var(--w-color-primary));
+  --w-gantt-success: rgb(var(--w-color-success));
+  --w-gantt-radius: 6px;
+}
+
 .w-gantt {
-  --g-bar-color: rgb(var(--w-color-primary) / 82%);
-  --g-bar-progress-color: rgb(var(--w-color-primary));
-  --g-arrow-color: rgb(var(--w-border-main));
-  --g-weekend-highlight-color: rgb(var(--w-text-muted) / 8%);
-  --g-tick-color-thick: rgb(var(--w-border-main));
-  --g-tick-color: rgb(var(--w-border-regular));
-  --g-grid-line-color: rgb(var(--w-border-regular));
-  --g-container-border-color: transparent;
-  --g-text-muted: rgb(var(--w-text-secondary));
-  --g-bar-label-color: 255 255 255;
+  box-shadow: none;
 }
 
-.w-gantt :deep(.gantt-container) {
-  width: 100%;
-  height: 100%;
-  scrollbar-gutter: stable;
-  background: transparent;
-  border: 0;
-}
-
-.w-gantt :deep(.gantt) {
-  display: block;
-  min-width: 100%;
-}
-
-.w-gantt :deep(.grid-background) {
-  pointer-events: none;
-  fill: transparent;
-}
-
-.w-gantt :deep(.grid-row),
-.w-gantt :deep(.row-line),
-.w-gantt :deep(.tick),
-.w-gantt :deep(.today-highlight),
-.w-gantt :deep(.holiday-highlight) {
-  pointer-events: none;
-}
-
-.w-gantt :deep(.grid-header) {
-  fill: rgb(var(--w-bg-secondary));
-}
-
-.w-gantt :deep(.lower-text),
-.w-gantt :deep(.upper-text) {
-  font-size: 12px;
-  font-weight: 500;
-  fill: var(--g-text-muted);
-}
-
-.w-gantt :deep(.bar-label) {
-  font-size: 12px;
-  font-weight: 600;
-  fill: rgb(var(--g-bar-label-color));
-}
-
-.w-gantt :deep(.bar-wrapper) {
-  cursor: grab;
-}
-
-.w-gantt :deep(.bar-wrapper:active) {
-  cursor: grabbing;
-}
-
-.w-gantt :deep(.handle) {
-  opacity: 1;
-}
-
-.w-gantt :deep(.bar-wrapper.w-gantt-status-done .bar) {
-  fill: rgb(var(--w-color-success) / 86%);
-}
-
-.w-gantt :deep(.bar-wrapper.w-gantt-status-done .bar-progress) {
-  fill: rgb(var(--w-color-success));
-}
-
-.w-gantt :deep(.bar-wrapper.w-gantt-status-paused .bar) {
-  fill: rgb(var(--w-color-warning) / 86%);
-}
-
-.w-gantt :deep(.bar-wrapper.w-gantt-status-paused .bar-progress) {
-  fill: rgb(var(--w-color-warning));
-}
-
-.w-gantt :deep(.bar-wrapper.w-gantt-status-overdue .bar) {
-  fill: rgb(var(--w-color-error) / 86%);
-}
-
-.w-gantt :deep(.bar-wrapper.w-gantt-status-overdue .bar-progress) {
-  fill: rgb(var(--w-color-error));
+:root[data-theme='light'] .w-gantt,
+:root[data-theme='light'] .w-gantt__popover,
+:root:not([data-theme='dark']) .w-gantt,
+:root:not([data-theme='dark']) .w-gantt__popover {
+  color-scheme: light;
 }
