@@ -3,7 +3,7 @@
     <div
       ref="triggerRef"
       :class="[
-        'group h-34 flex-center overflow-hidden rounded-5 border-1 border-regular px-10 text-main outline-none transition-all duration-200 ease-[var(--w-motion-ease-enter)] active:scale-[0.99]',
+        'group h-34 flex-center overflow-hidden rounded-5 border-1 border-regular px-10 text-main outline-none transition-[border-color,transform] duration-200 ease-[var(--w-motion-ease-enter)] active:scale-[0.99]',
         isCollapsed ? 'cursor-pointer' : '',
         panelOpen ? 'border-primary' : 'border-main',
       ]"
@@ -80,7 +80,12 @@
 </template>
 
 <script lang="ts" setup>
-import { useElementBounding, useWindowSize, onClickOutside } from '@vueuse/core'
+import {
+  useElementBounding,
+  useEventListener,
+  useWindowSize,
+  onClickOutside,
+} from '@vueuse/core'
 import { useSearch } from '../../hooks/index.ts'
 import SearchPanel from './search-panel.vue'
 import type { SearchProps } from '../types.ts'
@@ -115,8 +120,37 @@ const {
 
 const triggerRef = useTemplateRef<HTMLDivElement>('triggerRef')
 const panelRef = useTemplateRef<HTMLElement>('panelRef')
-const { left, bottom } = useElementBounding(triggerRef)
+// 仅在面板打开时更新位置，避免关闭态每次页面滚动都触发 getBoundingClientRect
+const {
+  left,
+  bottom,
+  update: updateTriggerBounds,
+} = useElementBounding(triggerRef, {
+  windowScroll: false,
+  windowResize: false,
+  immediate: false,
+})
 const { width: viewportWidth, height: viewportHeight } = useWindowSize()
+
+watch(panelOpen, (open) => {
+  if (open) updateTriggerBounds()
+})
+useEventListener(
+  typeof window !== 'undefined' ? window : undefined,
+  'resize',
+  () => {
+    if (panelOpen.value) updateTriggerBounds()
+  },
+  { passive: true }
+)
+useEventListener(
+  typeof window !== 'undefined' ? window : undefined,
+  'scroll',
+  () => {
+    if (panelOpen.value) updateTriggerBounds()
+  },
+  { capture: true, passive: true }
+)
 const panelStyle = computed(() => {
   const panelWidth = Math.min(380, Math.max(280, viewportWidth.value - 24))
   const panelLeft = Math.min(

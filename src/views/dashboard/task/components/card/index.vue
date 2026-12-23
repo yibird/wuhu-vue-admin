@@ -1,5 +1,11 @@
 <template>
-  <Skeleton :loading="loading" class="h-full min-h-0">
+  <AppSkeleton
+    :loading="loading"
+    class="h-full min-h-0"
+    variant="card"
+    :count="8"
+    :columns="4"
+  >
     <DragDropProvider
       @drag-move="markDropPlaceholder"
       @drag-end="handleDragEnd"
@@ -30,10 +36,10 @@
         </DraggableItem>
       </div>
     </DragDropProvider>
-  </Skeleton>
+  </AppSkeleton>
 </template>
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
+import { AppSkeleton } from '@/components'
 import { DragDropProvider } from '@dnd-kit/vue'
 import { arrayMove } from '@dnd-kit/helpers'
 import { DraggableItem } from '@/components/draggable'

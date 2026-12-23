@@ -1,9 +1,7 @@
 <template>
   <View :full="false" class="p-10 overflow-hidden">
     <div class="page-view flex flex-col gap-12">
-      <Skeleton :loading="loading">
-        <Overview :items="cards" />
-      </Skeleton>
+      <Overview :items="cards" :loading="loading" />
       <Statistics :loading="loading" />
       <GoalProgress :loading="loading" />
       <div
@@ -26,7 +24,6 @@
 </template>
 
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
 import { useLoading } from '@/hooks'
 import {
   Overview,

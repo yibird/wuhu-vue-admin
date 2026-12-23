@@ -17,7 +17,13 @@
     </Teleport>
 
     <div
-      class="approval-node group relative w-250 overflow-visible rounded-10 b-1-secondary bg-container p-0 text-left shadow-xs transition-[transform,border-color,box-shadow,background-color] duration-200 ease-[var(--w-motion-ease-enter)] hover:(-translate-y-1 border-primary/60 shadow-xl shadow-ink/20)"
+      class="approval-node group relative w-250 overflow-visible rounded-10 b-1-secondary bg-container p-0 text-left shadow-xs transition-[transform,border-color,box-shadow,background-color,opacity] duration-200 ease-[var(--w-motion-ease-enter)] hover:(-translate-y-1 border-primary/60 shadow-xl shadow-ink/20)"
+      :class="{
+        'is-sim-hit':
+          simulationStatus === 'passed' || simulationStatus === 'pending',
+        'is-sim-skipped': simulationStatus === 'skipped',
+        'is-sim-dimmed': isSimulationActive && !simulationStatus,
+      }"
       :aria-selected="selected"
       :data-approval-node-id="node.id"
       :data-required="node.required ? 'true' : undefined"
@@ -30,6 +36,13 @@
       @keydown.enter="emits('select', node.id)"
       @keydown.space.prevent="emits('select', node.id)"
     >
+      <span
+        v-if="simulationStatus"
+        class="pointer-events-none absolute -top-9 right-10 z-30 rounded-full px-7 py-1 text-10px text-white font-600 shadow-xs"
+        :class="simulationStatus === 'skipped' ? 'bg-secondary' : 'bg-success'"
+      >
+        {{ simulationStatus === 'skipped' ? '已跳过' : '路径命中' }}
+      </span>
       <component :is="nodeComponent" :node="node" :selected="selected" />
 
       <div
@@ -72,7 +85,15 @@
       <div
         v-for="branch in node.branches"
         :key="branch.id"
-        class="approval-branch min-w-250 rounded-10 b-1-secondary bg-fill p-10"
+        class="approval-branch min-w-250 rounded-10 b-1-secondary bg-fill p-10 transition-[border-color,opacity,box-shadow] duration-200"
+        :class="{
+          'is-sim-branch-hit': simulatedBranchIds.has(branch.id),
+          'is-sim-dimmed':
+            isSimulationActive &&
+            node.type === 'condition' &&
+            simulatedNodeStatusMap.has(node.id) &&
+            !simulatedBranchIds.has(branch.id),
+        }"
       >
         <div class="mb-10 flex items-start justify-between gap-8">
           <div class="min-w-0">
@@ -80,7 +101,7 @@
               {{ branch.title }}
             </strong>
             <small class="mt-3 block line-clamp-2 text-11px text-secondary">
-              {{ getBranchSummary(branch) }}
+              {{ formatBranchSummary(branch) }}
             </small>
           </div>
           <span
@@ -94,7 +115,10 @@
           v-for="child in branch.nodes"
           :key="child.id"
           :node="child"
+          :readonly="readonly"
           :selected-ids="selectedIds"
+          :simulated-branch-ids="simulatedBranchIds"
+          :simulated-node-status-map="simulatedNodeStatusMap"
           @add-after="handleChildAddAfter"
           @duplicate="emits('duplicate', $event)"
           @move-node="(id, offset) => emits('moveNode', id, offset)"
@@ -124,7 +148,12 @@
 import { APPROVAL_WORKFLOW_SELECTORS } from '../constants'
 import { useApprovalNodeContextMenu } from '../hooks'
 import { resolveApprovalNodeComponent } from './nodes'
-import type { ApprovalBranch, ApprovalNode, ApprovalNodeType } from '../types'
+import { formatBranchSummary } from './nodes/node-formatters'
+import type {
+  ApprovalNode,
+  ApprovalNodeType,
+  ApprovalSimulationStep,
+} from '../types'
 
 defineOptions({ name: 'ApprovalNodeCard' })
 
@@ -133,8 +162,22 @@ const props = withDefaults(
     node: ApprovalNode
     selectedIds: readonly string[]
     readonly?: boolean
+    simulatedNodeStatusMap?: ReadonlyMap<
+      string,
+      ApprovalSimulationStep['status']
+    >
+    simulatedBranchIds?: ReadonlySet<string>
   }>(),
-  { readonly: false }
+  {
+    readonly: false,
+    simulatedNodeStatusMap: () => new Map(),
+    simulatedBranchIds: () => new Set(),
+  }
+)
+
+const isSimulationActive = computed(() => props.simulatedNodeStatusMap.size > 0)
+const simulationStatus = computed(() =>
+  props.simulatedNodeStatusMap.get(props.node.id)
 )
 
 const emits = defineEmits<{
@@ -144,13 +187,6 @@ const emits = defineEmits<{
   remove: [id: string]
   select: [id: string]
 }>()
-
-function getBranchSummary(branch: ApprovalBranch) {
-  if (!branch.rules.length) return '默认分支'
-  return branch.rules
-    .map((rule) => `${rule.label} ${rule.operator} ${rule.value}`)
-    .join(' 或 ')
-}
 
 const selected = computed(() => props.selectedIds.includes(props.node.id))
 const nodeComponent = computed(() =>
@@ -323,5 +359,25 @@ function handleChildAddAfter(id: string, type: ApprovalNodeType) {
   background: rgb(var(--w-border-main));
   border-radius: 999px;
   transform: translateX(-50%);
+}
+
+.approval-node.is-sim-hit {
+  border-color: rgb(var(--w-color-success));
+  box-shadow: 0 0 0 3px rgb(var(--w-color-success) / 18%);
+}
+
+.approval-node.is-sim-skipped {
+  border-style: dashed;
+  opacity: 0.72;
+}
+
+.approval-node.is-sim-dimmed,
+.approval-branch.is-sim-dimmed {
+  opacity: 0.42;
+}
+
+.approval-branch.is-sim-branch-hit {
+  border-color: rgb(var(--w-color-success) / 70%);
+  box-shadow: 0 0 0 2px rgb(var(--w-color-success) / 14%);
 }
 </style>

@@ -1,0 +1,25 @@
+export {
+  cloneComponentProps,
+  createFormNodeId,
+  DEFAULT_OPTIONS,
+  getWidgetDefinition,
+  getWidgetModule,
+  PALETTE_GROUPS,
+  resolveWidgetRenderer,
+  VALIDATION_PRESET_MAP,
+  VALIDATION_PRESETS,
+  WIDGET_MODULES,
+  WIDGET_REGISTRY,
+} from './widgets'
+export type {
+  FieldWidgetDefinition,
+  FormWidgetModule,
+  PaletteGroup,
+  PaletteItem,
+  ValidationPresetMeta,
+  WidgetCapabilities,
+  WidgetCategory,
+  WidgetPropsPanelProps,
+  WidgetRenderMode,
+  WidgetRenderProps,
+} from './widgets'

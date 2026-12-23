@@ -1,5 +1,5 @@
 import { cloneDeep } from 'es-toolkit'
-import { MarkerType, Position, type XYPosition } from '@vue-flow/core'
+import { MarkerType, Position, type XYPosition } from '@xyflow/vue'
 import {
   requireWorkflowNodeDefinition,
   validateWorkflowSchema as validateDomainWorkflowSchema,

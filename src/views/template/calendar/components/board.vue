@@ -3,7 +3,7 @@
     ref="calendarRoot"
     class="calendar min-h-0 flex flex-col overflow-hidden rounded-8 b-1-secondary bg-container"
   >
-    <Skeleton :loading="loading" class="min-h-0 flex-1 flex flex-col">
+    <AppSkeleton :loading="loading" class="min-h-0 flex-1 flex flex-col">
       <div
         class="flex items-center justify-between gap-12 b-b-1-secondary px-14 py-12 max-md:(flex-col items-start)"
       >
@@ -49,12 +49,12 @@
           </div>
         </div>
       </div>
-    </Skeleton>
+    </AppSkeleton>
   </main>
 </template>
 
 <script setup lang="ts">
-import { Skeleton } from 'skullet/vue'
+import { AppSkeleton } from '@/components'
 import { DayFlowCalendar } from '@dayflow/vue'
 import type { UseCalendarAppReturn } from '@dayflow/core'
 

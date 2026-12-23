@@ -1,8 +1,8 @@
 <template>
   <ConfigPanel
-    description="设置附件、图片与导出文件使用的对象存储服务。"
-    icon="i-lucide:hard-drive"
-    title="存储配置"
+    :description="description"
+    :icon="meta.icon"
+    :title="panelTitle"
     @reset="reset"
     @save="save"
   >
@@ -13,85 +13,119 @@
       layout="horizontal"
     >
       <div class="grid grid-cols-1 gap-x-16 md:grid-cols-2">
-        <a-form-item label="对象存储服务商" name="provider">
-          <a-select v-model:value="form.provider" :options="providerOptions" />
-        </a-form-item>
-        <a-form-item label="区域" name="region">
+        <template v-if="meta.hasCredentials">
+          <a-form-item label="区域" name="region">
+            <a-input
+              v-model:value="form.region"
+              allow-clear
+              :placeholder="meta.regionPlaceholder"
+            />
+          </a-form-item>
+          <a-form-item label="Bucket" name="bucket">
+            <a-input v-model:value="form.bucket" allow-clear />
+          </a-form-item>
+          <a-form-item :label="meta.accessKeyLabel" name="accessKeyId">
+            <a-input v-model:value="form.accessKeyId" allow-clear />
+          </a-form-item>
+          <a-form-item :label="meta.secretKeyLabel" name="accessKeySecret">
+            <a-input-password
+              v-model:value="form.accessKeySecret"
+              allow-clear
+            />
+          </a-form-item>
+        </template>
+        <a-form-item
+          v-else
+          extra="相对项目根目录，需保证进程对该目录有读写权限。"
+          label="存储根目录"
+          name="rootPath"
+        >
           <a-input
-            v-model:value="form.region"
+            v-model:value="form.rootPath"
             allow-clear
-            placeholder="例如：cn-hangzhou"
+            placeholder="storage/uploads"
           />
         </a-form-item>
-        <a-form-item label="Endpoint" name="endpoint">
-          <a-input
-            v-model:value="form.endpoint"
-            allow-clear
-            :placeholder="OSS_ENDPOINT_PLACEHOLDER"
-          />
-        </a-form-item>
-        <a-form-item label="Bucket" name="bucket">
-          <a-input v-model:value="form.bucket" allow-clear />
-        </a-form-item>
-        <a-form-item label="Access Key ID" name="accessKeyId">
-          <a-input v-model:value="form.accessKeyId" allow-clear />
-        </a-form-item>
-        <a-form-item label="Access Key Secret" name="accessKeySecret">
-          <a-input-password v-model:value="form.accessKeySecret" allow-clear />
-        </a-form-item>
+
         <a-form-item label="公开访问域名" name="publicDomain">
           <a-input
             v-model:value="form.publicDomain"
             allow-clear
-            :placeholder="CDN_DOMAIN_PLACEHOLDER"
+            placeholder="https://cdn.example.com"
           />
         </a-form-item>
         <a-form-item label="文件路径前缀" name="pathPrefix">
           <a-input v-model:value="form.pathPrefix" allow-clear />
         </a-form-item>
       </div>
+
+      <a-form-item
+        v-if="meta.hasCredentials"
+        extra="留空时按服务商默认地址拼接，自定义 Endpoint 需带协议头。"
+        label="Endpoint"
+        name="endpoint"
+      >
+        <a-input
+          v-model:value="form.endpoint"
+          allow-clear
+          :placeholder="meta.endpointPlaceholder"
+        />
+      </a-form-item>
     </a-form>
   </ConfigPanel>
 </template>
 
 <script setup lang="ts">
+import { STORAGE_PROVIDERS } from '../constants'
 import { useSystemConfig } from '../hooks'
 import ConfigPanel from './config-panel.vue'
 
 interface OssConfigForm {
-  provider: string
-  endpoint: string
   region: string
   bucket: string
   accessKeyId: string
   accessKeySecret: string
+  rootPath: string
   publicDomain: string
   pathPrefix: string
+  endpoint: string
 }
 
-/** OSS Endpoint 与公开访问域名的占位示例 */
-const OSS_ENDPOINT_PLACEHOLDER = 'https://oss.example.com'
-const CDN_DOMAIN_PLACEHOLDER = 'https://cdn.example.com'
+const props = defineProps<{
+  /**
+   * @desc 当前存储服务商标识,由菜单传入
+   */
+  provider: string
+}>()
 
-const providerOptions = [
-  { label: '阿里云 OSS', value: 'aliyun-oss' },
-  { label: '腾讯云 COS', value: 'tencent-cos' },
-  { label: 'AWS S3', value: 'aws-s3' },
-  { label: 'MinIO', value: 'minio' },
-]
+const meta = computed(
+  () =>
+    STORAGE_PROVIDERS.find((item) => item.key === props.provider) ??
+    STORAGE_PROVIDERS[0]
+)
+
+const panelTitle = computed(() =>
+  meta.value.hasCredentials ? `${meta.value.label}对象存储` : meta.value.label
+)
+
+const description = computed(() =>
+  meta.value.hasCredentials
+    ? `配置 ${meta.value.label} 的 Bucket、访问密钥与加速域名。`
+    : '配置文件在服务器本地磁盘的存放目录与访问地址。'
+)
 
 const { form, save, reset } = useSystemConfig<OssConfigForm>({
-  key: 'oss',
-  label: '存储配置',
+  key: `storage:${props.provider}`,
+  label: panelTitle.value,
   defaults: {
-    provider: 'aliyun-oss',
-    endpoint: '',
     region: '',
     bucket: '',
     accessKeyId: '',
     accessKeySecret: '',
+    rootPath: 'storage/uploads',
     publicDomain: '',
     pathPrefix: 'uploads/',
+    endpoint: '',
   },
 })
 </script>

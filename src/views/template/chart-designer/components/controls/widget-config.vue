@@ -184,13 +184,11 @@ function updateText(
 ) {
   return (event: Event) => {
     const target = event.target
-    if (
-      !(
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLSelectElement ||
-        target instanceof HTMLTextAreaElement
-      )
-    )
+    if (!(
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLSelectElement ||
+      target instanceof HTMLTextAreaElement
+    ))
       return
     updateWidget({ [key]: target.value })
   }

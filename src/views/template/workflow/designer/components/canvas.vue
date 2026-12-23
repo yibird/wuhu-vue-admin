@@ -23,7 +23,7 @@
       :id="WORKFLOW_FLOW_ID"
       v-model:nodes="nodes"
       v-model:edges="edges"
-      class="min-h-0 min-w-0 [background:var(--w-workflow-canvas-background)] [&_.vue-flow\_\_pane.dragging]:cursor-grabbing [&_.vue-flow\_\_selection]:bg-primary/12 [&_.vue-flow\_\_selection]:border-1 [&_.vue-flow\_\_selection]:border-primary [&_.vue-flow\_\_selection]:border-solid [&_.vue-flow\_\_selection]:shadow-focus [&_.vue-flow\_\_node]:rounded-12 [&_.vue-flow\_\_node.selected]:shadow-none [&_.vue-flow\_\_node.dragging]:!z-30 [&_.vue-flow\_\_node.dragging]:!transition-none [&_.vue-flow\_\_node.dragging]:will-change-transform [&_.vue-flow\_\_edge-path]:[stroke-linecap:round] [&_.vue-flow\_\_edge-path]:[stroke-linejoin:round] [&_.vue-flow\_\_handle.valid]:shadow-focus [&.canvas-mode-pan_.vue-flow\_\_pane]:cursor-grab [&.canvas-mode-select_.vue-flow\_\_pane]:cursor-crosshair"
+      class="min-h-0 min-w-0 [background:var(--w-workflow-canvas-background)] [&_.vue-flow\_\_pane.dragging::before]:cursor-grabbing [&_.vue-flow\_\_selection]:bg-primary/12 [&_.vue-flow\_\_selection]:border-1 [&_.vue-flow\_\_selection]:border-primary [&_.vue-flow\_\_selection]:border-solid [&_.vue-flow\_\_selection]:shadow-focus [&_.vue-flow\_\_node]:rounded-12 [&_.vue-flow\_\_node.selected]:shadow-none [&_.vue-flow\_\_node.dragging]:!z-30 [&_.vue-flow\_\_node.dragging]:!transition-none [&_.vue-flow\_\_node.dragging]:will-change-transform [&_.vue-flow\_\_edge-path]:[stroke-linecap:round] [&_.vue-flow\_\_edge-path]:[stroke-linejoin:round] [&_.vue-flow\_\_handle.valid]:shadow-focus [&.canvas-mode-pan_.vue-flow\_\_pane::before]:cursor-grab [&.canvas-mode-select_.vue-flow\_\_pane]:cursor-crosshair [&.canvas-mode-select_.vue-flow\_\_pane::before]:cursor-crosshair"
       :class="{
         'canvas-mode-pan': interactionMode === 'pan',
         'canvas-mode-select': interactionMode === 'select',
@@ -34,7 +34,8 @@
       :default-viewport="{ x: 80, y: 60, zoom: 0.7 }"
       :elevate-edges-on-select="true"
       :elevate-nodes-on-select="true"
-      :connection-line-options="connectionLineOptions"
+      :connection-line-type="ConnectionLineType.Bezier"
+      :connection-line-style="connectionLineStyle"
       :is-valid-connection="isValidConnection"
       :connection-radius="24"
       :max-zoom="1.6"
@@ -47,7 +48,7 @@
       :pan-on-drag="panOnDrag"
       :pan-on-scroll="true"
       :select-nodes-on-drag="true"
-      :selection-key-code="selectionKeyCode"
+      :selection-on-drag="selectionOnDrag"
       :selection-mode="SelectionMode.Partial"
       :snap-grid="[16, 16]"
       :snap-to-grid="true"
@@ -59,12 +60,12 @@
       @node-drag-stop="handleNodeDragStop"
       @pane-click="$emit('pane-click')"
       @pane-context-menu="$emit('pane-context-menu', $event)"
-      @pane-ready="handlePaneReady"
+      @init="handlePaneReady"
     >
       <Background
         v-if="showCanvasGrid"
         :gap="18"
-        pattern-color="rgb(var(--w-workflow-grid-color))"
+        color="rgb(var(--w-workflow-grid-color))"
       />
       <MiniMap
         pannable
@@ -288,8 +289,7 @@
 </template>
 
 <script setup lang="ts">
-import { Background } from '@vue-flow/background'
-import { MiniMap } from '@vue-flow/minimap'
+import type { CSSProperties } from 'vue'
 import { useTheme } from '@/theme'
 import { THEME_MODE } from '@/constants'
 import {
@@ -297,21 +297,20 @@ import {
   getWorkflowNodeDefinition,
 } from '../../domain'
 import {
+  Background,
   ConnectionLineType,
+  MiniMap,
   SelectionMode,
   VueFlow,
   useVueFlow,
   type Connection,
-  type ConnectionLineOptions,
   type DefaultEdgeOptions,
   type EdgeMouseEvent,
+  type IsValidConnection,
   type NodeDragEvent,
   type NodeMouseEvent,
-  type ValidConnectionFunc,
-} from '@vue-flow/core'
-import '@vue-flow/core/dist/style.css'
-import '@vue-flow/core/dist/theme-default.css'
-import '@vue-flow/minimap/dist/style.css'
+} from '@xyflow/vue'
+import '@xyflow/vue/style.css'
 import CanvasHeader from './canvas-header.vue'
 import CanvasToolbar from './canvas-toolbar.vue'
 import CustomEdge from './custom-edge.vue'
@@ -332,8 +331,10 @@ const edges = defineModel<WorkflowEdge[]>('edges', { required: true })
 const { themeMode } = useTheme()
 const showCanvasGrid = computed(() => themeMode.value !== THEME_MODE.Dark)
 
-const { fitView, zoomIn, zoomOut, zoomTo, viewport } =
-  useVueFlow(WORKFLOW_FLOW_ID)
+const { fitView, zoomIn, zoomOut, zoomTo, viewport } = useVueFlow<
+  WorkflowNode,
+  WorkflowEdge
+>()
 
 const props = defineProps<{
   aiPanelOpen: boolean
@@ -357,12 +358,12 @@ const emits = defineEmits<{
   'cancel-run': []
   connect: [connection: Connection]
   'copy-schema': []
-  'edge-context-menu': [event: EdgeMouseEvent]
+  'edge-context-menu': [event: EdgeMouseEvent<WorkflowEdge>]
   'download-schema': []
-  'node-click': [event: NodeMouseEvent]
-  'node-context-menu': [event: NodeMouseEvent]
-  'node-drag-start': [event: NodeDragEvent]
-  'node-drag-stop': [event: NodeDragEvent]
+  'node-click': [event: NodeMouseEvent<WorkflowNode>]
+  'node-context-menu': [event: NodeMouseEvent<WorkflowNode>]
+  'node-drag-start': [event: NodeDragEvent<WorkflowNode>]
+  'node-drag-stop': [event: NodeDragEvent<WorkflowNode>]
   'pane-click': []
   'pane-context-menu': [event: MouseEvent]
   'remove-selected': []
@@ -383,17 +384,14 @@ type CanvasInteractionMode = 'pan' | 'select'
 
 const interactionMode = shallowRef<CanvasInteractionMode>('select')
 const panOnDrag = computed(() => interactionMode.value === 'pan')
-const selectionKeyCode = computed(() => interactionMode.value === 'select')
+const selectionOnDrag = computed(() => interactionMode.value === 'select')
 
-const connectionLineOptions: ConnectionLineOptions = {
-  type: ConnectionLineType.Bezier,
-  style: {
-    stroke: 'rgb(var(--w-color-primary))',
-    strokeWidth: 2,
-    strokeDasharray: '6 4',
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-  },
+const connectionLineStyle: CSSProperties = {
+  stroke: 'rgb(var(--w-color-primary))',
+  strokeWidth: 2,
+  strokeDasharray: '6 4',
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
 }
 
 const testStatusClass: Record<WorkflowTestCase['status'], string> = {
@@ -421,15 +419,15 @@ function handleZoomReset() {
   zoomTo(1)
 }
 
-function handleNodeDragStart(event: NodeDragEvent) {
+function handleNodeDragStart(event: NodeDragEvent<WorkflowNode>) {
   emits('node-drag-start', event)
 }
 
-function handleNodeDragStop(event: NodeDragEvent) {
+function handleNodeDragStop(event: NodeDragEvent<WorkflowNode>) {
   emits('node-drag-stop', event)
 }
 
-const isValidConnection: ValidConnectionFunc = (connection) => {
+const isValidConnection: IsValidConnection = (connection) => {
   if (connection.source === connection.target) return false
   const connectionId = 'id' in connection ? connection.id : undefined
   const source = nodes.value.find((node) => node.id === connection.source)

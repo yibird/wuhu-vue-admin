@@ -6,6 +6,7 @@ export {
   getComponentName,
   getSafeRedirect,
   isMenu,
+  isRouteViewLoaded,
   menuToRoute,
   normalizePath,
   prefetchRouteView,

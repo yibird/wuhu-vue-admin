@@ -2,7 +2,6 @@
   <button
     type="button"
     class="w-layout-toolbar-item max-sm:hidden"
-    data-motion="tilt"
     @click="lock"
   >
     <Icon name="i-lucide:lock" :size="20" />

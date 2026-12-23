@@ -5,6 +5,7 @@ import {
   isTimeoutError,
   type BeforeErrorHook,
 } from 'ky'
+import { isApiError } from '@/errors'
 import { getResponseDedupKey, dedupeResponse } from '../dedupe'
 
 interface ResponseErrorInfo {
@@ -56,6 +57,13 @@ function resolveResponseErrorInfo(error: Error): ResponseErrorInfo | undefined {
 
   if (isNetworkError(error)) {
     return { status: 'NETWORK', message: DEFAULT_NETWORK_ERROR }
+  }
+
+  if (isApiError(error)) {
+    return {
+      status: error.code ?? 'API_ERROR',
+      message: error.message || DEFAULT_RESPONSE_ERROR,
+    }
   }
 
   if (error.message === NO_AUTH_TOKEN_ERROR) {

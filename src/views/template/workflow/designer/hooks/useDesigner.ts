@@ -2,7 +2,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import {
   MarkerType,
-  useVueFlow,
+  setupVueFlow,
+  useVueFlowStore,
   type Connection,
   type DefaultEdgeOptions,
   type EdgeMouseEvent,
@@ -10,7 +11,7 @@ import {
   type NodeDragEvent,
   type NodeMouseEvent,
   type XYPosition,
-} from '@vue-flow/core'
+} from '@xyflow/vue'
 import { message } from 'antdv-next'
 import { useWorkflowHistory } from './useWorkflowHistory'
 import {
@@ -158,12 +159,12 @@ export function useWorkflowDesigner(options: UseWorkflowDesignerOptions = {}) {
   const { copy, isSupported } = useClipboard({ legacy: true })
   const {
     fitView,
-    flowToScreenCoordinate,
+    flowToScreenPosition,
     getSelectedNodes,
     getViewport,
-    screenToFlowCoordinate,
-    vueFlowRef,
-  } = useVueFlow(WORKFLOW_FLOW_ID)
+    screenToFlowPosition,
+  } = setupVueFlow<WorkflowNode, WorkflowEdge>({ id: WORKFLOW_FLOW_ID })
+  const flowStore = useVueFlowStore<WorkflowNode, WorkflowEdge>()
   const initialSchema = cloneSchema(initialWorkflowSchema)
   if (options.initialTitle) initialSchema.title = options.initialTitle
   const initialFlow = schemaToFlow(initialSchema)
@@ -236,8 +237,8 @@ export function useWorkflowDesigner(options: UseWorkflowDesignerOptions = {}) {
     () => compileWorkflowSchema(getCurrentSchema()).validation.issues
   )
   const selectedNodesForAction = computed<WorkflowNode[]>(() => {
-    const flowSelectedNodes = getSelectedNodes.value as WorkflowNode[]
-    if (flowSelectedNodes.length) return flowSelectedNodes
+    const flowSelectedNodes = getSelectedNodes.value
+    if (flowSelectedNodes.length) return [...flowSelectedNodes]
     return selectedNode.value ? [selectedNode.value] : []
   })
   const canRemoveSelected = computed(
@@ -555,12 +556,12 @@ export function useWorkflowDesigner(options: UseWorkflowDesignerOptions = {}) {
     syncSchemaFromFlow(nodes.value, edges.value)
   }
 
-  function handleNodeClick(event: NodeMouseEvent) {
+  function handleNodeClick(event: NodeMouseEvent<WorkflowNode>) {
     selectedNodeId.value = event.node.id
     closeContextMenu()
   }
 
-  function handleNodeDragStop(event: NodeDragEvent) {
+  function handleNodeDragStop(event: NodeDragEvent<WorkflowNode>) {
     const draggedPositions = new Map(
       event.nodes.map((node) => [node.id, { ...node.position }])
     )
@@ -792,7 +793,7 @@ export function useWorkflowDesigner(options: UseWorkflowDesignerOptions = {}) {
     }
 
     const { zoom } = getViewport()
-    const sourceScreenPosition = flowToScreenCoordinate(source.position)
+    const sourceScreenPosition = flowToScreenPosition(source.position)
     const position = getNodePositionAtScreenPoint(
       sourceScreenPosition.x + 80 * zoom + (NODE_WIDTH * zoom) / 2,
       sourceScreenPosition.y + 80 * zoom + (NODE_HEIGHT * zoom) / 2
@@ -822,7 +823,7 @@ export function useWorkflowDesigner(options: UseWorkflowDesignerOptions = {}) {
     if (!source || !item) return
 
     const { zoom } = getViewport()
-    const sourceScreenPosition = flowToScreenCoordinate(source.position)
+    const sourceScreenPosition = flowToScreenPosition(source.position)
     const nodeWidth = NODE_WIDTH * zoom
     const nodeHeight = NODE_HEIGHT * zoom
 
@@ -966,7 +967,7 @@ export function useWorkflowDesigner(options: UseWorkflowDesignerOptions = {}) {
     closeContextMenu()
   }
 
-  function openNodeContextMenu(event: NodeMouseEvent) {
+  function openNodeContextMenu(event: NodeMouseEvent<WorkflowNode>) {
     event.event.preventDefault()
     const position = getClientPosition(event.event)
     showContextMenu({
@@ -978,7 +979,7 @@ export function useWorkflowDesigner(options: UseWorkflowDesignerOptions = {}) {
     })
   }
 
-  function openEdgeContextMenu(event: EdgeMouseEvent) {
+  function openEdgeContextMenu(event: EdgeMouseEvent<WorkflowEdge>) {
     event.event.preventDefault()
     const position = getClientPosition(event.event)
     showContextMenu({
@@ -1257,14 +1258,14 @@ export function useWorkflowDesigner(options: UseWorkflowDesignerOptions = {}) {
   }
 
   function getDefaultNodePosition(): XYPosition {
-    const canvas = vueFlowRef.value?.getBoundingClientRect()
+    const canvas = flowStore.vueFlowRef?.getBoundingClientRect()
     const x = (canvas?.left ?? 0) + (canvas?.width ?? 720) / 2
     const y = (canvas?.top ?? 0) + (canvas?.height ?? 520) / 2
     return getNodePositionAtScreenPoint(x, y)
   }
 
   function getNodePositionAtScreenPoint(x: number, y: number): XYPosition {
-    const canvas = vueFlowRef.value?.getBoundingClientRect()
+    const canvas = flowStore.vueFlowRef?.getBoundingClientRect()
     const zoom = Math.max(getViewport().zoom, 0.01)
     const nodeWidth = NODE_WIDTH
     const nodeHeight = NODE_HEIGHT
@@ -1284,7 +1285,7 @@ export function useWorkflowDesigner(options: UseWorkflowDesignerOptions = {}) {
       minCenterY,
       canvasBottom - 16 - nodeScreenHeight / 2
     )
-    const center = screenToFlowCoordinate({
+    const center = screenToFlowPosition({
       x: Math.min(Math.max(x, minCenterX), maxCenterX),
       y: Math.min(Math.max(y, minCenterY), maxCenterY),
     })

@@ -9,6 +9,7 @@
         key="conversation"
         :conversations="conversations"
         :active-conversation-id="activeConversationId"
+        :drafts-by-conversation="draftsByConversation"
         @select="handleConversationSelect"
         @create-group="emits('open-create-group')"
         @add-contact="emits('open-add-contact')"
@@ -79,6 +80,7 @@ withDefaults(
   defineProps<{
     activeKey?: NavType
     conversations?: Conversation[]
+    draftsByConversation?: Record<string, string>
     contacts?: Contact[]
     friendGroups?: FriendGroup[]
     groups?: Conversation[]
@@ -88,6 +90,7 @@ withDefaults(
   {
     activeKey: 'conversation',
     conversations: () => [],
+    draftsByConversation: () => ({}),
     contacts: () => [],
     friendGroups: () => [],
     groups: () => [],

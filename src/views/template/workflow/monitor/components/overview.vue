@@ -1,5 +1,5 @@
 <template>
-  <Skeleton :loading="loading">
+  <AppSkeleton :loading="loading" variant="card" :count="4" :columns="4">
     <section class="grid grid-cols-2 gap-10 xl:grid-cols-4 max-sm:grid-cols-1">
       <Motion
         v-for="(metric, index) in metrics"
@@ -29,11 +29,11 @@
         </div>
       </Motion>
     </section>
-  </Skeleton>
+  </AppSkeleton>
 </template>
 
 <script setup lang="ts">
-import { Skeleton } from 'skullet/vue'
+import { AppSkeleton } from '@/components'
 import { Motion } from 'motion-v'
 
 const props = defineProps<{

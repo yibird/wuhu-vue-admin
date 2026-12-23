@@ -5,6 +5,8 @@ export type {
   AnimatedGroupSlots,
   MotionType,
 } from './animated'
+export { AppSkeleton } from './app-skeleton'
+export type { AppSkeletonProps } from './app-skeleton'
 export { AppWatermark } from './app-watermark'
 export { Card } from './card'
 export type { CardProps, CardSlots } from './card'

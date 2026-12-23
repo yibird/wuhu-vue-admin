@@ -1,8 +1,13 @@
 import type {
   ApprovalCategoryResp,
   ApprovalDefinitionResp,
+  ApprovalDefinitionVersion,
+  ApprovalDefinitionVersionKind,
+  ApprovalDelegationResp,
   ApprovalInstanceResp,
   ApprovalInstanceStep,
+  ApprovalInterventionReq,
+  CreateApprovalDelegationReq,
 } from '@/apis'
 import type {
   ApprovalNodeConfig,
@@ -32,18 +37,29 @@ function createBaseFields(index: number) {
   }
 }
 
-function createNodeConfig(mode: string): ApprovalNodeConfig {
+function createNodeConfig(
+  mode: ApprovalNodeConfig['assignee']['rules'][number]['mode']
+): ApprovalNodeConfig {
   return {
     assignee: {
-      mode: mode as ApprovalNodeConfig['assignee']['mode'],
-      users: [],
-      roles: mode === 'role' ? ['部门主管'] : [],
-      supervisorLevel: 1,
+      rules: [
+        {
+          id: `rule-${mode}`,
+          mode,
+          users: [],
+          roles: mode === 'role' ? ['部门主管'] : [],
+          formField: '',
+          supervisorLevel: 1,
+          matrixRole: '财务初审',
+          matrixDeptField: '__initiatorDept__',
+        },
+      ],
       multiMode: 'sequential',
       percent: 100,
       emptyStrategy: 'admin',
       allowSelfApproval: false,
       deduplicate: true,
+      skipAdjacentSameApprover: false,
     },
     actions: [
       'agree',
@@ -53,8 +69,26 @@ function createNodeConfig(mode: string): ApprovalNodeConfig {
       'rollback',
       'comment',
     ],
-    conditionRules: [],
-    fieldPermissions: [],
+    fieldPermissions: [
+      {
+        field: 'applicant',
+        label: '申请人',
+        mode: mode === 'initiator' ? 'editable' : 'readonly',
+        required: mode === 'initiator',
+      },
+      {
+        field: 'reason',
+        label: '申请事由',
+        mode: mode === 'initiator' ? 'editable' : 'readonly',
+        required: mode === 'initiator',
+      },
+      {
+        field: 'amount',
+        label: '金额',
+        mode: mode === 'initiator' ? 'editable' : 'readonly',
+        required: false,
+      },
+    ],
     timeout: {
       enabled: false,
       hours: 24,
@@ -63,11 +97,20 @@ function createNodeConfig(mode: string): ApprovalNodeConfig {
       autoAction: 'none',
     },
     ccUsers: [],
-    formRequiredFields: [],
     messageTemplate: '您有一条审批任务待处理：${workflowName}',
     webhookUrl: '',
     subProcessId: '',
     script: 'return { approved: true }',
+    routing: {
+      rollbackTarget: 'previous',
+      rollbackResubmitMode: 'stepByStep',
+      addSignModes: ['before', 'after', 'consult'],
+      revokePolicy: 'beforeRead',
+      commentRequiredOnApprove: false,
+      commentRequiredOnReject: true,
+      quickComments: ['同意', '请补充附件后重新提交', '已阅，按制度执行'],
+    },
+    nodeActions: [],
   }
 }
 
@@ -76,12 +119,12 @@ function createSchema(
   description: string
 ): ApprovalWorkflowSchema {
   return {
-    $schema: 'https://wuhu.dev/schemas/approval-workflow/v1.json',
+    $schema: 'https://wuhu.dev/schemas/approval-workflow/v2.json',
     settings: {
       id: '',
       name,
       group: '默认分组',
-      version: '1.0.0',
+      version: '2.0.0',
       state: 'draft',
       description,
       allowRevoke: true,
@@ -97,6 +140,109 @@ function createSchema(
       { key: 'reason', label: '申请事由', type: 'text', required: true },
       { key: 'amount', label: '金额', type: 'money', required: false },
     ],
+    formSchema: {
+      $schema: 'https://wuhu.dev/schemas/approval-form/v2.json',
+      version: '2.0.0',
+      config: {
+        layout: 'horizontal',
+        labelWidth: 104,
+        labelAlign: 'right',
+        size: 'middle',
+        gutter: 16,
+        colon: true,
+        submitText: '提交审批',
+        serialNumber: {
+          enabled: false,
+          prefix: 'APV',
+          dateFormat: 'YYYYMM',
+          digits: 4,
+          resetCycle: 'monthly',
+          separator: '-',
+        },
+      },
+      fields: [
+        {
+          id: 'node_applicant',
+          name: 'applicant',
+          type: 'user',
+          label: '申请人',
+          layout: { span: 12 },
+          componentProps: { placeholder: '请选择人员', allowClear: true },
+          validation: { required: true },
+        },
+        {
+          id: 'node_reason',
+          name: 'reason',
+          type: 'text',
+          label: '申请事由',
+          layout: { span: 24 },
+          componentProps: { placeholder: '请输入', allowClear: true },
+          validation: { required: true },
+        },
+        {
+          id: 'node_amount',
+          name: 'amount',
+          type: 'money',
+          label: '金额',
+          layout: { span: 12 },
+          componentProps: {
+            placeholder: '请输入金额',
+            currency: '¥',
+            precision: 2,
+          },
+          validation: { required: false, min: 0 },
+        },
+      ],
+      rules: [],
+    },
+    extensions: {
+      notifications: {
+        channels: ['站内信'],
+        onSubmit: true,
+        onPending: true,
+        onApproved: true,
+        onRejected: true,
+        onCc: true,
+        onTimeout: true,
+      },
+      timeout: {
+        enabled: false,
+        hours: 24,
+        remindEveryHours: 4,
+        escalation: 'admin',
+      },
+      exception: {
+        emptyApprover: 'admin',
+        duplicateApprover: 'dedupe',
+        nodeFailure: 'pause',
+      },
+      initiation: {
+        allowRevoke: true,
+        allowResubmit: true,
+        maxResubmitCount: 3,
+        allowUrge: true,
+        allowTerminate: false,
+      },
+      dataPermission: {
+        dataScope: 'self',
+        adminUserIds: [],
+      },
+      automation: [],
+      approvalMatrix: [
+        {
+          id: 'matrix-sales-fin',
+          department: '销售一部',
+          role: '财务初审',
+          approvers: [{ id: 'matrix-u-1', name: '王芳', dept: '财务部' }],
+        },
+        {
+          id: 'matrix-default-fin',
+          department: '*',
+          role: '财务初审',
+          approvers: [{ id: 'matrix-u-1', name: '王芳', dept: '财务部' }],
+        },
+      ],
+    },
     nodes: [
       {
         id: 'start',
@@ -502,7 +648,10 @@ export function findDefinition(id: string) {
 }
 
 export function appendDefinition(
-  input: Partial<ApprovalDefinitionResp>
+  input: Partial<ApprovalDefinitionResp> & {
+    recordVersion?: boolean
+    versionRemark?: string
+  }
 ): ApprovalDefinitionResp {
   const index = definitionDataSource.length
   const category = findCategory(input.categoryId ?? '')
@@ -534,23 +683,34 @@ export function appendDefinition(
     },
   }
   definitionDataSource.unshift(definition)
+  if (input.recordVersion !== false) {
+    recordDefinitionVersion(definition, {
+      kind: definition.state === 'published' ? 'published' : 'draft',
+      remark: input.versionRemark ?? '保存草稿',
+      operatorName: definition.ownerName,
+    })
+  }
   syncCategoryCounts()
   return definition
 }
 
 export function updateDefinition(
-  input: Partial<ApprovalDefinitionResp> & { id: string }
+  input: Partial<ApprovalDefinitionResp> & {
+    id: string
+    recordVersion?: boolean
+    versionRemark?: string
+  }
 ) {
   const current = findDefinition(input.id)
   if (!current) return undefined
 
-  const category = input.categoryId ? findCategory(input.categoryId) : undefined
-  Object.assign(current, input, {
+  ensureSeededVersions(current)
+  const { recordVersion = true, versionRemark, ...rest } = input
+  const category = rest.categoryId ? findCategory(rest.categoryId) : undefined
+  Object.assign(current, rest, {
     categoryName: category?.name ?? current.categoryName,
     updatedAt: new Date().toISOString(),
-    nodeCount: input.schema
-      ? countSchemaNodes(input.schema)
-      : current.nodeCount,
+    nodeCount: rest.schema ? countSchemaNodes(rest.schema) : current.nodeCount,
   })
   current.schema = {
     ...current.schema,
@@ -563,19 +723,42 @@ export function updateDefinition(
       description: current.description ?? '',
     },
   }
+  if (recordVersion) {
+    recordDefinitionVersion(current, {
+      kind: 'draft',
+      remark: versionRemark ?? '保存草稿',
+      operatorName: rest.ownerName ?? current.ownerName,
+    })
+  }
   syncCategoryCounts()
   return current
 }
 
-export function publishDefinition(id: string) {
+export function publishDefinition(
+  id: string,
+  options?: { version?: string; remark?: string; operatorName?: string }
+) {
   const current = findDefinition(id)
   if (!current) return undefined
+  ensureSeededVersions(current)
+  const nextVersion =
+    options?.version?.trim() || current.schema.settings.version || '1.0.0'
   current.state = 'published'
   current.schema = {
     ...current.schema,
-    settings: { ...current.schema.settings, state: 'published' },
+    settings: {
+      ...current.schema.settings,
+      state: 'published',
+      version: nextVersion,
+    },
   }
   current.updatedAt = new Date().toISOString()
+  recordDefinitionVersion(current, {
+    kind: 'published',
+    version: nextVersion,
+    remark: options?.remark?.trim() || '发布新版本',
+    operatorName: options?.operatorName ?? current.ownerName,
+  })
   return current
 }
 
@@ -593,10 +776,69 @@ export function duplicateDefinition(id: string) {
 export function deleteDefinitions(ids: string[]) {
   for (let index = definitionDataSource.length - 1; index >= 0; index -= 1) {
     if (ids.includes(definitionDataSource[index].id)) {
+      versionStore.delete(definitionDataSource[index].id)
       definitionDataSource.splice(index, 1)
     }
   }
   syncCategoryCounts()
+}
+
+const versionStore = new Map<string, ApprovalDefinitionVersion[]>()
+
+function ensureSeededVersions(definition: ApprovalDefinitionResp) {
+  let list = versionStore.get(definition.id)
+  if (!list) {
+    list = [
+      {
+        id: `ver_${definition.id}_init`,
+        version: definition.schema.settings.version || 'v1',
+        kind: definition.state === 'published' ? 'published' : 'draft',
+        remark: definition.state === 'published' ? '初始发布版本' : '初始草稿',
+        categoryId: definition.categoryId,
+        operatorName: definition.ownerName,
+        savedAt: definition.updatedAt ?? new Date().toISOString(),
+        schema: structuredClone(definition.schema),
+      },
+    ]
+    versionStore.set(definition.id, list)
+  }
+  return list
+}
+
+function recordDefinitionVersion(
+  definition: ApprovalDefinitionResp,
+  options: {
+    kind: ApprovalDefinitionVersionKind
+    version?: string
+    remark?: string
+    operatorName?: string
+  }
+) {
+  const list = versionStore.get(definition.id) ?? []
+  const seq = list.length + 1
+  const versionLabel = options.version?.trim() || `v${seq}`
+  const snapshot: ApprovalDefinitionVersion = {
+    id: `ver_${definition.id}_${Date.now().toString(36)}_${seq}`,
+    version: versionLabel,
+    kind: options.kind,
+    remark: options.remark,
+    categoryId: definition.categoryId,
+    operatorName: options.operatorName ?? definition.ownerName,
+    savedAt: new Date().toISOString(),
+    schema: structuredClone(definition.schema),
+  }
+  const next = [snapshot, ...list].slice(0, 50)
+  versionStore.set(definition.id, next)
+  return snapshot
+}
+
+export function getDefinitionVersions(id: string): ApprovalDefinitionVersion[] {
+  const definition = findDefinition(id)
+  if (!definition) return []
+  return ensureSeededVersions(definition).map((item) => ({
+    ...item,
+    schema: structuredClone(item.schema),
+  }))
 }
 
 function countSchemaNodes(schema: ApprovalWorkflowSchema): number {
@@ -662,4 +904,149 @@ export function deleteCategories(ids: string[]) {
 
 export function findInstance(id: string) {
   return instanceDataSource.find((item) => item.id === id)
+}
+
+export function interveneInstance(
+  req: ApprovalInterventionReq
+): ApprovalInstanceResp | undefined {
+  const instance = findInstance(req.instanceId)
+  if (!instance) return undefined
+
+  const now = new Date().toISOString()
+  const operator = req.operatorName?.trim() || '系统管理员'
+  const reason = req.reason.trim() || '管理员流程干预'
+
+  if (req.action === 'reassign') {
+    const nextApprover = req.targetApproverName?.trim() || '管理员'
+    const pendingStep = [...instance.steps]
+      .reverse()
+      .find((step) => step.status === 'pending')
+    if (pendingStep) {
+      pendingStep.approverName = nextApprover
+      pendingStep.comment = `[管理员干预] ${operator} 将处理人调整为 ${nextApprover}：${reason}`
+    } else {
+      instance.steps.push({
+        id: `step-int-${Date.now().toString(36)}`,
+        nodeName: instance.currentNode || '当前审批节点',
+        approverName: nextApprover,
+        status: 'pending',
+        comment: `[管理员干预] ${operator} 转派至 ${nextApprover}：${reason}`,
+      })
+    }
+    if (instance.status === 'timeout') {
+      instance.status = 'running'
+    }
+  } else if (req.action === 'jump') {
+    const nextNode = req.targetNodeName?.trim() || '财务复核'
+    for (const step of instance.steps) {
+      if (step.status === 'pending') {
+        step.status = 'skipped'
+        step.handledAt = now
+        step.comment = `[管理员强跳] 由 ${operator} 跳过：${reason}`
+      }
+    }
+    instance.currentNode = nextNode
+    instance.status = 'pending'
+    instance.progress = Math.min(90, Math.max(instance.progress + 20, 60))
+    instance.steps.push({
+      id: `step-int-${Date.now().toString(36)}`,
+      nodeName: nextNode,
+      approverName: req.targetApproverName?.trim() || '待认领',
+      status: 'pending',
+      comment: `[管理员强跳] 由 ${operator} 跳转至此节点：${reason}`,
+    })
+  } else if (req.action === 'forceApprove') {
+    for (const step of instance.steps) {
+      if (step.status === 'pending') {
+        step.status = 'approved'
+        step.handledAt = now
+        step.comment = `[管理员强制归档] ${operator}：${reason}`
+      }
+    }
+    instance.status = 'approved'
+    instance.currentNode = '已归档'
+    instance.progress = 100
+    instance.finishedAt = now
+    instance.durationMs = Math.max(
+      60_000,
+      Date.now() - new Date(instance.startedAt).getTime()
+    )
+  } else if (req.action === 'terminate') {
+    for (const step of instance.steps) {
+      if (step.status === 'pending') {
+        step.status = 'rejected'
+        step.handledAt = now
+        step.comment = `[管理员强制终止] ${operator}：${reason}`
+      }
+    }
+    instance.status = 'terminated'
+    instance.currentNode = '已终止'
+    instance.finishedAt = now
+    instance.durationMs = Math.max(
+      60_000,
+      Date.now() - new Date(instance.startedAt).getTime()
+    )
+  }
+
+  return instance
+}
+
+export const delegationDataSource: ApprovalDelegationResp[] = [
+  {
+    id: 'del-001',
+    delegatorName: '王芳',
+    delegateeName: '李明',
+    definitionId: 'all',
+    definitionName: '全部审批流',
+    startDate: '2026-12-01',
+    endDate: '2026-12-31',
+    reason: '季度华东区财务巡检出差，审批事务暂由李明代理',
+    enabled: true,
+    createdAt: isoOffset(-5),
+  },
+  {
+    id: 'del-002',
+    delegatorName: '张敏',
+    delegateeName: '陈涛',
+    definitionId: definitionDataSource[0]?.id ?? 'all',
+    definitionName: definitionDataSource[0]?.name ?? '费用报销审批',
+    startDate: '2026-12-08',
+    endDate: '2026-12-15',
+    reason: '年假休假期间委托代理报销审批',
+    enabled: true,
+    createdAt: isoOffset(-2),
+  },
+]
+
+export function appendDelegation(
+  input: CreateApprovalDelegationReq
+): ApprovalDelegationResp {
+  const item: ApprovalDelegationResp = {
+    id: `del-${Date.now().toString(36)}`,
+    delegatorName: input.delegatorName.trim(),
+    delegateeName: input.delegateeName.trim(),
+    definitionId: input.definitionId || 'all',
+    definitionName: input.definitionName || '全部审批流',
+    startDate: input.startDate,
+    endDate: input.endDate,
+    reason: input.reason?.trim() || '',
+    enabled: true,
+    createdAt: new Date().toISOString(),
+  }
+  delegationDataSource.unshift(item)
+  return item
+}
+
+export function toggleDelegation(id: string, enabled: boolean) {
+  const target = delegationDataSource.find((item) => item.id === id)
+  if (!target) return undefined
+  target.enabled = enabled
+  return target
+}
+
+export function deleteDelegation(id: string) {
+  const idx = delegationDataSource.findIndex((item) => item.id === id)
+  if (idx === -1) return false
+  delegationDataSource.splice(idx, 1)
+  return true
 }

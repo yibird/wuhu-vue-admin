@@ -1,16 +1,20 @@
-import { computed, reactive, ref, toValue } from 'vue'
-import type { ComputedRef, Ref } from 'vue'
+import { computed, reactive, ref, toValue, watch } from 'vue'
+import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import { evaluateExpression, expressionFunctions } from '../expression'
 import { componentRegistry } from '../registry'
+import { clonePlain } from '../schema'
 import { actionRegistry, parseValueSchema } from './actions'
 import { executeQuery } from './datasource'
+import { executeEventFlow } from './event-flow'
+import type { EventFlowRunLog } from './event-flow'
 import { createPermissionChecker } from './permissions'
 import { runWorkflow as executeWorkflow } from './workflow'
 import type { WorkflowRunResult } from './workflow'
-import { structuredCloneSafe } from '../schema'
 import type {
   ApplicationSchema,
   ComponentSchema,
+  EventFlowNode,
+  FlatNodeRecord,
   PageSchema,
   QuerySchema,
 } from '../schema/types'
@@ -24,44 +28,76 @@ export interface QueryState {
   updatedAt: number | null
 }
 
+export interface NodeRuntimeOverride {
+  visible?: boolean
+  disabled?: boolean
+}
+
+export type ComponentMethodHandler = (
+  arg?: unknown
+) => unknown | Promise<unknown>
+
 export interface RuntimeOptions {
-  schema: ApplicationSchema
-  page?: PageSchema | Ref<PageSchema> | ComputedRef<PageSchema>
+  schema: MaybeRefOrGetter<ApplicationSchema>
+  page?: MaybeRefOrGetter<PageSchema | undefined>
   device?: DeviceKind | Ref<DeviceKind>
   user?: PermissionUser
   routeParams?: Record<string, string>
   navigate?: (path: string, query?: Record<string, unknown>) => void
+  onSwitchPage?: (pageId: string) => void
   onWorkflowRun?: (workflowId: string, result: WorkflowRunResult) => void
 }
 
 export interface EvaluateOptions {
   fallback?: unknown
-  /** 额外作用域（例如工作流 loop 的 item、事件 payload） */
   scope?: Record<string, unknown>
 }
 
 export interface RuntimeApi {
-  readonly schema: ApplicationSchema
-  readonly app: Record<string, unknown>
+  readonly schema: ComputedRef<ApplicationSchema>
+  readonly app: ComputedRef<Record<string, unknown>>
   readonly page: ComputedRef<Record<string, unknown>>
   readonly variables: Record<string, unknown>
   readonly queries: Record<string, QueryState>
   readonly user: Record<string, unknown>
   readonly device: Ref<DeviceKind>
+  readonly nodeOverrides: Record<string, NodeRuntimeOverride>
+  readonly flowLogs: EventFlowRunLog[]
   evaluate: (expression: string, options?: EvaluateOptions) => unknown
   resolveValue: (value: unknown, fallback?: unknown) => unknown
-  resolveProps: (node: ComponentSchema) => Record<string, unknown>
+  resolveProps: (
+    node: ComponentSchema | FlatNodeRecord
+  ) => Record<string, unknown>
   setVariable: (name: string, value: unknown) => void
   setVariables: (values: Record<string, unknown>) => void
+  syncFromSchema: () => void
   runQuery: (
     id: string,
     overrideParams?: Record<string, unknown>
   ) => Promise<unknown>
   runAction: (id: string, env?: Record<string, unknown>) => Promise<unknown>
   runWorkflow: (id: string) => Promise<WorkflowRunResult>
+  runEventFlow: (
+    flow: EventFlowNode[],
+    options: { source: string; eventName: string; payload?: unknown }
+  ) => Promise<EventFlowRunLog>
+  registerComponent: (
+    nodeId: string,
+    methods: Record<string, ComponentMethodHandler>
+  ) => void
+  unregisterComponent: (nodeId: string) => void
+  callComponentMethod: (
+    nodeId: string,
+    method: string,
+    arg?: unknown
+  ) => Promise<unknown>
+  resetNodeOverrides: () => void
+  clearFlowLogs: () => void
+  switchPage: (pageIdOrPath: string) => void
+  runPageOnLoad: () => Promise<void>
   navigate: (path: string, query?: Record<string, unknown>) => void
   dispatch: (
-    node: ComponentSchema,
+    node: ComponentSchema | FlatNodeRecord,
     eventName: string,
     payload?: unknown
   ) => Promise<void>
@@ -78,22 +114,17 @@ const QUERY_INITIAL: QueryState = {
   updatedAt: null,
 }
 
-function cloneDefault(value: unknown) {
-  if (Array.isArray(value))
-    return value.map((item) => structuredCloneSafe(item))
-  if (value && typeof value === 'object') {
-    return structuredCloneSafe(value as Record<string, unknown>)
-  }
-  return value
-}
+const MAX_FLOW_LOGS = 50
 
 /**
- * Runtime：解析并执行 Application Schema。
- * 设计器画布与运行时页面复用同一个 Runtime，保证「所见即所得」。
+ * Runtime：解析并执行 ApplicationSchema。
+ * 设计器画布、运行预览弹窗、独立运行时页面共用同一套引擎。
  */
 export function createRuntime(options: RuntimeOptions): RuntimeApi {
-  const { schema } = options
-  const pageRef = computed(() => toValue(options.page) ?? schema.pages[0])
+  const schemaRef = computed(() => toValue(options.schema))
+  const pageRef = computed(
+    () => toValue(options.page) ?? schemaRef.value.pages[0]
+  )
   const device = (
     options.device && typeof options.device === 'object'
       ? options.device
@@ -103,14 +134,20 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
   const user = reactive<Record<string, unknown>>(
     (options.user as Record<string, unknown> | undefined) ?? {
       id: 'anonymous',
-      name: '用户',
+      name: '预览用户',
       role: 'admin',
     }
   )
 
   const permissionChecker = computed(() =>
-    createPermissionChecker(schema.permissions, user as PermissionUser)
+    createPermissionChecker(schemaRef.value.permissions, user as PermissionUser)
   )
+
+  const app = computed<Record<string, unknown>>(() => ({
+    id: schemaRef.value.app.id,
+    name: schemaRef.value.app.name,
+    version: schemaRef.value.app.version,
+  }))
 
   const page = computed<Record<string, unknown>>(() => {
     const current = pageRef.value
@@ -122,22 +159,18 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
     }
   })
 
-  const app = {
-    id: schema.app.id,
-    name: schema.app.name,
-    version: schema.app.version,
-  }
-
   const variables = reactive<Record<string, unknown>>({})
-
   const queries = reactive<Record<string, QueryState>>({})
-  for (const query of schema.queries) {
-    queries[query.id] = reactive({ ...QUERY_INITIAL })
-  }
+  const nodeOverrides = reactive<Record<string, NodeRuntimeOverride>>({})
+  const flowLogs = reactive<EventFlowRunLog[]>([])
+  const componentRegistryMap = new Map<
+    string,
+    Record<string, ComponentMethodHandler>
+  >()
 
   function buildScope(extra?: Record<string, unknown>) {
     const scope: Record<string, unknown> = {
-      app,
+      app: app.value,
       page: page.value,
       variables,
       queries,
@@ -168,23 +201,41 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
     return evaluate(schemaValue.value, { fallback })
   }
 
-  function resolveProps(node: ComponentSchema) {
+  function syncFromSchema() {
+    const current = schemaRef.value
+    for (const query of current.queries) {
+      if (!queries[query.id]) {
+        queries[query.id] = reactive({ ...QUERY_INITIAL })
+      }
+    }
+    for (const variable of current.variables) {
+      if (!(variable.name in variables)) {
+        variables[variable.name] = variable.initial
+          ? clonePlain(resolveValue(variable.initial))
+          : undefined
+      }
+    }
+  }
+
+  function resolveProps(node: ComponentSchema | FlatNodeRecord) {
     const resolved: Record<string, unknown> = {}
     const definition = componentRegistry.getDefinition(node.type)
     if (definition) {
       for (const [key, value] of Object.entries(definition.defaultProps)) {
-        resolved[key] = cloneDefault(value)
+        resolved[key] = clonePlain(value)
       }
       for (const field of definition.props) {
         if (
           field.defaultValue !== undefined &&
           resolved[field.key] === undefined
         ) {
-          resolved[field.key] = cloneDefault(field.defaultValue)
+          resolved[field.key] = clonePlain(field.defaultValue)
         }
       }
     }
-    Object.assign(resolved, node.props ?? {})
+    if (node.props) {
+      Object.assign(resolved, node.props)
+    }
     if (node.bindings) {
       for (const [key, expression] of Object.entries(node.bindings)) {
         if (!expression) continue
@@ -219,7 +270,8 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
     id: string,
     overrideParams?: Record<string, unknown>
   ) {
-    const query = schema.queries.find((item) => item.id === id)
+    const current = schemaRef.value
+    const query = current.queries.find((item) => item.id === id)
     if (!query) return undefined
     let state = queries[id]
     if (!state) {
@@ -229,7 +281,7 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
     state.loading = true
     state.error = null
     try {
-      const dataSource = schema.dataSources.find(
+      const dataSource = current.dataSources.find(
         (source) => source.id === query.dataSourceId
       )
       const raw = await executeQuery({
@@ -242,14 +294,14 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
       if (query.transform) {
         data = evaluate(query.transform, {
           fallback: raw,
-          scope: { _: raw, ...queries, variables },
+          scope: { _: raw },
         })
       }
       state.data = data
       state.updatedAt = Date.now()
       return data
     } catch (error) {
-      state.error = error instanceof Error ? error.message : '查询失败'
+      state.error = error instanceof Error ? error.message : '查询执行失败'
       if (query.strict) throw error
       return undefined
     } finally {
@@ -258,7 +310,7 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
   }
 
   async function runAction(id: string, env: Record<string, unknown> = {}) {
-    const action = schema.actions.find((item) => item.id === id)
+    const action = schemaRef.value.actions.find((item) => item.id === id)
     if (!action) return undefined
     const definition = actionRegistry.get(action.type)
     if (!definition) {
@@ -273,43 +325,139 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
   }
 
   async function runWorkflow(id: string): Promise<WorkflowRunResult> {
-    const workflow = schema.workflows.find((item) => item.id === id)
+    const workflow = schemaRef.value.workflows.find((item) => item.id === id)
     if (!workflow) {
       return { status: 'error', logs: [], error: new Error('工作流不存在') }
     }
     const result = await executeWorkflow(workflow, runtime)
     options.onWorkflowRun?.(id, result)
-    if (result.status === 'error') {
-      console.warn(`[low-code] 工作流执行失败: ${workflow.name}`, result)
-    }
     return result
   }
 
+  function registerComponent(
+    nodeId: string,
+    methods: Record<string, ComponentMethodHandler>
+  ) {
+    if (!nodeId) return
+    componentRegistryMap.set(nodeId, methods)
+  }
+
+  function unregisterComponent(nodeId: string) {
+    componentRegistryMap.delete(nodeId)
+  }
+
+  async function callComponentMethod(
+    nodeId: string,
+    method: string,
+    arg?: unknown
+  ): Promise<unknown> {
+    if (method === 'show') {
+      nodeOverrides[nodeId] = { ...nodeOverrides[nodeId], visible: true }
+      return true
+    }
+    if (method === 'hide') {
+      nodeOverrides[nodeId] = { ...nodeOverrides[nodeId], visible: false }
+      return false
+    }
+    if (method === 'enable') {
+      nodeOverrides[nodeId] = { ...nodeOverrides[nodeId], disabled: false }
+      return true
+    }
+    if (method === 'disable') {
+      nodeOverrides[nodeId] = { ...nodeOverrides[nodeId], disabled: true }
+      return true
+    }
+    const handlers = componentRegistryMap.get(nodeId)
+    const fn = handlers?.[method]
+    if (!fn) {
+      throw new Error(`组件 ${nodeId} 未暴露方法 ${method}（可能未处于运行态）`)
+    }
+    return fn(arg)
+  }
+
+  function resetNodeOverrides() {
+    for (const key of Object.keys(nodeOverrides)) {
+      delete nodeOverrides[key]
+    }
+  }
+
+  function clearFlowLogs() {
+    flowLogs.splice(0, flowLogs.length)
+  }
+
+  async function runEventFlow(
+    flow: EventFlowNode[],
+    flowOptions: { source: string; eventName: string; payload?: unknown }
+  ): Promise<EventFlowRunLog> {
+    const log = await executeEventFlow(flow, runtime, flowOptions)
+    flowLogs.unshift(log)
+    if (flowLogs.length > MAX_FLOW_LOGS) {
+      flowLogs.splice(MAX_FLOW_LOGS)
+    }
+    return log
+  }
+
   async function dispatch(
-    node: ComponentSchema,
+    node: ComponentSchema | FlatNodeRecord,
     eventName: string,
     payload?: unknown
   ) {
     const event = node.events?.find((item) => item.name === eventName)
     if (!event || event.enabled === false) return
     const env = { event: payload, $event: payload }
+    if (event.flow?.length) {
+      await runEventFlow(event.flow, {
+        source: node.name || node.type || node.id,
+        eventName,
+        payload,
+      })
+    }
     for (const actionId of event.actions) {
       await runAction(actionId, env)
     }
   }
 
+  function switchPage(pageIdOrPath: string) {
+    const target = schemaRef.value.pages.find(
+      (p) => p.id === pageIdOrPath || p.path === pageIdOrPath
+    )
+    if (target && options.onSwitchPage) {
+      options.onSwitchPage(target.id)
+      return
+    }
+    if (target) {
+      navigate(target.path)
+    }
+  }
+
+  async function runPageOnLoad() {
+    const currentPage = pageRef.value
+    if (!currentPage?.onLoad?.length) return
+    await runEventFlow(currentPage.onLoad, {
+      source: `页面「${currentPage.name}」`,
+      eventName: 'onLoad',
+    })
+  }
+
   const intervalTimers: number[] = []
 
-  async function refreshAutoQueries() {
-    // 重新注册前先清掉上一轮定时器,否则每次刷新都会叠加一份轮询
-    intervalTimers.forEach((timer) => window.clearInterval(timer))
+  function clearIntervals() {
+    for (const timer of intervalTimers) {
+      window.clearInterval(timer)
+    }
     intervalTimers.length = 0
+  }
 
-    const tasks = schema.queries
+  async function refreshAutoQueries() {
+    syncFromSchema()
+    clearIntervals()
+    const current = schemaRef.value
+    const tasks = current.queries
       .filter((query) => query.trigger === 'pageLoad')
       .map((query) => runQuery(query.id))
-    for (const query of schema.queries) {
-      if (!query.interval) continue
+
+    for (const query of current.queries) {
+      if (!query.interval || query.interval < 1000) continue
       const timer = window.setInterval(() => {
         runQuery(query.id)
       }, query.interval)
@@ -323,42 +471,53 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
       options.navigate(path, query)
       return
     }
-    console.warn(`[low-code] 未配置路由跳转能力: ${path}`, query)
+    console.warn(`[low-code] 未配置路由跳转回调: ${path}`, query)
   }
 
+  const stopSchemaWatch = watch(
+    () => [schemaRef.value.queries, schemaRef.value.variables],
+    () => syncFromSchema()
+  )
+
   const runtime: RuntimeApi = {
-    schema,
+    schema: schemaRef,
     app,
     page,
     variables,
     queries,
     user,
     device,
+    nodeOverrides,
+    flowLogs,
     evaluate,
     resolveValue,
     resolveProps,
     setVariable,
     setVariables,
+    syncFromSchema,
     runQuery,
     runAction,
     runWorkflow,
+    runEventFlow,
+    registerComponent,
+    unregisterComponent,
+    callComponentMethod,
+    resetNodeOverrides,
+    clearFlowLogs,
+    switchPage,
+    runPageOnLoad,
     navigate,
     dispatch,
     can: (resource, action) => permissionChecker.value.can(resource, action),
     canAccessPage: (pageId) => permissionChecker.value.canAccessPage(pageId),
     refreshAutoQueries,
     dispose: () => {
-      intervalTimers.forEach((timer) => window.clearInterval(timer))
-      intervalTimers.length = 0
+      clearIntervals()
+      stopSchemaWatch()
+      componentRegistryMap.clear()
     },
   }
 
-  // 初始化变量（表达式变量可引用 queries/app/user）
-  for (const variable of schema.variables) {
-    variables[variable.name] = variable.initial
-      ? resolveValue(variable.initial)
-      : undefined
-  }
-
+  syncFromSchema()
   return runtime
 }

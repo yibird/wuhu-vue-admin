@@ -1,11 +1,6 @@
 <template>
   <a-tooltip title="任务中心">
-    <button
-      type="button"
-      class="w-layout-toolbar-item"
-      data-motion="tilt"
-      @click="show = true"
-    >
+    <button type="button" class="w-layout-toolbar-item" @click="show = true">
       <Icon name="i-lucide:list-checks" :size="20" />
     </button>
   </a-tooltip>

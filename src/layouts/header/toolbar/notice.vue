@@ -5,7 +5,6 @@
         type="button"
         aria-label="打开通知中心"
         class="w-layout-toolbar-item"
-        data-motion="ring"
       >
         <a-badge dot>
           <Icon name="i-lucide:bell" :size="20" />
@@ -13,13 +12,13 @@
       </button>
     </span>
     <template #content>
-      <Skeleton class="w-320">
+      <AppSkeleton class="w-320">
         <NoticeCenter />
-      </Skeleton>
+      </AppSkeleton>
     </template>
   </a-popover>
 </template>
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
+import { AppSkeleton } from '@/components'
 import { NoticeCenter } from '@/layouts/config'
 </script>

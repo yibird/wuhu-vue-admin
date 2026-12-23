@@ -21,7 +21,11 @@
 </template>
 
 <script lang="ts" setup>
+import LoadingBars from './components/bars.vue'
 import LoadingBeat from './components/beat.vue'
+import LoadingPulse from './components/pulse.vue'
+import LoadingRing from './components/ring.vue'
+import LoadingSpinner from './components/spinner.vue'
 import type { LoadingProps } from './types'
 
 const props = withDefaults(defineProps<LoadingProps>(), {
@@ -31,10 +35,10 @@ const props = withDefaults(defineProps<LoadingProps>(), {
 
 const loadingComponents = {
   beat: LoadingBeat,
-  spinner: defineAsyncComponent(() => import('./components/spinner.vue')),
-  pulse: defineAsyncComponent(() => import('./components/pulse.vue')),
-  bars: defineAsyncComponent(() => import('./components/bars.vue')),
-  ring: defineAsyncComponent(() => import('./components/ring.vue')),
+  spinner: LoadingSpinner,
+  pulse: LoadingPulse,
+  bars: LoadingBars,
+  ring: LoadingRing,
 } as const
 
 const loadingType = computed(() => props.type || 'beat')

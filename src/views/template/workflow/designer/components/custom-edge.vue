@@ -30,7 +30,7 @@ import {
   EdgeLabelRenderer,
   getBezierPath,
   type EdgeProps,
-} from '@vue-flow/core'
+} from '@xyflow/vue'
 
 defineOptions({ inheritAttrs: false })
 

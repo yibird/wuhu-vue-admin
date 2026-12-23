@@ -14,8 +14,6 @@ interface UseAgentMessageMiniMapOptions {
   container: MaybeRefOrGetter<HTMLElement | null>
 }
 
-const PREVIEW_MAX_LENGTH = 56
-
 export function useAgentMessageMiniMap(options: UseAgentMessageMiniMapOptions) {
   const container = shallowRef<HTMLElement | null>(null)
   const items = shallowRef<MessageMiniMapItem[]>([])
@@ -39,12 +37,14 @@ export function useAgentMessageMiniMap(options: UseAgentMessageMiniMapOptions) {
       if (id) elements.set(id, child)
     }
 
-    items.value = toValue(options.messages).map((message) => ({
-      id: message.id,
-      type: getMessageType(message),
-      preview: createMessagePreview(message),
-      el: elements.get(message.id),
-    }))
+    // 与 ChatGPT 一致：仅收录用户提问节点，每条短横线对应一轮对话
+    items.value = toValue(options.messages)
+      .filter((message) => message.role === 'user')
+      .map((message) => ({
+        id: message.id,
+        preview: message.content.replace(/\s+/g, ' ').trim() || '空提问',
+        el: elements.get(message.id),
+      }))
   }
 
   function handleSelect(item: MessageMiniMapItem) {
@@ -56,14 +56,14 @@ export function useAgentMessageMiniMap(options: UseAgentMessageMiniMapOptions) {
     highlightTimer = window.setTimeout(() => {
       highlightedElement?.classList.remove('is-minimap-target')
       highlightedElement = undefined
-    }, 620)
+    }, 800)
   }
 
   watch(
     () =>
-      toValue(options.messages).map(
-        (message) => `${message.id}:${message.role}:${message.content}`
-      ),
+      toValue(options.messages)
+        .filter((message) => message.role === 'user')
+        .map((message) => `${message.id}:${message.content}`),
     () => nextTick(syncItems),
     { flush: 'post', immediate: true }
   )
@@ -78,26 +78,4 @@ export function useAgentMessageMiniMap(options: UseAgentMessageMiniMapOptions) {
     handleSelect,
     items,
   }
-}
-
-function getMessageType(message: AgentMessage): MessageMiniMapItem['type'] {
-  if (message.role === 'user') return 'user'
-  if (message.role === 'system') return 'tool'
-  return 'assistant'
-}
-
-function createMessagePreview(message: AgentMessage) {
-  const label =
-    message.role === 'user'
-      ? '我'
-      : message.role === 'system'
-        ? '系统'
-        : 'Agent'
-  const content = message.content.replace(/\s+/g, ' ').trim() || '[空消息]'
-  const preview =
-    content.length > PREVIEW_MAX_LENGTH
-      ? `${content.slice(0, PREVIEW_MAX_LENGTH)}...`
-      : content
-
-  return `${label}: ${preview}`
 }

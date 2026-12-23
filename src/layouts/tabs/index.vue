@@ -13,7 +13,8 @@
         @change="openTab"
         @close="closeTab"
         @drag-end="onDragEnd"
-        @close-current="closeCurrentTab"
+        @refresh="refreshTab"
+        @close-current="closeTab"
         @close-left="closeLeftTabs"
         @close-right="closeRightTabs"
         @close-other="closeOtherTabs"
@@ -61,6 +62,7 @@ const {
   closeAllTabs,
   sortTabs,
   togglePinTab,
+  refreshTab,
   refreshCurrentTab,
 } = useTabs()
 

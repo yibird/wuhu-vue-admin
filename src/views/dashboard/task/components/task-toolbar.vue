@@ -1,5 +1,5 @@
 <template>
-  <Skeleton :loading="!!props.loading">
+  <AppSkeleton :loading="!!props.loading" variant="line" :count="2">
     <div
       class="page-enter page-enter--1 flex flex-wrap items-center justify-between gap-12 rounded-4 bg-container p-12"
     >
@@ -37,11 +37,11 @@
         </a-radio-group>
       </div>
     </div>
-  </Skeleton>
+  </AppSkeleton>
 </template>
 
 <script setup lang="ts">
-import { Skeleton } from 'skullet/vue'
+import { AppSkeleton } from '@/components'
 import type { TaskFilterStatus, TaskViewOption, TaskViewType } from './types'
 
 const props = defineProps<{

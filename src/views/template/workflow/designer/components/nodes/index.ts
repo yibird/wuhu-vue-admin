@@ -1,7 +1,8 @@
 import { markRaw } from 'vue'
+import type { NodeTypesObject } from '@xyflow/vue'
 import { workflowNodeDefinitions } from '../../../domain'
+import type { WorkflowNode } from '../../types'
 import BaseNode from './base-node.vue'
-import type { Component } from 'vue'
 
 /**
  * 节点类型 → 渲染组件映射
@@ -19,6 +20,6 @@ export const workflowNodeTypes = markRaw(
       RAW_BASE_NODE,
     ])
   )
-) as Record<string, Component>
+) as NodeTypesObject<WorkflowNode>
 
 export { default as BaseNode } from './base-node.vue'

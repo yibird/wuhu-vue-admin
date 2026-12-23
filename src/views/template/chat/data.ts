@@ -490,70 +490,134 @@ export function createInitialGroups(): Conversation[] {
   ]
 }
 
+export const currentUserInfo = {
+  id: 'me',
+  name: '我',
+  avatar: currentUserAvatar,
+  status: 'online' as const,
+  title: '产品经理',
+  department: '产品中心',
+  company: '悟乎科技',
+  email: 'me@wuhu.dev',
+  phone: '138 0000 0000',
+  location: '杭州总部 10F',
+  bio: '负责产品规划、需求协同和项目推进。',
+  remark: '当前登录用户',
+  tags: ['产品', '协同'],
+  joinedAt: '2022-01-10',
+  lastActiveAt: '在线',
+}
+
 export function createInitialMessagesByConversation(): Record<
   string,
   Message[]
 > {
+  const zhangsan = {
+    id: '1',
+    name: '张三',
+    avatar: 'https://i.pravatar.cc/100?img=1',
+    status: 'online' as const,
+    title: '前端负责人',
+    department: '研发中心 / 前端平台组',
+  }
+  const wangwu = {
+    id: '4',
+    name: '王五',
+    avatar: 'https://i.pravatar.cc/100?img=4',
+    status: 'away' as const,
+    title: '测试负责人',
+    department: '质量保障部',
+    company: '悟乎科技',
+    email: 'zhaoliu@wuhu.dev',
+    phone: '138 0000 1004',
+    location: '杭州总部 9F',
+    bio: '关注发布质量、自动化测试和回归流程。',
+    remark: '发布前请同步测试计划',
+    tags: ['测试', '质量', '发布'],
+    joinedAt: '2021-09-18',
+    lastActiveAt: '今天 09:20',
+  }
+
   return {
     '1': [
+      {
+        id: '1-0',
+        conversationId: '1',
+        type: 'text',
+        content:
+          '昨天的架构评审文档已经上传了，有空看下 https://docs.wuhu.dev/frontend/v3',
+        senderId: '1',
+        senderInfo: zhangsan,
+        timestamp: '18:20',
+        dateGroup: '昨天',
+        status: 'read',
+      },
+      {
+        id: '1-file',
+        conversationId: '1',
+        type: 'file',
+        content: 'Q3_前端架构评审方案.pdf',
+        fileInfo: {
+          name: 'Q3_前端架构评审方案.pdf',
+          size: 2_516_582,
+          ext: 'pdf',
+        },
+        senderId: '1',
+        senderInfo: zhangsan,
+        timestamp: '18:21',
+        dateGroup: '昨天',
+        status: 'read',
+      },
       {
         id: '1',
         conversationId: '1',
         type: 'text',
         content: '你好，最近项目进展如何？',
         senderId: '1',
-        senderInfo: {
-          id: '1',
-          name: '张三',
-          avatar: 'https://i.pravatar.cc/100?img=1',
-          status: 'online',
-          title: '前端负责人',
-          department: '研发中心 / 前端平台组',
-        },
+        senderInfo: zhangsan,
         timestamp: '10:30',
+        dateGroup: '今天',
         status: 'read',
       },
       {
         id: '2',
         conversationId: '1',
         type: 'text',
-        content: '挺好的，已经完成了第一阶段的开发！',
+        content:
+          '挺好的，已经完成了第一阶段的开发！核心交互和状态流都联调通过了。',
         senderId: 'me',
-        senderInfo: {
-          id: 'me',
-          name: '我',
-          avatar: currentUserAvatar,
-          status: 'online',
-          title: '产品经理',
-          department: '产品中心',
-          company: '悟乎科技',
-          email: 'me@wuhu.dev',
-          phone: '138 0000 0000',
-          location: '杭州总部 10F',
-          bio: '负责产品规划、需求协同和项目推进。',
-          remark: '当前登录用户',
-          tags: ['产品', '协同'],
-          joinedAt: '2022-01-10',
-          lastActiveAt: '在线',
-        },
+        senderInfo: currentUserInfo,
         timestamp: '10:31',
+        dateGroup: '今天',
         status: 'read',
+        replyTo: '1',
+        replyInfo: {
+          senderName: '张三',
+          content: '你好，最近项目进展如何？',
+        },
       },
       {
         id: '3',
         conversationId: '1',
         type: 'image',
-        content: 'https://i.pravatar.cc/300?img=5',
+        content: 'https://i.pravatar.cc/400?img=5',
         senderId: '1',
-        senderInfo: {
-          id: '1',
-          name: '张三',
-          avatar: 'https://i.pravatar.cc/100?img=1',
-          status: 'online',
-          title: '前端负责人',
-          department: '研发中心 / 前端平台组',
-        },
+        senderInfo: zhangsan,
         timestamp: '10:32',
+        dateGroup: '今天',
+        status: 'read',
+      },
+      {
+        id: '3-voice',
+        conversationId: '1',
+        type: 'voice',
+        content: '14',
+        voiceTranscript:
+          '我刚把最新一版设计走查截图发你了，下午三点我们快速过一下细节。',
+        senderId: '1',
+        senderInfo: zhangsan,
+        timestamp: '10:32',
+        dateGroup: '今天',
         status: 'read',
       },
       {
@@ -562,26 +626,34 @@ export function createInitialMessagesByConversation(): Record<
         type: 'emoji',
         content: '👍',
         senderId: 'me',
-        senderInfo: {
-          id: 'me',
-          name: '我',
-          avatar: currentUserAvatar,
-          status: 'online',
-          title: '产品经理',
-          department: '产品中心',
-          company: '悟乎科技',
-          email: 'me@wuhu.dev',
-          phone: '138 0000 0000',
-          location: '杭州总部 10F',
-          bio: '负责产品规划、需求协同和项目推进。',
-          remark: '当前登录用户',
-          tags: ['产品', '协同'],
-          joinedAt: '2022-01-10',
-          lastActiveAt: '在线',
-        },
+        senderInfo: currentUserInfo,
         timestamp: '10:33',
+        dateGroup: '今天',
         status: 'read',
-        reactions: [{ emoji: '👍', count: 1, users: ['1'] }],
+        reactions: [
+          { emoji: '👍', count: 2, users: ['1', 'me'] },
+          { emoji: '🎉', count: 1, users: ['1'] },
+        ],
+      },
+    ],
+    '2': [
+      {
+        id: '2-1',
+        conversationId: '2',
+        type: 'text',
+        content: '接口文档已经同步到 Apifox 了，字段有两处微调，联调前核对下。',
+        senderId: '2',
+        senderInfo: {
+          id: '2',
+          name: '李四',
+          avatar: 'https://i.pravatar.cc/100?img=2',
+          status: 'offline',
+          title: '后端工程师',
+          department: '研发中心 / 服务端组',
+        },
+        timestamp: '09:15',
+        dateGroup: '今天',
+        status: 'read',
       },
     ],
     '3': [
@@ -589,30 +661,102 @@ export function createInitialMessagesByConversation(): Record<
         id: '5',
         conversationId: '3',
         type: 'text',
-        content: '代码已提交，麻烦大家看一下 MR。',
+        content: '@所有人 代码已提交，麻烦大家在今天 17:00 前看一下 MR。',
         senderId: '4',
-        senderInfo: {
-          id: '4',
-          name: '王五',
-          avatar: 'https://i.pravatar.cc/100?img=4',
-          status: 'away',
-          title: '测试负责人',
-          department: '质量保障部',
-          company: '悟乎科技',
-          email: 'zhaoliu@wuhu.dev',
-          phone: '138 0000 1004',
-          location: '杭州总部 9F',
-          bio: '关注发布质量、自动化测试和回归流程。',
-          remark: '发布前请同步测试计划',
-          tags: ['测试', '质量', '发布'],
-          joinedAt: '2021-09-18',
-          lastActiveAt: '今天 09:20',
-        },
-        timestamp: '昨天',
+        senderInfo: wangwu,
+        timestamp: '17:40',
+        dateGroup: '昨天',
         status: 'read',
+      },
+      {
+        id: '5-2',
+        conversationId: '3',
+        type: 'file',
+        content: 'v3.2_回归测试清单.xlsx',
+        fileInfo: {
+          name: 'v3.2_回归测试清单.xlsx',
+          size: 486_400,
+          ext: 'xlsx',
+        },
+        senderId: '4',
+        senderInfo: wangwu,
+        timestamp: '17:42',
+        dateGroup: '昨天',
+        status: 'read',
+      },
+      {
+        id: '5-3',
+        conversationId: '3',
+        type: 'text',
+        content: '@王五 收到，我这边把消息流体验优化提上去后再合并。',
+        senderId: '1',
+        senderInfo: zhangsan,
+        timestamp: '09:20',
+        dateGroup: '今天',
+        status: 'read',
+        replyTo: '5',
+        replyInfo: {
+          senderName: '王五',
+          content: '@所有人 代码已提交，麻烦大家在今天 17:00 前看一下 MR。',
+        },
+        reactions: [{ emoji: '👍', count: 3, users: ['4', '2', '3'] }],
       },
     ],
   }
+}
+
+/**
+ * 为「加载更多历史消息」生成分页演示消息
+ */
+export function createOlderHistoryMessages(
+  conversation: Conversation,
+  page: number
+): Message[] {
+  const dateLabel = page === 1 ? '前天' : '更早'
+  const peer =
+    conversation.type === 'group'
+      ? (conversation.groupInfo?.members?.find((m) => m.id !== 'me') ?? {
+          id: 'peer',
+          name: '张三',
+          avatar: 'https://i.pravatar.cc/100?img=1',
+        })
+      : (conversation.userInfo ?? {
+          id: conversation.id,
+          name: conversation.title,
+          avatar: conversation.avatar,
+        })
+
+  const prefix = `history-${conversation.id}-p${page}`
+  return [
+    {
+      id: `${prefix}-1`,
+      conversationId: conversation.id,
+      type: 'text',
+      content:
+        page === 1
+          ? '我们把这期迭代的里程碑先对齐一下，周三前把核心能力拉通。'
+          : '早期需求讨论纪要已经归档，需要回看随时搜关键词即可。',
+      senderId: peer.id,
+      senderInfo: peer,
+      timestamp: page === 1 ? '14:10' : '11:05',
+      dateGroup: dateLabel,
+      status: 'read',
+    },
+    {
+      id: `${prefix}-2`,
+      conversationId: conversation.id,
+      type: 'text',
+      content:
+        page === 1
+          ? '没问题，关键交互细节我会按评审清单逐项补齐。'
+          : '好的，收到！',
+      senderId: 'me',
+      senderInfo: currentUserInfo,
+      timestamp: page === 1 ? '14:15' : '11:08',
+      dateGroup: dateLabel,
+      status: 'read',
+    },
+  ]
 }
 
 export const defaultDirectorySearchHistory = [

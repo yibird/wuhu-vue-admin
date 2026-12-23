@@ -129,6 +129,15 @@ export interface CreateApprovalDefinitionReq {
    * @desc 负责人名称
    */
   ownerName?: string
+  /**
+   * @desc 是否在本次保存时自动写入版本历史（发布前落盘可传 false 避免重复记录）
+   * @default true
+   */
+  recordVersion?: boolean
+  /**
+   * @desc 本次保存的版本说明
+   */
+  versionRemark?: string
 }
 
 export interface UpdateApprovalDefinitionReq extends Partial<CreateApprovalDefinitionReq> {
@@ -136,6 +145,71 @@ export interface UpdateApprovalDefinitionReq extends Partial<CreateApprovalDefin
    * @desc 审批流 id
    */
   id: string
+}
+
+/**
+ * 审批流版本快照类型
+ */
+export type ApprovalDefinitionVersionKind = 'draft' | 'published'
+
+/**
+ * 审批流版本历史记录
+ */
+export interface ApprovalDefinitionVersion {
+  /**
+   * @desc 版本记录唯一 id
+   */
+  id: string
+  /**
+   * @desc 版本号（草稿为 v1/v2...，发布为语义版本号）
+   */
+  version: string
+  /**
+   * @desc 版本类型（草稿保存 / 正式发布）
+   */
+  kind: ApprovalDefinitionVersionKind
+  /**
+   * @desc 版本变更说明
+   */
+  remark?: string
+  /**
+   * @desc 所属分类 id
+   */
+  categoryId: string
+  /**
+   * @desc 操作人名称
+   */
+  operatorName: string
+  /**
+   * @desc 保存时间（ISO 字符串）
+   */
+  savedAt: string
+  /**
+   * @desc 审批流完整 Schema 快照
+   */
+  schema: ApprovalWorkflowSchema
+}
+
+/**
+ * 发布审批流请求参数
+ */
+export interface PublishApprovalDefinitionReq {
+  /**
+   * @desc 审批流 id
+   */
+  id: string
+  /**
+   * @desc 发布版本号
+   */
+  version?: string
+  /**
+   * @desc 本次发布说明
+   */
+  remark?: string
+  /**
+   * @desc 发布操作人名称
+   */
+  operatorName?: string
 }
 
 export interface ApprovalCategoryResp extends BaseModel {
@@ -329,4 +403,123 @@ export interface ApprovalMonitorSummary {
    * @desc 平均耗时(毫秒)
    */
   averageDurationMs: number
+}
+
+/**
+ * 管理员流程干预动作类型
+ */
+export type ApprovalInterventionAction =
+  | 'reassign'
+  | 'jump'
+  | 'forceApprove'
+  | 'terminate'
+
+/**
+ * 管理员流程干预请求参数
+ */
+export interface ApprovalInterventionReq {
+  /**
+   * @desc 审批实例 id
+   */
+  instanceId: string
+  /**
+   * @desc 干预动作类型
+   */
+  action: ApprovalInterventionAction
+  /**
+   * @desc 目标处理人名称（reassign 时必填）
+   */
+  targetApproverName?: string
+  /**
+   * @desc 目标节点名称（jump 时必填）
+   */
+  targetNodeName?: string
+  /**
+   * @desc 干预原因（写入流转审计记录）
+   */
+  reason: string
+  /**
+   * @desc 干预操作人名称
+   */
+  operatorName?: string
+}
+
+/**
+ * 流程代理（出差委托）记录
+ */
+export interface ApprovalDelegationResp {
+  /**
+   * @desc 代理规则 id
+   */
+  id: string
+  /**
+   * @desc 委托人名称
+   */
+  delegatorName: string
+  /**
+   * @desc 代理人名称
+   */
+  delegateeName: string
+  /**
+   * @desc 代理范围（'all' 表示全部审批流，否则为指定审批流 id）
+   */
+  definitionId: string
+  /**
+   * @desc 代理范围展示名称
+   */
+  definitionName: string
+  /**
+   * @desc 生效开始日期（YYYY-MM-DD）
+   */
+  startDate: string
+  /**
+   * @desc 生效结束日期（YYYY-MM-DD）
+   */
+  endDate: string
+  /**
+   * @desc 委托原因
+   */
+  reason?: string
+  /**
+   * @desc 是否启用
+   */
+  enabled: boolean
+  /**
+   * @desc 创建时间
+   */
+  createdAt: string
+}
+
+/**
+ * 新建流程代理请求参数
+ */
+export interface CreateApprovalDelegationReq {
+  /**
+   * @desc 委托人名称
+   */
+  delegatorName: string
+  /**
+   * @desc 代理人名称
+   */
+  delegateeName: string
+  /**
+   * @desc 代理范围（'all' 或审批流 id）
+   */
+  definitionId: string
+  /**
+   * @desc 代理范围展示名称
+   */
+  definitionName: string
+  /**
+   * @desc 生效开始日期
+   */
+  startDate: string
+  /**
+   * @desc 生效结束日期
+   */
+  endDate: string
+  /**
+   * @desc 委托原因
+   */
+  reason?: string
 }

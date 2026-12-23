@@ -25,20 +25,28 @@
           :model="activeModel"
           :models="models"
           :presets="presets"
+          :queued-tasks="activeQueuedTasks"
           :tools="tools"
           @add-attachments="handleAddAttachments"
           @ask="handleSend"
           @clear-messages="handleClearMessages"
+          @clear-queue="handleClearQueue"
           @continue-generation="handleContinueGeneration"
           @copy-code="handleCopyCode"
           @copy-message="handleCopyMessage"
           @copy-share="handleCopyShare"
           @delete-message="handleDeleteMessage"
+          @delete-queue-item="handleDeleteQueueItem"
           @edit-message="handleEditMessage"
+          @edit-queue-item="handleEditQueueItem"
+          @enqueue="handleEnqueue"
           @feedback-message="handleFeedbackMessage"
           @optimize-prompt="handleOptimizePrompt"
           @regenerate="handleRegenerate"
           @remove-attachment="handleRemoveAttachment"
+          @reorder-queue="handleReorderQueue"
+          @run-queue="handleRunQueue"
+          @run-queue-item="handleRunQueueItem"
           @select-model="handleSelectModel"
           @send="handleSend"
           @share-message="handleShareMessage"
@@ -71,6 +79,7 @@ const {
   activeChatId,
   activeMessages,
   activeModel,
+  activeQueuedTasks,
   chats,
   draftAttachments,
   generationConfig,
@@ -85,6 +94,7 @@ const {
   handleArchiveChat,
   handleChatChange,
   handleClearMessages,
+  handleClearQueue,
   handleContinueGeneration,
   handleCopyCode,
   handleCopyMessage,
@@ -93,13 +103,19 @@ const {
   handleCreateChat,
   handleDeleteChat,
   handleDeleteMessage,
+  handleDeleteQueueItem,
   handleEditMessage,
+  handleEditQueueItem,
+  handleEnqueue,
   handleFeedbackMessage,
   handleOptimizePrompt,
   handlePinChat,
   handleRegenerate,
   handleRemoveAttachment,
   handleRenameChat,
+  handleReorderQueue,
+  handleRunQueue,
+  handleRunQueueItem,
   handleSelectModel,
   handleSend,
   handleShareMessage,

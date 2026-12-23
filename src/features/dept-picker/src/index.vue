@@ -30,7 +30,7 @@
 <script lang="ts" setup>
 import { h, type VNode } from 'vue'
 import { Icon } from '@/components/icon'
-import { loadPinyinMatch, matchesOption } from '@/utils'
+import { usePinyinSearch } from '@/hooks'
 import type { DeptPickerProps, DeptPickerOption } from './types'
 
 const props = withDefaults(defineProps<DeptPickerProps>(), {
@@ -86,12 +86,9 @@ function withNodeLabels(options: DeptPickerOption[]): DeptPickerTreeNode[] {
 
 const treeData = computed(() => withNodeLabels(props.options))
 
-function filterTreeNode(inputValue: string, treeNode: DeptPickerOption) {
-  return matchesOption(inputValue, treeNode.title, treeNode.code)
-}
+const { preload: preloadPinyinMatch, matchValues } = usePinyinSearch()
 
-/** 展开下拉即预热拼音匹配库,过滤是同步回调,首个关键词不该漏掉拼音命中 */
-function preloadPinyinMatch() {
-  void loadPinyinMatch()
+function filterTreeNode(inputValue: string, treeNode: DeptPickerOption) {
+  return matchValues(inputValue, treeNode.title, treeNode.code)
 }
 </script>

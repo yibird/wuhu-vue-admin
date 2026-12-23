@@ -111,12 +111,12 @@
 </template>
 
 <script setup lang="ts">
-import { Handle, Position, type NodeProps } from '@vue-flow/core'
+import { Handle, Position, type NodeProps } from '@xyflow/vue'
 import type { CSSProperties } from 'vue'
 import { getWorkflowNodeDefinition } from '../../../domain'
-import type { WorkflowNodeData, WorkflowNodeStatus } from '../../types'
+import type { WorkflowNode, WorkflowNodeStatus } from '../../types'
 
-const props = defineProps<NodeProps<WorkflowNodeData>>()
+const props = defineProps<NodeProps<WorkflowNode>>()
 
 const statusText: Record<WorkflowNodeStatus, string> = {
   failed: '失败',

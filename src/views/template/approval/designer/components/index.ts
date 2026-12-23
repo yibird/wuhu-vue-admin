@@ -1,5 +1,7 @@
 export { default as BasicInfoStep } from './basic-info-step.vue'
 export { default as ExtensionStep } from './extension-step.vue'
 export { default as FlowDesignStep } from './flow-design-step.vue'
-export { default as FormDesignStep } from './form-design-step.vue'
+export { default as FormDesignStep } from './form-designer/index.vue'
+export { default as PublishModal } from './publish-modal.vue'
+export type { PublishApprovalPayload } from './publish-modal.vue'
 export { default as SchemaModal } from './schema-modal.vue'

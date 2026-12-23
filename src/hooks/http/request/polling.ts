@@ -103,14 +103,16 @@ export function createPoller(options: PollerOptions): Poller {
     if (options.pauseOnHidden) {
       disposers.push(
         onPageVisibilityChange(() => {
-          if (!isPageHidden()) schedule()
+          if (isPageHidden()) clear()
+          else schedule()
         })
       )
     }
     if (options.pauseOnOffline) {
       disposers.push(
         onNetworkStatusChange(() => {
-          if (!isBrowserOffline()) schedule()
+          if (isBrowserOffline()) clear()
+          else schedule()
         })
       )
     }

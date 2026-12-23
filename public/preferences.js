@@ -24,9 +24,11 @@
       console.log('error:', error)
     }
 
+    const RGB_TRIPLET_RE = /^\d{1,3}\s+\d{1,3}\s+\d{1,3}$/
     const themeColor =
-      typeof appConfig.themeColor === 'string' && appConfig.themeColor
-        ? appConfig.themeColor
+      typeof appConfig.themeColor === 'string' &&
+      RGB_TRIPLET_RE.test(appConfig.themeColor.trim())
+        ? appConfig.themeColor.trim()
         : DEFAULT_THEME_COLOR
     const systemDark =
       typeof matchMedia === 'function' &&
@@ -40,6 +42,12 @@
     root.style.setProperty('--w-color-primary', themeColor)
     root.style.colorScheme = themeMode
     root.dataset.theme = themeMode
+    root.classList.toggle('dark', themeMode === 'dark')
+    root.classList.toggle(
+      'w-color-weakness-mode',
+      Boolean(appConfig.colourWeakness)
+    )
+    root.classList.toggle('w-grey-mode', Boolean(appConfig.greyMode))
 
     const font =
       appConfig.font && typeof appConfig.font === 'object'

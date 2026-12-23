@@ -93,13 +93,23 @@
                 <a-dropdown
                   :menu="{ items: categoryActionItems() }"
                   :trigger="['click']"
+                  :open="openMenuCategoryId === category.id"
+                  @open-change="
+                    (open: boolean) =>
+                      (openMenuCategoryId = open ? category.id : undefined)
+                  "
                   @menu-click="
                     (info: { key: string | number }) =>
                       handleCategoryAction(String(info.key), category)
                   "
                 >
                   <span
-                    class="size-22 flex items-center justify-center rounded-4 text-secondary opacity-0 transition-[opacity,background-color,color] group-hover:opacity-100 hover:(bg-container text-main)"
+                    class="size-22 flex items-center justify-center rounded-4 text-secondary transition-[opacity,background-color,color] hover:(bg-container text-main)"
+                    :class="
+                      openMenuCategoryId === category.id
+                        ? 'opacity-100'
+                        : 'opacity-0 group-hover:opacity-100'
+                    "
                     @click.stop
                   >
                     <Icon name="i-lucide:more-horizontal" :size="14" />
@@ -233,6 +243,13 @@ const filteredCategories = computed(() => {
   )
 })
 const editingCategory = shallowRef<ApprovalCategoryResp>()
+/**
+ * 当前展开操作菜单的分组 id
+ *
+ * 下拉面板挂载在 body 上，鼠标移入后面板外的触发按钮会失去 :hover，
+ * 需要据此在下拉打开期间保持「更多」按钮可见
+ */
+const openMenuCategoryId = shallowRef<string>()
 const form = reactive({
   name: '',
   description: '',

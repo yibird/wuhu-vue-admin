@@ -6,11 +6,6 @@
       <ErrorBoundary :fallback="ContentError" stop-propagation>
         <IframeView v-if="isIframe" :src="iframeSrc" />
         <RouterView v-else v-slot="{ Component, route }">
-          <!--
-            不要在这里再套 Suspense:Transition / KeepAlive 必须直接包住页面组件,
-            否则页面切换、入场动画与 KeepAlive 的 include 匹配都会失效。
-            页面加载态由路由组件自身的 loadingComponent 承接。
-          -->
           <Transition
             :name="pageAnimation"
             :mode="pageAnimationMode"
@@ -26,12 +21,20 @@
           </Transition>
         </RouterView>
       </ErrorBoundary>
+      <Transition name="fade">
+        <div v-if="showRouteLoading" class="absolute inset-0 z-20 flex">
+          <Loading :type="loadingAnimation" description="页面加载中..." />
+        </div>
+      </Transition>
     </div>
   </a-layout-content>
 </template>
 
 <script lang="ts" setup>
 import { ErrorBoundary } from '@/components/error-boundary'
+import { Loading } from '@/components/loading'
+import { pendingRouteViewPath } from '@/router/utils/route'
+import { useAppStore } from '@/store'
 import { useIframe, useKeepAlive, useTransition } from './hooks'
 import { ContentError, IframeView } from './components'
 
@@ -47,4 +50,13 @@ const emits = defineEmits<{
 const { include, exclude, max, refreshing } = useKeepAlive()
 const { pageAnimation, pageAnimationMode } = useTransition()
 const { isIframe, iframeSrc } = useIframe()
+const { animation } = useAppStore()
+
+const loadingAnimation = computed(() => animation.value.loadingAnimation)
+const showRouteLoading = computed(
+  () =>
+    !isIframe.value &&
+    animation.value.enablePageLoading &&
+    pendingRouteViewPath.value !== null
+)
 </script>

@@ -1,12 +1,12 @@
-import { computed, onMounted, ref } from 'vue'
-import type { CSSProperties, ComputedRef, Ref } from 'vue'
+import { computed, onMounted, shallowRef } from 'vue'
+import type { ComputedRef, CSSProperties, Ref, ShallowRef } from 'vue'
 
 export interface CanvasViewApi {
-  zoom: Ref<number>
-  panX: Ref<number>
-  panY: Ref<number>
-  showGrid: Ref<boolean>
-  panning: Ref<boolean>
+  zoom: ShallowRef<number>
+  panX: ShallowRef<number>
+  panY: ShallowRef<number>
+  showGrid: ShallowRef<boolean>
+  panning: ShallowRef<boolean>
   zoomIn: () => void
   zoomOut: () => void
   resetZoom: () => void
@@ -14,40 +14,36 @@ export interface CanvasViewApi {
   zoomAt: (clientX: number, clientY: number, factor: number) => void
   handleWheel: (event: WheelEvent) => void
   fit: () => void
-  /** 保持当前缩放：画布小于视口时居中显示，否则对齐左上角 */
-  resetPosition: () => void
+  center: () => void
   startPan: (event: PointerEvent) => void
   updatePan: (event: PointerEvent) => void
   endPan: () => void
   stageStyle: ComputedRef<CSSProperties>
 }
 
-const MIN_ZOOM = 0.1
-const MAX_ZOOM = 4
-/** 画布四周允许留白 / 可滚动到的最小边界 */
-const EDGE_MARGIN = 24
+const MIN_ZOOM = 0.2
+const MAX_ZOOM = 3
+const EDGE_MARGIN = 32
 
 export interface CanvasViewOptions {
   viewport: Ref<HTMLElement | undefined>
-  /** 配置的设备尺寸（用于预设/自定义设置） */
   deviceSize: () => { width: number; height: number }
-  /**
-   * 画布实际渲染尺寸（页面内容可能高于设备最小高度）。
-   * 用于平移边界计算，避免内容超出设备配置高度时无法向下滚动。
-   */
   contentSize?: () => { width: number; height: number } | undefined
 }
 
+/**
+ * 画布视口变换（平移 / 缩放 / 适应视口 / 网格开关）。
+ * 仅在初始化、切换设备或用户主动点击适应时居中，编辑节点导致高度变化时绝不跳动视口。
+ */
 export function useCanvasView(options: CanvasViewOptions): CanvasViewApi {
-  const zoom = ref(1)
-  const panX = ref(EDGE_MARGIN)
-  const panY = ref(EDGE_MARGIN)
-  const showGrid = ref(false)
-  const panning = ref(false)
+  const zoom = shallowRef(1)
+  const panX = shallowRef(EDGE_MARGIN)
+  const panY = shallowRef(EDGE_MARGIN)
+  const showGrid = shallowRef(true)
+  const panning = shallowRef(false)
 
   const panOrigin = { x: 0, y: 0, panX: 0, panY: 0 }
 
-  /** 优先使用实际渲染尺寸，回退到配置尺寸 */
   function measureContent() {
     const measured = options.contentSize?.()
     if (measured && measured.width > 0 && measured.height > 0) {
@@ -60,23 +56,25 @@ export function useCanvasView(options: CanvasViewOptions): CanvasViewApi {
     return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(value.toFixed(3))))
   }
 
-  /**
-   * 平移边界约束：
-   * - 画布可居中，也可小幅平移，但不能被完全滚出视口；
-   * - 画布比视口小（含边距）时，最大偏移即居中位置。
-   */
   function clampPan() {
     const viewport = options.viewport.value
     if (!viewport) return
     const rect = viewport.getBoundingClientRect()
     const { width, height } = measureContent()
     if (!rect.width || !rect.height || !width || !height) return
-    const contentWidth = width * zoom.value
-    const contentHeight = height * zoom.value
-    const maxX = Math.max(EDGE_MARGIN, (rect.width - contentWidth) / 2)
-    const maxY = Math.max(EDGE_MARGIN, (rect.height - contentHeight) / 2)
-    const minX = Math.min(maxX, rect.width - contentWidth - EDGE_MARGIN)
-    const minY = Math.min(maxY, rect.height - contentHeight - EDGE_MARGIN)
+
+    const contentW = width * zoom.value
+    const contentH = height * zoom.value
+
+    // 允许左右/上下保留舒适留白，但始终保持画布部分可见
+    const maxX = Math.max(EDGE_MARGIN, (rect.width - contentW) / 2 + 80)
+    const minX = Math.min(EDGE_MARGIN, rect.width - contentW - EDGE_MARGIN - 80)
+    const maxY = Math.max(EDGE_MARGIN, (rect.height - contentH) / 2 + 80)
+    const minY = Math.min(
+      EDGE_MARGIN,
+      rect.height - contentH - EDGE_MARGIN - 120
+    )
+
     panX.value = Math.round(Math.min(maxX, Math.max(minX, panX.value)))
     panY.value = Math.round(Math.min(maxY, Math.max(minY, panY.value)))
   }
@@ -97,30 +95,46 @@ export function useCanvasView(options: CanvasViewOptions): CanvasViewApi {
     const worldX = (offsetX - panX.value) / zoom.value
     const worldY = (offsetY - panY.value) / zoom.value
     zoom.value = nextZoom
-    panX.value = offsetX - worldX * nextZoom
-    panY.value = offsetY - worldY * nextZoom
+    panX.value = Math.round(offsetX - worldX * nextZoom)
+    panY.value = Math.round(offsetY - worldY * nextZoom)
     clampPan()
   }
 
   function zoomIn() {
     const viewport = options.viewport.value
-    if (!viewport) return setZoom(zoom.value * 1.1)
+    if (!viewport) return setZoom(zoom.value * 1.15)
     const rect = viewport.getBoundingClientRect()
-    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 1.1)
+    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 1.15)
   }
 
   function zoomOut() {
     const viewport = options.viewport.value
-    if (!viewport) return setZoom(zoom.value / 1.1)
+    if (!viewport) return setZoom(zoom.value / 1.15)
     const rect = viewport.getBoundingClientRect()
-    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 1 / 1.1)
+    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 1 / 1.15)
   }
 
   function resetZoom() {
-    setZoom(1)
+    zoom.value = 1
+    center()
   }
 
-  /** 适应画布：缩放至完整可见并居中 */
+  function center() {
+    const viewport = options.viewport.value
+    if (!viewport) return
+    const rect = viewport.getBoundingClientRect()
+    const { width, height } = measureContent()
+    if (!rect.width || !rect.height || !width || !height) return
+    const contentW = width * zoom.value
+    const contentH = height * zoom.value
+    panX.value = Math.round(
+      contentW < rect.width ? (rect.width - contentW) / 2 : EDGE_MARGIN
+    )
+    panY.value = Math.round(
+      contentH < rect.height ? (rect.height - contentH) / 2 : EDGE_MARGIN
+    )
+  }
+
   function fit() {
     const viewport = options.viewport.value
     if (!viewport) return
@@ -132,39 +146,28 @@ export function useCanvasView(options: CanvasViewOptions): CanvasViewApi {
       Math.min(
         (rect.width - padding) / width,
         (rect.height - padding) / height,
-        1.5
+        1
       )
     )
     zoom.value = nextZoom
-    resetPosition()
-  }
-
-  /**
-   * 保持当前缩放并居中显示
-   *
-   * 内容超出视口时仍按中心对齐（上下/左右等量溢出），
-   * 而不是贴左上角，便于继续平移查看。
-   */
-  function resetPosition() {
-    const viewport = options.viewport.value
-    if (!viewport) return
-    const rect = viewport.getBoundingClientRect()
-    const { width, height } = measureContent()
-    if (!rect.width || !rect.height || !width || !height) return
-    const contentWidth = width * zoom.value
-    const contentHeight = height * zoom.value
-    panX.value = Math.round((rect.width - contentWidth) / 2)
-    panY.value = Math.round((rect.height - contentHeight) / 2)
-    clampPan()
+    center()
   }
 
   function handleWheel(event: WheelEvent) {
-    event.preventDefault()
     if (event.ctrlKey || event.metaKey) {
-      const factor = event.deltaY > 0 ? 0.94 : 1.06
+      event.preventDefault()
+      const factor = event.deltaY > 0 ? 0.92 : 1.08
       zoomAt(event.clientX, event.clientY, factor)
       return
     }
+    const target = event.target instanceof Element ? event.target : null
+    const innerScroll = target?.closest(
+      '.lc-device-frame__viewport.is-scrollable'
+    )
+    if (innerScroll && innerScroll.scrollHeight > innerScroll.clientHeight) {
+      return
+    }
+    event.preventDefault()
     panX.value -= event.deltaX
     panY.value -= event.deltaY
     clampPan()
@@ -189,13 +192,17 @@ export function useCanvasView(options: CanvasViewOptions): CanvasViewApi {
     panning.value = false
   }
 
-  const stageStyle = computed<CSSProperties>(() => ({
-    transform: `translate3d(${panX.value}px, ${panY.value}px, 0) scale(${zoom.value})`,
-    transformOrigin: '0 0',
-  }))
+  const stageStyle = computed<CSSProperties>(
+    () =>
+      ({
+        transform: `translate3d(${panX.value}px, ${panY.value}px, 0) scale(${zoom.value})`,
+        transformOrigin: '0 0',
+        '--lc-zoom': zoom.value,
+      }) as CSSProperties
+  )
 
   onMounted(() => {
-    requestAnimationFrame(() => resetPosition())
+    requestAnimationFrame(() => fit())
   })
 
   return {
@@ -211,7 +218,7 @@ export function useCanvasView(options: CanvasViewOptions): CanvasViewApi {
     zoomAt,
     handleWheel,
     fit,
-    resetPosition,
+    center,
     startPan,
     updatePan,
     endPan,

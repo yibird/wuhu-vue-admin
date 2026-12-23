@@ -1,8 +1,12 @@
+import { formatAssigneeRuleLabel } from '../../utils/assignee'
 import type {
   ApprovalAssigneeMode,
+  ApprovalBranch,
+  ApprovalConditionRule,
   ApprovalMultiMode,
   ApprovalNode,
   ApprovalUserRef,
+  ConditionOperator,
 } from '../../types'
 
 export const assigneeModeText: Record<ApprovalAssigneeMode, string> = {
@@ -14,6 +18,7 @@ export const assigneeModeText: Record<ApprovalAssigneeMode, string> = {
   user: '指定成员',
   formUser: '表单联系人',
   continuousSupervisor: '连续多级主管',
+  matrix: '审批矩阵',
 }
 
 export const multiModeText: Record<ApprovalMultiMode, string> = {
@@ -21,6 +26,47 @@ export const multiModeText: Record<ApprovalMultiMode, string> = {
   parallelAll: '会签全部同意',
   parallelAny: '或签一人同意',
   percent: '百分比通过',
+}
+
+const CONDITION_OP_SYMBOL: Record<ConditionOperator, string> = {
+  eq: '=',
+  neq: '≠',
+  gt: '>',
+  gte: '≥',
+  lt: '<',
+  lte: '≤',
+  contains: '包含',
+  between: '介于',
+  in: '属于',
+  notIn: '不属于',
+  empty: '为空',
+  notEmpty: '非空',
+}
+
+function formatConditionRule(rule: ApprovalConditionRule): string {
+  const op = CONDITION_OP_SYMBOL[rule.operator]
+  if (rule.operator === 'empty' || rule.operator === 'notEmpty') {
+    return `${rule.label} ${op}`
+  }
+  if (rule.operator === 'between') {
+    return `${rule.label} ${op} ${rule.value}~${rule.secondValue ?? ''}`
+  }
+  return `${rule.label} ${op} ${rule.value}`
+}
+
+/**
+ * 格式化条件分支摘要（基于 v2 conditionGroups，供画布卡片与流程预览复用）
+ */
+export function formatBranchSummary(branch: ApprovalBranch): string {
+  const activeGroups = branch.conditionGroups.filter((g) => g.rules.length > 0)
+  if (activeGroups.length === 0) return '默认分支'
+  return activeGroups
+    .map((group) => {
+      const joiner = group.logic === 'and' ? ' 且 ' : ' 或 '
+      const text = group.rules.map(formatConditionRule).join(joiner)
+      return activeGroups.length > 1 ? `(${text})` : text
+    })
+    .join(' 或 ')
 }
 
 export function formatUsers(users: readonly ApprovalUserRef[]) {
@@ -34,7 +80,21 @@ export function formatTimeout(node: ApprovalNode) {
 }
 
 export function formatActionCount(node: ApprovalNode) {
-  return `${node.config.actions.length} 个动作`
+  const hooks = node.config.nodeActions.filter((a) => a.enabled).length
+  const base = `${node.config.actions.length} 个动作`
+  return hooks > 0 ? `${base} · ${hooks} 个附加动作` : base
+}
+
+export function formatPrimaryAssigneeMode(node: ApprovalNode): string {
+  const primary = node.config.assignee.rules[0]
+  return primary ? assigneeModeText[primary.mode] : '未配置规则'
+}
+
+export function formatAssigneeDetail(node: ApprovalNode) {
+  const { rules } = node.config.assignee
+  if (rules.length === 0) return '未设置处理人'
+  const primary = formatAssigneeRuleLabel(rules[0])
+  return rules.length > 1 ? `${primary} (+${rules.length - 1} 规则)` : primary
 }
 
 export function getBranchCount(node: ApprovalNode) {
@@ -42,8 +102,12 @@ export function getBranchCount(node: ApprovalNode) {
 }
 
 export function getBranchRuleCount(node: ApprovalNode) {
-  return (
-    node.branches?.reduce((total, branch) => total + branch.rules.length, 0) ??
-    0
-  )
+  if (!node.branches?.length) return 0
+  let count = 0
+  for (const branch of node.branches) {
+    for (const group of branch.conditionGroups) {
+      count += group.rules.length
+    }
+  }
+  return count
 }

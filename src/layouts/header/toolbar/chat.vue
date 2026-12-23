@@ -4,7 +4,6 @@
       type="button"
       aria-label="打开 AI 助手"
       class="w-layout-toolbar-item"
-      data-motion="pulse"
       @click="show = true"
     >
       <Icon name="i-lucide:bot" :size="20" />

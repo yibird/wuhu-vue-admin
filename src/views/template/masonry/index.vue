@@ -24,7 +24,12 @@
           </a-tag>
         </header>
 
-        <Skeleton :loading="initialLoading">
+        <AppSkeleton
+          :loading="initialLoading"
+          variant="card"
+          :count="10"
+          :columns="5"
+        >
           <a-masonry
             :items="masonryItems"
             :columns="{ xs: 1, sm: 2, md: 3, xl: 4, xxl: 5 }"
@@ -34,7 +39,7 @@
               <MasonryCard :card="data" @select="openCardDetail" />
             </template>
           </a-masonry>
-        </Skeleton>
+        </AppSkeleton>
 
         <div ref="sentinelRef" class="h-1" aria-hidden="true" />
 
@@ -109,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-import { Skeleton } from 'skullet/vue'
+import { AppSkeleton } from '@/components'
 import { Icon } from '@/components/icon'
 import { MasonryCard } from './components'
 import {

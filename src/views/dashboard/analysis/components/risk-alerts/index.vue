@@ -1,77 +1,73 @@
 <template>
-  <Skeleton :loading="props.loading">
-    <a-border-beam :duration="8" :line-width="2" :size="140">
-      <Card class="page-enter page-enter--6" title="异常预警">
-        <template #extra>
-          <span class="text-xs text-secondary tabular-nums">
-            待处理
-            <span class="text-error font-700">{{ pendingCount }}</span>
-            / {{ alerts.length }} 条
-          </span>
-        </template>
-
-        <SlidingHighlight
-          ref="highlightRef"
-          :inset="4"
-          pill-class-name="rounded-8 bg-hover"
-          role="list"
+  <Card class="page-enter page-enter--6" title="异常预警">
+    <template #extra>
+      <span class="text-xs text-secondary tabular-nums">
+        待处理
+        <span class="text-error font-700">{{ pendingCount }}</span>
+        / {{ alerts.length }} 条
+      </span>
+    </template>
+    <a-skeleton :loading="props.loading" active :paragraph="{ rows: 6 }">
+      <SlidingHighlight
+        ref="highlightRef"
+        :inset="4"
+        pill-class-name="rounded-8 bg-hover"
+        role="list"
+      >
+        <div
+          v-for="alert in alerts"
+          :key="alert.id"
+          class="relative min-w-0 rounded-8 px-4 py-10 focus-visible:(outline-none inset-ring-1 inset-ring-primary/42) sm:px-6"
+          tabindex="0"
+          role="listitem"
+          @focus="handleItemFocus"
+          @blur="handleItemBlur"
         >
-          <div
-            v-for="alert in alerts"
-            :key="alert.id"
-            class="relative min-w-0 rounded-8 px-4 py-10 focus-visible:(outline-none inset-ring-1 inset-ring-primary/42) sm:px-6"
-            tabindex="0"
-            role="listitem"
-            @focus="handleItemFocus"
-            @blur="handleItemBlur"
-          >
-            <div class="flex items-start gap-10">
-              <span
-                class="size-28 shrink-0 flex items-center justify-center rounded-8"
-                :class="levelTone(alert.level).badge"
-              >
-                <Icon :name="alert.icon" :size="15" />
-              </span>
+          <div class="flex items-start gap-10">
+            <span
+              class="size-28 shrink-0 flex items-center justify-center rounded-8"
+              :class="levelTone(alert.level).badge"
+            >
+              <Icon :name="alert.icon" :size="15" />
+            </span>
 
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-6">
-                  <span class="min-w-0 truncate text-sm text-main font-700">
-                    {{ alert.title }}
-                  </span>
-                  <span
-                    class="shrink-0 rounded-4 px-5 py-1 text-10px font-700"
-                    :class="levelTone(alert.level).tag"
-                  >
-                    {{ alert.levelLabel }}
-                  </span>
-                </div>
-                <div class="mt-4 truncate text-xs text-secondary">
-                  {{ alert.description }}
-                </div>
-              </div>
-
-              <div class="shrink-0 flex flex-col items-end gap-5">
-                <span class="text-xs text-muted">{{ alert.time }}</span>
-                <a-button
-                  type="link"
-                  size="small"
-                  class="px-0!"
-                  :disabled="handled.has(alert.id)"
-                  @click="markHandled(alert.id)"
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-6">
+                <span class="min-w-0 truncate text-sm text-main font-700">
+                  {{ alert.title }}
+                </span>
+                <span
+                  class="shrink-0 rounded-4 px-5 py-1 text-10px font-700"
+                  :class="levelTone(alert.level).tag"
                 >
-                  {{ handled.has(alert.id) ? '已处理' : '标记处理' }}
-                </a-button>
+                  {{ alert.levelLabel }}
+                </span>
+              </div>
+              <div class="mt-4 truncate text-xs text-secondary">
+                {{ alert.description }}
               </div>
             </div>
+
+            <div class="shrink-0 flex flex-col items-end gap-5">
+              <span class="text-xs text-muted">{{ alert.time }}</span>
+              <a-button
+                type="link"
+                size="small"
+                class="px-0!"
+                :disabled="handled.has(alert.id)"
+                @click="markHandled(alert.id)"
+              >
+                {{ handled.has(alert.id) ? '已处理' : '标记处理' }}
+              </a-button>
+            </div>
           </div>
-        </SlidingHighlight>
-      </Card>
-    </a-border-beam>
-  </Skeleton>
+        </div>
+      </SlidingHighlight>
+    </a-skeleton>
+  </Card>
 </template>
 
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
 import { Card, SlidingHighlight } from '@/components'
 import type { SlidingHighlightInstance } from '@/components/sliding-highlight'
 

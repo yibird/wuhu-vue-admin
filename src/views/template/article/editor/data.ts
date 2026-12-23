@@ -119,8 +119,8 @@ export const TEMPLATE_MAP = {
   todo: '<h2>行动清单</h2><ul><li><p>负责人：</p></li><li><p>截止时间：</p></li></ul>',
 } as const
 
-export const DOMPURIFY_CONFIG = {
-  ALLOWED_TAGS: [
+export const SANITIZE_CONFIG = {
+  allowedTags: [
     'div',
     'span',
     'p',
@@ -166,8 +166,14 @@ export const DOMPURIFY_CONFIG = {
     'details',
     'summary',
   ],
-  ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'class', 'id', 'style'],
-  ALLOW_DATA_ATTR: false,
-  ALLOW_UNKNOWN_PROTOCOLS: false,
-  ADD_ATTR: ['target'],
+  allowedAttrs: [
+    'href',
+    'src',
+    'alt',
+    'title',
+    'class',
+    'id',
+    'style',
+    'target',
+  ],
 }

@@ -102,7 +102,12 @@ export const useChartTheme = createSharedComposable(() => {
     const isDark = themeMode.value === THEME_MODE.Dark
     const mode = isDark ? 'dark' : 'light'
     const fallbackColors = fallback[mode]
-    const primary = `rgb(${themeColor.value})`
+    // ECharts / zrender 的 color.parse 仅支持逗号分隔的 rgb(r, g, b),
+    // 空格分隔的 CSS4 语法在 hover 高亮 lift() 时会解析失败导致图形变透明消失
+    const primaryChannels = getRgbChannels(themeColor.value)
+    const primary = primaryChannels
+      ? `rgb(${primaryChannels})`
+      : 'rgb(22, 119, 255)'
 
     const textMain = getCssRgbVar('--w-text-main', fallbackColors.textMain)
     const textSecondary = getCssRgbVar(

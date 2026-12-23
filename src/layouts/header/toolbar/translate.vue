@@ -7,7 +7,7 @@
       onClick: onLocaleClick,
     }"
   >
-    <button type="button" class="w-layout-toolbar-item" data-motion="tilt">
+    <button type="button" class="w-layout-toolbar-item">
       <Icon name="i-lucide:languages" :size="20" />
     </button>
   </a-dropdown>

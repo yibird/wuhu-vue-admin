@@ -7,14 +7,21 @@ export type {
   ApprovalDefinitionQuery,
   ApprovalDefinitionResp,
   ApprovalDefinitionState,
+  ApprovalDefinitionVersion,
+  ApprovalDefinitionVersionKind,
+  ApprovalDelegationResp,
   ApprovalInstanceQuery,
   ApprovalInstanceResp,
   ApprovalInstanceStatus,
   ApprovalInstanceStep,
   ApprovalInstanceStepStatus,
+  ApprovalInterventionAction,
+  ApprovalInterventionReq,
   ApprovalMonitorSummary,
   CreateApprovalCategoryReq,
   CreateApprovalDefinitionReq,
+  CreateApprovalDelegationReq,
+  PublishApprovalDefinitionReq,
   UpdateApprovalCategoryReq,
   UpdateApprovalDefinitionReq,
 } from './types'
@@ -23,10 +30,15 @@ import type { ApiResult } from '#/http'
 import type {
   ApprovalCategoryResp,
   ApprovalDefinitionResp,
+  ApprovalDefinitionVersion,
+  ApprovalDelegationResp,
   ApprovalInstanceResp,
+  ApprovalInterventionReq,
   ApprovalMonitorSummary,
   CreateApprovalCategoryReq,
   CreateApprovalDefinitionReq,
+  CreateApprovalDelegationReq,
+  PublishApprovalDefinitionReq,
   UpdateApprovalCategoryReq,
   UpdateApprovalDefinitionReq,
 } from './types'
@@ -45,14 +57,32 @@ export const {
 >('/approval/definition')
 
 /**
- * 发布审批流
+ * 获取审批流版本历史列表（按时间倒序）
  * @param id 审批流 id
+ * @returns 版本历史列表
+ */
+export function getApprovalDefinitionVersionsApi(id: string) {
+  return apiRequest<ApiResult<ApprovalDefinitionVersion[]>>(
+    '/approval/definition/getVersions',
+    {
+      method: HTTP_METHOD.Get,
+      searchParams: { id },
+    }
+  )
+}
+
+/**
+ * 发布审批流
+ * @param params 审批流 id 或发布配置参数
  * @returns 审批流 id
  */
-export function publishApprovalDefinitionApi(id: string) {
+export function publishApprovalDefinitionApi(
+  params: string | PublishApprovalDefinitionReq
+) {
+  const payload = typeof params === 'string' ? { id: params } : params
   return apiRequest<ApiResult<string>>('/approval/definition/publish', {
     method: HTTP_METHOD.Post,
-    json: { id },
+    json: payload,
   })
 }
 
@@ -128,4 +158,63 @@ export function getApprovalMonitorSummaryApi() {
   return apiRequest<ApiResult<ApprovalMonitorSummary>>(
     '/approval/monitor/getSummary'
   )
+}
+
+/**
+ * 管理员干预在途审批实例（换人 / 强跳 / 强制归档 / 强制终止）
+ */
+export function interveneApprovalInstanceApi(data: ApprovalInterventionReq) {
+  return apiRequest<ApiResult<ApprovalInstanceResp>>(
+    '/approval/instance/intervene',
+    {
+      method: HTTP_METHOD.Post,
+      json: data,
+    }
+  )
+}
+
+/**
+ * 查询流程代理（出差委托）列表
+ */
+export function getApprovalDelegationListApi() {
+  return apiRequest<ApiResult<ApprovalDelegationResp[]>>(
+    '/approval/delegation/getList',
+    { method: HTTP_METHOD.Get }
+  )
+}
+
+/**
+ * 新增流程代理规则
+ */
+export function createApprovalDelegationApi(data: CreateApprovalDelegationReq) {
+  return apiRequest<ApiResult<ApprovalDelegationResp>>(
+    '/approval/delegation/create',
+    {
+      method: HTTP_METHOD.Post,
+      json: data,
+    }
+  )
+}
+
+/**
+ * 启用 / 停用流程代理规则
+ */
+export function toggleApprovalDelegationApi(id: string, enabled: boolean) {
+  return apiRequest<ApiResult<ApprovalDelegationResp>>(
+    '/approval/delegation/toggle',
+    {
+      method: HTTP_METHOD.Post,
+      json: { id, enabled },
+    }
+  )
+}
+
+/**
+ * 删除流程代理规则
+ */
+export function deleteApprovalDelegationApi(id: string) {
+  return apiRequest<ApiResult<boolean>>('/approval/delegation/del', {
+    method: HTTP_METHOD.Post,
+    json: { id },
+  })
 }

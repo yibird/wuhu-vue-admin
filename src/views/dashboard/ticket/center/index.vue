@@ -17,7 +17,7 @@
         data-testid="ticket-center-scroll"
         class="min-h-0 flex-1 overflow-y-auto py-12"
       >
-        <Skeleton :loading="loading">
+        <AppSkeleton :loading="loading" variant="card" :count="12" :columns="3">
           <a-empty
             v-if="paginatedTickets.length === 0"
             class="h-full min-h-360 flex flex-col items-center justify-center"
@@ -44,7 +44,7 @@
               <TicketCard class="h-full" :ticket="item" @open="openTicket" />
             </template>
           </AnimatedGroup>
-        </Skeleton>
+        </AppSkeleton>
       </main>
 
       <footer
@@ -78,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { Skeleton } from 'skullet/vue'
+import { AppSkeleton } from '@/components'
 import { message } from 'antdv-next'
 import { AnimatedGroup } from '@/components/animated'
 import { useLoading } from '@/hooks'

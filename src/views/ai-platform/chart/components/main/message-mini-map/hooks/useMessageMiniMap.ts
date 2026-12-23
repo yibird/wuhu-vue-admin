@@ -1,35 +1,76 @@
-import { shallowRef } from 'vue'
-import type { MessageMiniMapOptions } from '../types'
+import { onBeforeUnmount, shallowRef, toValue, watch } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
+import type { MessageMiniMapItem } from '../types'
 
-export function useMessageMiniMap(options: MessageMiniMapOptions = {}) {
-  const { width = 15, radius = 4, maxWidth = 40, stiffness = 0.15 } = options
+/**
+ * 追踪当前视口正在阅读的对话轮次（以用户提问为锚点）。
+ * 当用户浏览某轮较长的回复内容时，仍保持该轮提问处于激活状态。
+ */
+export function useMessageMiniMap(options: {
+  messages: MaybeRefOrGetter<MessageMiniMapItem[]>
+  container: MaybeRefOrGetter<HTMLElement | null>
+}) {
+  const activeId = shallowRef<MessageMiniMapItem['id']>()
+  let scrollFrame = 0
 
-  const hoverIndex = shallowRef(-1)
+  function syncActive() {
+    cancelAnimationFrame(scrollFrame)
+    scrollFrame = requestAnimationFrame(() => {
+      const container = toValue(options.container)
+      const list = toValue(options.messages)
+      if (!container || list.length === 0) {
+        activeId.value = undefined
+        return
+      }
 
-  function getStrength(index: number) {
-    if (hoverIndex.value < 0) return 0
+      const nearBottom =
+        container.scrollTop + container.clientHeight >=
+        container.scrollHeight - 24
+      if (nearBottom) {
+        activeId.value = list.at(-1)?.id
+        return
+      }
 
-    const distance = Math.abs(index - hoverIndex.value)
+      const viewportRect = container.getBoundingClientRect()
+      const anchorY =
+        viewportRect.top + Math.min(140, viewportRect.height * 0.3)
 
-    return Math.pow(
-      Math.max(0, 1 - distance / radius),
-      Math.max(1, 2 - stiffness)
-    )
+      let current = list[0]
+      for (const item of list) {
+        if (!item.el) continue
+        const rect = item.el.getBoundingClientRect()
+        if (rect.top <= anchorY) {
+          current = item
+        } else {
+          break
+        }
+      }
+
+      activeId.value = current?.id
+    })
   }
 
-  function getWidth(index: number, base = width) {
-    const strength = getStrength(index)
+  watch(
+    () => toValue(options.container),
+    (container, _prev, onCleanup) => {
+      if (!container) return
+      container.addEventListener('scroll', syncActive, { passive: true })
+      syncActive()
+      onCleanup(() => container.removeEventListener('scroll', syncActive))
+    },
+    { immediate: true }
+  )
 
-    return base + strength * (maxWidth - base)
-  }
+  watch(
+    () => toValue(options.messages),
+    () => syncActive(),
+    { flush: 'post' }
+  )
 
-  function getScaleX(index: number) {
-    return getWidth(index) / Math.max(maxWidth, 1)
-  }
+  onBeforeUnmount(() => cancelAnimationFrame(scrollFrame))
 
   return {
-    hoverIndex,
-    getScaleX,
-    getStrength,
+    activeId,
+    syncActive,
   }
 }

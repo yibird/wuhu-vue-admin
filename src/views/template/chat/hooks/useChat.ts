@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { Modal, message } from 'antdv-next'
 import { useChatAudio } from './useChatAudio'
 import { useChatConversations } from './useChatConversations'
@@ -14,6 +14,7 @@ import type {
   Conversation,
   CreateGroupPayload,
   GlobalSearchMessagePayload,
+  MessageLocateRequest,
   NavType,
 } from '../components/types'
 
@@ -30,6 +31,10 @@ export function useChat() {
   const callConversation = shallowRef<Conversation>()
   const chatSettings = shallowRef<ChatSettings>(createDefaultChatSettings())
   const messagesByConversation = ref(createInitialMessagesByConversation())
+  const draftsByConversation = shallowRef<Record<string, string>>({})
+  const locateRequest = shallowRef<MessageLocateRequest | null>(null)
+  let locateNonce = 0
+
   const { playIncomingMessageTone } = useChatAudio()
 
   /** 按当前音量设置播放一次提示音,供收到消息与设置里的试听共用 */
@@ -92,6 +97,8 @@ export function useChat() {
   const {
     activeMessages,
     favoriteMessageIds,
+    hasMoreHistory,
+    loadingHistory,
     cancelConversation,
     handleMessageCopy,
     handleMessageDelete,
@@ -100,7 +107,11 @@ export function useChat() {
     handleMessageRecall,
     handleMessageRetry,
     handleMessageSend,
+    handleMessagesBatchDelete,
+    handleMessagesBatchFavorite,
     handleMessagesClear,
+    handleMessagesForward,
+    loadHistoryMessages,
     removeConversationMessages,
     toggleMessageFavorite,
   } = useChatMessages({
@@ -113,6 +124,25 @@ export function useChat() {
     onIncomingMessage: previewMessageSound,
   })
 
+  const activeDraft = computed(
+    () => draftsByConversation.value[activeConversationId.value] ?? ''
+  )
+
+  const activeConversationImages = computed(() =>
+    activeMessages.value
+      .filter((item) => item.type === 'image' && !item.recalled)
+      .map((item) => item.content)
+  )
+
+  function updateActiveDraft(value: string) {
+    const id = activeConversationId.value
+    if (!id) return
+    const next = { ...draftsByConversation.value }
+    if (value) next[id] = value
+    else delete next[id]
+    draftsByConversation.value = next
+  }
+
   function handleConversationSelect(conversation: Conversation) {
     const current = selectConversation(conversation)
     messagesByConversation.value[current.id] ??= []
@@ -121,6 +151,12 @@ export function useChat() {
   function handleGlobalMessageSelect(payload: GlobalSearchMessagePayload) {
     activeKey.value = 'conversation'
     handleConversationSelect(payload.conversation)
+    locateNonce += 1
+    locateRequest.value = {
+      conversationId: payload.conversation.id,
+      messageId: payload.message.id,
+      nonce: locateNonce,
+    }
   }
 
   function handleContactChat(contact: Contact, navigateToConversation = true) {
@@ -155,6 +191,9 @@ export function useChat() {
       cancelText: '取消',
       onOk: () => {
         removeConversationMessages(conversation.id)
+        const nextDrafts = { ...draftsByConversation.value }
+        delete nextDrafts[conversation.id]
+        draftsByConversation.value = nextDrafts
         removeConversation(conversation.id)
       },
     })
@@ -178,7 +217,13 @@ export function useChat() {
     activeKey,
     activeConversationId,
     activeConversation,
+    activeDraft,
+    activeConversationImages,
     activeUnreadCount,
+    draftsByConversation,
+    hasMoreHistory,
+    loadingHistory,
+    locateRequest,
     isSidebarResizing,
     sidebarStyle,
     imagePreviewOpen,
@@ -209,12 +254,17 @@ export function useChat() {
     handleMessageRetry,
     handleMessageRecall,
     handleMessageDelete,
+    handleMessagesBatchDelete,
+    handleMessagesBatchFavorite,
+    handleMessagesForward,
     handleMessageCopy,
     toggleMessageFavorite,
     handleMessageReaction,
     handleImagePreview,
     handleMessageDownload,
     handleCall,
+    loadHistoryMessages,
+    updateActiveDraft,
     toggleConversationPinned,
     toggleConversationMuted,
     markConversationRead,

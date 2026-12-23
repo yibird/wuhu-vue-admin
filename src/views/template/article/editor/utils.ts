@@ -1,6 +1,30 @@
-import DOMPurify from 'dompurify'
+import { Sanitizer } from 'neosanitize'
 import type { EditorDocument, OutlineItem } from './types'
-import { DOMPURIFY_CONFIG } from './data'
+import { SANITIZE_CONFIG } from './data'
+
+const ALLOWED_URL_PROTOCOL_RE = /^(?:https?|mailto|tel|ftp|ftps):/i
+const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i
+const RASTER_DATA_IMAGE_RE = /^data:image\/(?!svg)/i
+
+function isAllowedUrl(attrName: string, value: string): boolean {
+  let start = 0
+  while (start < value.length && value.charCodeAt(start) <= 32) start++
+  const normalized = value.slice(start).replace(/\s+/g, '')
+  if (!normalized || !URL_SCHEME_RE.test(normalized)) return true
+  if (ALLOWED_URL_PROTOCOL_RE.test(normalized)) return true
+  return attrName === 'src' && RASTER_DATA_IMAGE_RE.test(normalized)
+}
+
+const htmlSanitizer = Sanitizer.builder()
+  .allow(SANITIZE_CONFIG.allowedTags)
+  .allow('*', SANITIZE_CONFIG.allowedAttrs)
+  .transformAttribute(({ name, value }) => {
+    if ((name === 'href' || name === 'src') && !isAllowedUrl(name, value)) {
+      return null
+    }
+    return undefined
+  })
+  .build()
 
 export function formatDateTime(date = new Date()): string {
   return new Intl.DateTimeFormat('zh-CN', {
@@ -70,7 +94,7 @@ export function extractOutline(html: string): OutlineItem[] {
 
 export function sanitizeHtml(html: string): string {
   if (typeof html !== 'string' || !html) return ''
-  return DOMPurify.sanitize(html, DOMPURIFY_CONFIG)
+  return htmlSanitizer.sanitize(html)
 }
 
 export function normalizeImportedContent(value: string): string {

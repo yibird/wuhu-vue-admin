@@ -1,4 +1,4 @@
-import type { ComponentSchema, LayoutMode } from './core/schema/types'
+import type { LayoutMode } from './core/schema/types'
 import type { DeviceKind } from './core/runtime/style'
 
 export type DesignerDevice = DeviceKind
@@ -36,25 +36,31 @@ export const DEVICE_PRESETS: DevicePreset[] = [
   {
     value: 'custom',
     label: '自定义',
-    icon: 'i-lucide:settings-2',
+    icon: 'i-lucide:sliders-horizontal',
     width: 1280,
     height: 800,
   },
 ]
 
+export interface StageRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export interface DropTarget {
   parentId: string
+  parentLabel: string
   index: number
   layout: LayoutMode
-  /** 放置指示线（stage 坐标系） */
   indicator: {
     x: number
     y: number
     length: number
     direction: 'horizontal' | 'vertical'
   }
-  /** 目标容器高亮区域 */
-  containerRect: { x: number; y: number; width: number; height: number }
+  containerRect: StageRect
   allowed: boolean
   reason?: string
 }
@@ -62,7 +68,6 @@ export interface DropTarget {
 export interface GuideLine {
   id: string
   orientation: 'vertical' | 'horizontal'
-  /** stage 坐标系位置 */
   position: number
   start: number
   end: number
@@ -76,7 +81,6 @@ export interface DragState {
   active: boolean
   target: DropTarget | null
   free: { left: number; top: number } | null
-  /** 自由布局拖拽时的节点尺寸（stage 坐标） */
   freeSize?: { width: number; height: number }
 }
 
@@ -93,9 +97,11 @@ export interface ResizeState {
   handle: string
   startX: number
   startY: number
-  active: boolean
-  /** 当前像素宽度（stage 坐标），结束时用于换算相对宽度 */
   width: number
+  height: number
+  left: number
+  top: number
+  isFree: boolean
 }
 
 export interface ContextMenuState {
@@ -103,17 +109,4 @@ export interface ContextMenuState {
   x: number
   y: number
   nodeId?: string
-}
-
-export interface CanvasViewState {
-  zoom: number
-  panX: number
-  panY: number
-}
-
-export type DesignerMode = 'design' | 'preview'
-
-export interface NodeMeta {
-  node: ComponentSchema
-  depth: number
 }

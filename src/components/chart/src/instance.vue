@@ -2,6 +2,7 @@
   <VChart
     ref="chartRef"
     v-bind="$attrs"
+    class="rounded-8"
     :autoresize="false"
     :loading="loading"
     :loading-options="loadingOptions"

@@ -1,5 +1,5 @@
 <template>
-  <View class="absolute overflow-hidden bg-page">
+  <View :full="true" :padding="0" class="overflow-hidden bg-page">
     <div class="h-full min-h-0 flex flex-col">
       <DesignerHeader
         @open-ai="openAi"
@@ -12,22 +12,25 @@
       />
 
       <div
-        class="min-h-0 flex-1 overflow-hidden py-8"
+        class="min-h-0 flex-1 overflow-hidden p-8"
         :class="
           fullscreen
             ? 'grid grid-cols-1'
-            : 'grid grid-cols-[280px_minmax(0,1fr)_320px] gap-8'
+            : 'grid grid-cols-[auto_minmax(0,1fr)_324px] gap-8'
         "
       >
         <aside
           v-show="!fullscreen"
-          class="min-h-0 overflow-hidden rounded-8 b-1-secondary bg-container shadow-lg"
+          class="min-h-0 overflow-hidden rounded-8 b-1-secondary bg-container"
         >
-          <SidebarPanel />
+          <SidebarPanel
+            @open-source="sourceOpen = true"
+            @open-materials="materialsOpen = true"
+          />
         </aside>
 
         <CanvasStage
-          class="min-h-0 rounded-8 b-1-secondary bg-container shadow-lg"
+          class="min-h-0 rounded-8 b-1-secondary bg-container"
           :space-pressed="spacePressed"
           :fullscreen="fullscreen"
           @toggle-fullscreen="fullscreen = !fullscreen"
@@ -36,55 +39,58 @@
 
         <aside
           v-show="!fullscreen"
-          class="min-h-0 overflow-hidden rounded-8 b-1-secondary bg-container shadow-lg"
+          class="min-h-0 overflow-hidden rounded-8 b-1-secondary bg-container"
         >
           <InspectorPanel v-model:mode="inspectorMode" />
         </aside>
       </div>
     </div>
 
-    <DataDrawer :open="dataOpen" @close="dataOpen = false" />
-    <MaterialCenterDrawer
-      :open="materialsOpen"
-      @close="materialsOpen = false"
-    />
-    <SourceModal :open="sourceOpen" @close="sourceOpen = false" />
-    <PreviewModal :open="previewOpen" @close="previewOpen = false" />
-    <VersionModal :open="versionOpen" @close="versionOpen = false" />
-    <PublishModal :open="publishOpen" @close="publishOpen = false" />
+    <Data :open="dataOpen" @close="dataOpen = false" />
+    <MaterialCenter :open="materialsOpen" @close="materialsOpen = false" />
+    <Source :open="sourceOpen" @close="sourceOpen = false" />
+    <Preview :open="previewOpen" @close="previewOpen = false" />
+    <Version :open="versionOpen" @close="versionOpen = false" />
+    <Publish :open="publishOpen" @close="publishOpen = false" />
+    <DragGhost />
   </View>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import {
   CanvasStage,
-  DataDrawer,
+  Data,
   DesignerHeader,
   InspectorPanel,
-  MaterialCenterDrawer,
-  PreviewModal,
-  PublishModal,
+  MaterialCenter,
+  Preview,
+  Publish,
   SidebarPanel,
-  SourceModal,
-  VersionModal,
+  Source,
+  Version,
 } from './components'
+import DragGhost from './components/canvas/drag-ghost.vue'
 import { provideDesigner, useDesigner, useDesignerShortcuts } from './hooks'
+import { usePageCustomCss } from './hooks/usePageCustomCss'
 import { setupLowCodePlatform } from './core/setup'
+import { setupWidgets } from './config'
 
+setupWidgets()
 setupLowCodePlatform()
 
 const designer = useDesigner()
 provideDesigner(designer)
+usePageCustomCss(() => designer.activePageMeta.value.customCss, 'designer')
 
-const fullscreen = ref(false)
-const inspectorMode = ref<'settings' | 'ai'>('settings')
-const dataOpen = ref(false)
-const materialsOpen = ref(false)
-const sourceOpen = ref(false)
-const previewOpen = ref(false)
-const versionOpen = ref(false)
-const publishOpen = ref(false)
+const fullscreen = shallowRef(false)
+const inspectorMode = shallowRef<'settings' | 'ai'>('settings')
+const dataOpen = shallowRef(false)
+const materialsOpen = shallowRef(false)
+const sourceOpen = shallowRef(false)
+const previewOpen = shallowRef(false)
+const versionOpen = shallowRef(false)
+const publishOpen = shallowRef(false)
 
 const overlayOpen = computed(
   () =>
@@ -96,7 +102,6 @@ const overlayOpen = computed(
     publishOpen.value
 )
 
-/** 打开右侧检查器的 AI 生成面板 */
 function openAi() {
   fullscreen.value = false
   inspectorMode.value = 'ai'

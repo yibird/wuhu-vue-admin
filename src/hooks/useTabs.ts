@@ -3,8 +3,21 @@ import { createSharedComposable } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { permissionStore, tabsStore } from '@/store'
+import { toRouteTabKey } from '@/store/tabs/util'
 import { isUrl } from '@/utils'
 import type { TabNavOption } from '@/store/tabs/types'
+
+/**
+ * 可选的路由视图预取回调（由 router 初始化时注入），
+ * 避免 hooks -> router 的静态循环引用并保持纯逻辑单测在 Node 环境可运行。
+ */
+let tabRoutePrefetcher: ((path: string) => unknown) | undefined
+
+export function registerTabRoutePrefetcher(
+  prefetcher: (path: string) => unknown
+) {
+  tabRoutePrefetcher = prefetcher
+}
 
 /**
  * 解析 Tab 对应的路由 path
@@ -16,7 +29,7 @@ import type { TabNavOption } from '@/store/tabs/types'
  * @param path Tab 的 path,内链为路由 path,外链为完整 URL
  * @returns 可直接交给 router.push 的绝对 path
  */
-function toRoutePath(path: string) {
+export function toRoutePath(path: string) {
   return isUrl(path) ? `/${path}` : path
 }
 
@@ -29,7 +42,7 @@ function toRoutePath(path: string) {
  * @param callback 两帧后执行的回调
  * @returns 取消函数,连续切换时用于丢弃上一次调度
  */
-function runAfterTwoFrames(callback: () => void) {
+export function runAfterTwoFrames(callback: () => void) {
   let secondFrameId: number | undefined
   const firstFrameId = requestAnimationFrame(() => {
     secondFrameId = requestAnimationFrame(() => {
@@ -57,17 +70,31 @@ const useTabsNavigation = createSharedComposable(() => {
   const route = useRoute()
   const store = tabsStore()
 
+  function getHistoryTabKey(): string | undefined {
+    if (typeof history === 'undefined') return undefined
+    const tabKey = (history.state as { tabKey?: unknown } | null)?.tabKey
+    return typeof tabKey === 'string' ? tabKey : undefined
+  }
+
   function navigateTab(option: TabNavOption) {
     const path = toRoutePath(option.path)
-    // 当前路由已处于目标 Tab(相同路径且携带相同 tabKey)时不再重复导航
-    if (route.path === path && history.state?.tabKey === option.key) return
-    return router.push({
-      ...option,
-      path,
-      state: {
-        tabKey: option.key,
-      },
-    })
+    const resolved = router.resolve({ path, query: option.query })
+    // 当前路由已处于目标 Tab(完整路径含 query 一致且携带相同 tabKey)时不再重复导航
+    if (
+      route.fullPath === resolved.fullPath &&
+      getHistoryTabKey() === option.key
+    ) {
+      return
+    }
+    return router
+      .push({
+        ...option,
+        path,
+        state: {
+          tabKey: option.key,
+        },
+      })
+      .catch(() => {})
   }
 
   /** 延迟导航的取消函数,连续切换 Tab 时只保留最后一次 */
@@ -82,6 +109,10 @@ const useTabsNavigation = createSharedComposable(() => {
       if (!tab) return
 
       cancelNavigation?.()
+      // 切 Tab 瞬间即开始预加载目标页面 chunk，不等待两帧延迟与旧页面离场动画
+      if (tab.path && !isUrl(tab.path)) {
+        tabRoutePrefetcher?.(tab.path)
+      }
       if (typeof requestAnimationFrame === 'undefined') {
         navigateTab(tab)
         return
@@ -94,20 +125,60 @@ const useTabsNavigation = createSharedComposable(() => {
    * 路由变化时同步选中项
    *
    * 优先用 navigateTab 写入的 history state 恢复自定义 Tab;
-   * 直接通过 url 访问时,退回路由 meta 的菜单 id。
+   * 直接通过 url 访问(含带 query 的隐藏子页面)时,匹配已有 Tab 或补建路由 Tab,
+   * 确保侧边栏、顶部菜单和面包屑都能准确高亮对应的父菜单项。
    */
   function syncActiveTabFromRoute() {
-    const stateKey = history.state?.tabKey as string | undefined
+    cancelNavigation?.()
+    cancelNavigation = undefined
+    const stateKey = getHistoryTabKey()
     if (stateKey && stateKey === store.homeTab?.key) {
       if (store.activeKey !== undefined) store.changeTab()
       return
     }
 
-    const targetKey =
-      stateKey || (route.meta.id ? String(route.meta.id) : undefined)
-    if (!targetKey) return
-    const tab = store.tabs.find((item) => item.key === targetKey)
-    if (tab && store.activeKey !== tab.key) store.changeTab(tab.key)
+    const routeTabKey = toRouteTabKey(route.path, route.query)
+    const metaMenuId = route.meta.id ? String(route.meta.id) : undefined
+    const candidateKeys = [stateKey, routeTabKey, metaMenuId].filter(
+      (key): key is string => Boolean(key)
+    )
+
+    for (const key of candidateKeys) {
+      if (store.homeTab && key === store.homeTab.key) {
+        if (store.activeKey !== undefined) store.changeTab()
+        return
+      }
+      const existing = store.tabs.find((item) => item.key === key)
+      if (existing) {
+        if (store.activeKey !== existing.key) store.changeTab(existing.key)
+        return
+      }
+    }
+
+    const permission = permissionStore()
+    const menu =
+      (metaMenuId
+        ? Reflect.get(permission.menuCache.idMap, metaMenuId)
+        : undefined) ?? Reflect.get(permission.menuCache.pathMap, route.path)
+    if (!menu?.path) return
+
+    if (store.homeTab && menu.id === store.homeTab.key) {
+      if (store.activeKey !== undefined) store.changeTab()
+      return
+    }
+
+    const hasQuery = Object.keys(route.query).length > 0
+    if (menu.type === 3 || hasQuery) {
+      store.openRouteTab({
+        path: route.path,
+        query: route.query,
+        title: menu.title,
+        icon: menu.icon,
+      })
+      return
+    }
+
+    store.openTab(menu.id)
   }
 
   watch(() => route.fullPath, syncActiveTabFromRoute, { immediate: true })

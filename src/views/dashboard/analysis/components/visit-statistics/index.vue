@@ -1,22 +1,19 @@
 <template>
-  <Skeleton :loading="props.loading">
-    <a-border-beam :duration="8" :line-width="2" :size="140">
-      <Card class="page-enter page-enter--4" title="最近访问">
-        <div class="h-380 w-full p-12 max-md:h-260">
-          <BasicChart
-            :option="chartOption"
-            :theme="EChartsTheme"
-            autoresize
-            class="full min-h-0"
-          />
-        </div>
-      </Card>
-    </a-border-beam>
-  </Skeleton>
+  <Card class="page-enter page-enter--4" title="最近访问">
+    <a-skeleton :loading="props.loading" active :paragraph="{ rows: 6 }">
+      <div class="h-380 w-full p-12 max-md:h-260">
+        <BasicChart
+          :option="chartOption"
+          :theme="EChartsTheme"
+          autoresize
+          class="full min-h-0"
+        />
+      </div>
+    </a-skeleton>
+  </Card>
 </template>
 
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
 import { Card } from '@/components'
 import { BasicChart } from '@/components/chart'
 import {

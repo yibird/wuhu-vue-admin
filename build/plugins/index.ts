@@ -10,6 +10,7 @@ import type { PluginOption } from 'vite'
 
 interface CreatePluginOptions {
   command: 'build' | 'serve'
+  mode: string
   env: Record<string, string>
 }
 
@@ -22,6 +23,7 @@ async function getDevPlugins({ command }: CreatePluginOptions) {
 
 async function getProdPlugins({
   command,
+  mode,
   env,
 }: CreatePluginOptions): Promise<PluginOption[]> {
   if (command !== 'build') return []
@@ -31,7 +33,7 @@ async function getProdPlugins({
   ])
   const plugins: PluginOption[] = [compressionPlugin(), imageOptimizerPlugin()]
 
-  if (env.VITE_ANALYZE === 'true') {
+  if (mode === 'analyze' || env.VITE_ANALYZE === 'true') {
     const { visualizerPlugin } = await import('./visualizer.ts')
     plugins.unshift(visualizerPlugin({ raw: true }))
   }
@@ -43,7 +45,7 @@ export async function createPlugin(options: CreatePluginOptions) {
   const isDev = options.command === 'serve'
   const plugins: PluginOption[] = [
     vuePlugin(),
-    componentsPlugin(),
+    componentsPlugin({ isDev }),
     autoImportPlugin({ isDev }),
     fontsPlugin(),
     unocssPlugin(),

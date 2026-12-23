@@ -1,25 +1,30 @@
-import { ref } from 'vue'
+import { markRaw, shallowRef } from 'vue'
 import type { Component } from 'vue'
 import { bundleLoader } from './bundle-loader'
-import type { RegisteredComponent } from './types'
+import type { LoadBundleOptions } from './bundle-loader'
+import type { MaterialLoadState, RegisteredComponent } from './types'
 import type {
   BundleSchema,
   ComponentDefinition,
   MaterialSchema,
 } from '../schema/types'
 
-/** 注册表版本号：组件面板等 UI 依赖它感知物料注册/下架 */
-export const registryVersion = ref(0)
+/**
+ * 注册表响应式版本号（组件面板、物料中心、节点解析器依赖它感知注册/更新/下架）
+ */
+export const registryVersion = shallowRef(0)
 
 function bumpRegistryVersion() {
   registryVersion.value += 1
 }
 
 /**
- * ComponentRegistry：ComponentSchema.type -> 实际组件实现的注册表。
+ * ComponentRegistry：统一管理内置组件与远程在线物料。
  *
- * 职责：根据 type 找组件、加载组件、缓存组件、处理版本、提供给 Runtime 渲染。
- * 内置组件（component 直接提供）与远程物料（bundle 懒加载）使用同一套解析流程。
+ * 特点：
+ * - 细粒度状态机（idle -> loading -> ready | error）通过 ShallowRef 驱动 UI 实时更新
+ * - 重复注册幂等保护：同版本不重复加载；新版本/新 Bundle 自动清理旧缓存并升级
+ * - Single-flight 解析：多节点并发使用同一远程物料时只触发一次加载
  */
 export class ComponentRegistry {
   private readonly items = new Map<string, RegisteredComponent>()
@@ -28,42 +33,83 @@ export class ComponentRegistry {
   register(
     definition: ComponentDefinition,
     options: { component?: Component; bundle?: BundleSchema } = {}
-  ) {
-    const component = options.component ?? definition.renderer
+  ): RegisteredComponent {
+    const rawComp = options.component ?? definition.renderer
+    const component = rawComp ? markRaw(rawComp) : undefined
     const existing = this.items.get(definition.type)
-    if (existing && existing.definition.version === definition.version) {
-      // 同版本重复注册时仅补充缺失的实现
-      if (!existing.component && component) {
-        existing.component = component
-        existing.status = 'ready'
+
+    if (existing) {
+      const sameVersion = existing.definition.version === definition.version
+      const sameBundle =
+        JSON.stringify(existing.bundle ?? null) ===
+        JSON.stringify(options.bundle ?? null)
+      if (sameVersion && sameBundle) {
+        if (!existing.component && component) {
+          existing.component = component
+          existing.state.value = {
+            status: 'ready',
+            attempts: existing.state.value.attempts,
+            loadedAt: Date.now(),
+          }
+          bumpRegistryVersion()
+        }
+        return existing
       }
-      return existing
+      // 升级或变更 Bundle 地址：失效旧缓存
+      bundleLoader.invalidate(definition.type, existing.bundle)
+      this.resolving.delete(definition.type)
     }
+
+    const state = shallowRef<MaterialLoadState>({
+      status: component ? 'ready' : 'idle',
+      attempts: 0,
+      loadedAt: component ? Date.now() : undefined,
+    })
+
     const item: RegisteredComponent = {
-      definition,
+      definition: { ...definition, renderer: undefined },
       component,
       bundle: options.bundle,
-      status: component ? 'ready' : 'loading',
+      state,
     }
     this.items.set(definition.type, item)
     bumpRegistryVersion()
     return item
   }
 
-  registerMaterial(material: MaterialSchema, component?: Component) {
-    return this.register(material.definition, {
-      bundle: material.bundle,
-      component,
-    })
+  registerMaterial(
+    material: MaterialSchema,
+    component?: Component
+  ): RegisteredComponent {
+    return this.register(
+      {
+        ...material.definition,
+        type: material.type,
+        title: material.definition.title || material.name,
+        version: material.version,
+        category:
+          material.category || material.definition.category || '远程物料',
+        icon: material.icon || material.definition.icon || 'i-lucide:package',
+        kind: material.definition.acceptsChildren ? 'container' : 'remote',
+      },
+      {
+        bundle: material.bundle,
+        component,
+      }
+    )
   }
 
-  unregister(type: string) {
+  unregister(type: string): boolean {
+    const existing = this.items.get(type)
+    if (!existing) return false
+    bundleLoader.invalidate(type, existing.bundle)
     this.items.delete(type)
     this.resolving.delete(type)
     bumpRegistryVersion()
+    return true
   }
 
-  has(type: string) {
+  has(type: string): boolean {
     return this.items.has(type)
   }
 
@@ -79,55 +125,90 @@ export class ComponentRegistry {
     return [...this.items.values()]
   }
 
-  /** 按分类聚拢组件，供组件面板展示 */
-  listByCategory(): { category: string; items: RegisteredComponent[] }[] {
-    const groups = new Map<string, RegisteredComponent[]>()
-    for (const item of this.items.values()) {
-      const list = groups.get(item.definition.category) ?? []
-      list.push(item)
-      groups.set(item.definition.category, list)
-    }
-    return [...groups.entries()].map(([category, items]) => ({
-      category,
-      items,
-    }))
+  listRemoteMaterials(): MaterialSchema[] {
+    return this.list()
+      .filter((item): item is RegisteredComponent & { bundle: BundleSchema } =>
+        Boolean(item.bundle)
+      )
+      .map((item) => ({
+        id: `material-${item.definition.type}`,
+        type: item.definition.type,
+        name: item.definition.title,
+        version: item.bundle.version || item.definition.version || '1.0.0',
+        description: item.definition.description,
+        icon: item.definition.icon,
+        category: item.definition.category,
+        definition: { ...item.definition, renderer: undefined },
+        bundle: { ...item.bundle },
+      }))
   }
 
   /**
-   * 解析组件实现：
-   * 内存缓存 -> BundleLoader 加载 -> 回写缓存。
+   * 解析组件实现（支持强制重载与并发去重）
    */
-  resolveComponent(type: string): Promise<Component> {
+  resolveComponent(
+    type: string,
+    options: LoadBundleOptions = {}
+  ): Promise<Component> {
     const item = this.items.get(type)
     if (!item) {
-      return Promise.reject(new Error(`组件未注册: ${type}`))
+      return Promise.reject(new Error(`组件 "${type}" 未注册`))
     }
-    if (item.component) return Promise.resolve(item.component)
 
-    const resolving = this.resolving.get(type)
-    if (resolving) return resolving
+    if (options.forceReload && item.bundle) {
+      item.component = undefined
+      this.resolving.delete(type)
+    }
+
+    if (item.component) {
+      return Promise.resolve(item.component)
+    }
+
+    const inFlight = this.resolving.get(type)
+    if (inFlight) return inFlight
 
     if (!item.bundle) {
-      item.status = 'error'
-      item.error = `组件 ${type} 缺少实现且未声明 bundle`
-      return Promise.reject(new Error(item.error))
+      const errorMsg = `组件 "${type}" 缺少实现且未配置 Bundle`
+      item.state.value = {
+        status: 'error',
+        error: errorMsg,
+        attempts: item.state.value.attempts + 1,
+      }
+      return Promise.reject(new Error(errorMsg))
     }
 
-    item.status = 'loading'
+    const startedAt = performance.now()
+    const nextAttempts = item.state.value.attempts + 1
+    item.state.value = {
+      status: 'loading',
+      attempts: nextAttempts,
+    }
+
     const promise = bundleLoader
-      .load(item.bundle, type)
+      .load(item.bundle, type, options)
       .then((component) => {
-        item.component = component
-        item.status = 'ready'
-        item.error = undefined
+        const raw = markRaw(component)
+        item.component = raw
+        item.state.value = {
+          status: 'ready',
+          attempts: nextAttempts,
+          loadedAt: Date.now(),
+          durationMs: Math.round(performance.now() - startedAt),
+        }
         this.resolving.delete(type)
-        return component
+        bumpRegistryVersion()
+        return raw
       })
       .catch((error: unknown) => {
-        item.status = 'error'
-        item.error = error instanceof Error ? error.message : '物料加载失败'
+        const message = error instanceof Error ? error.message : '未知加载错误'
+        item.state.value = {
+          status: 'error',
+          error: message,
+          attempts: nextAttempts,
+          durationMs: Math.round(performance.now() - startedAt),
+        }
         this.resolving.delete(type)
-        throw error
+        throw error instanceof Error ? error : new Error(message)
       })
 
     this.resolving.set(type, promise)

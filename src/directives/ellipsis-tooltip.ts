@@ -106,10 +106,14 @@ function ensureContainer(el: HTMLElement, context: EllipsisTooltipContext) {
   el.ownerDocument.body.appendChild(container)
   context.container = container
 
-  el.ownerDocument.addEventListener('scroll', context.onViewportChange, true)
+  el.ownerDocument.addEventListener('scroll', context.onViewportChange, {
+    capture: true,
+    passive: true,
+  })
   el.ownerDocument.defaultView?.addEventListener(
     'resize',
-    context.onViewportChange
+    context.onViewportChange,
+    { passive: true }
   )
 
   return container

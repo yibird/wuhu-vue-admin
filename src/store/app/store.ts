@@ -14,7 +14,67 @@ import {
 import logo from '@/assets/svg/logo.svg'
 import { appEnv } from '@/utils'
 import { getFontFamilyOption } from '@/config'
+import { deduplicatedStorage } from '../storage'
 import type { AppStoreState } from './types'
+
+const RGB_TRIPLET_RE = /^\d{1,3}\s+\d{1,3}\s+\d{1,3}$/
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isValidRgbTriplet(value: unknown): value is string {
+  if (typeof value !== 'string' || !RGB_TRIPLET_RE.test(value.trim())) {
+    return false
+  }
+  return value
+    .trim()
+    .split(/\s+/)
+    .every((part) => {
+      const n = Number(part)
+      return Number.isInteger(n) && n >= 0 && n <= 255
+    })
+}
+
+/**
+ * 清洗从 localStorage 恢复的 AppStoreState，防止 null / 错误类型导致首屏启动崩溃
+ */
+export function sanitizeAppStoreState(
+  raw: Partial<AppStoreState>
+): AppStoreState {
+  const defaults = createInitialState()
+  const mergeSection = <K extends keyof AppStoreState>(
+    key: K
+  ): AppStoreState[K] => {
+    const incoming = raw[key]
+    if (!isPlainObject(incoming)) return defaults[key]
+    return { ...defaults[key], ...incoming } as AppStoreState[K]
+  }
+
+  const next: AppStoreState = {
+    sider: mergeSection('sider'),
+    header: mergeSection('header'),
+    tabs: mergeSection('tabs'),
+    footer: mergeSection('footer'),
+    animation: mergeSection('animation'),
+    lockscreen: mergeSection('lockscreen'),
+    app: mergeSection('app'),
+    copyright: mergeSection('copyright'),
+    shortcutKey: mergeSection('shortcutKey'),
+  }
+
+  next.app.logo = logo
+  if (!isValidRgbTriplet(next.app.themeColor)) {
+    next.app.themeColor = defaults.app.themeColor
+  }
+  if (!Array.isArray(next.header.widgets)) {
+    next.header.widgets = defaults.header.widgets
+  }
+  next.app.font = {
+    ...getFontFamilyOption(next.app.font?.family ?? FONT_FAMILY.Outfit),
+  }
+  return next
+}
 
 const createInitialState = (): AppStoreState => {
   return {
@@ -109,12 +169,9 @@ export const appStore = defineStore('wuhu-vue-admin:app', {
   },
   persist: {
     omit: ['app.logo'],
+    storage: deduplicatedStorage,
     afterHydrate: ({ store }) => {
-      store.app.logo = logo
-      // 字体以 family 为准重新解析:历史数据可能指向已下线的字体,未命中时回落到默认项
-      store.app.font = {
-        ...getFontFamilyOption(store.app.font?.family ?? FONT_FAMILY.Outfit),
-      }
+      Object.assign(store.$state, sanitizeAppStoreState(store.$state))
     },
   },
 })

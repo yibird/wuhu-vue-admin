@@ -1,4 +1,4 @@
-import { usePermissionStore } from '@/store'
+import { permissionStore, usePermissionStore } from '@/store'
 
 export const PERMISSION_ALL = '*'
 
@@ -16,6 +16,20 @@ function toPermissionSet(permissions: readonly string[]) {
   return set
 }
 
+function matchAnyPermission(
+  permissionSet: ReadonlySet<string>,
+  value: string | string[]
+) {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return false
+    if (permissionSet.has(PERMISSION_ALL)) return true
+    return value.some((item) => permissionSet.has(item))
+  }
+  if (!value) return false
+  if (permissionSet.has(PERMISSION_ALL)) return true
+  return permissionSet.has(value)
+}
+
 /**
  * 校验权限
  *
@@ -23,12 +37,8 @@ function toPermissionSet(permissions: readonly string[]) {
  * @returns 是否拥有权限
  */
 export function hasPermissionValue(value: string | string[]) {
-  const { permissions } = usePermissionStore()
-  const permissionSet = toPermissionSet(permissions.value)
-  if (permissionSet.has(PERMISSION_ALL)) return true
-  return Array.isArray(value)
-    ? value.some((item) => permissionSet.has(item))
-    : permissionSet.has(value)
+  const permissionSet = toPermissionSet(permissionStore().permissions)
+  return matchAnyPermission(permissionSet, value)
 }
 
 export function usePermission() {
@@ -37,25 +47,13 @@ export function usePermission() {
   const permissionSet = computed(() => toPermissionSet(permissions.value))
 
   /**
-   * 校验是否拥有所有权限
-   *
-   * @returns 是否拥有所有权限
-   */
-  const hasAllPermission = computed(() =>
-    permissionSet.value.has(PERMISSION_ALL)
-  )
-
-  /**
    * 校验是否拥有指定权限
    *
-   * @param value 权限字符串或权限数组（数组代表只要满足其中一个即可）
+   * @param permission 权限字符串或权限数组（数组代表只要满足其中一个即可）
    * @returns 是否拥有指定权限
    */
   const hasPermission = (permission: string | string[]) => {
-    if (hasAllPermission.value) return true
-    return Array.isArray(permission)
-      ? permission.some((item) => permissionSet.value.has(item))
-      : permissionSet.value.has(permission)
+    return matchAnyPermission(permissionSet.value, permission)
   }
 
   /**
@@ -66,7 +64,7 @@ export function usePermission() {
    */
   const hasEveryPermission = (values: string[]): boolean => {
     if (values.length === 0) return false
-    if (hasAllPermission.value) return true
+    if (permissionSet.value.has(PERMISSION_ALL)) return true
     return values.every((p) => permissionSet.value.has(p))
   }
 

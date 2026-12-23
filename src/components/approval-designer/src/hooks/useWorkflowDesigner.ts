@@ -25,6 +25,11 @@ interface ReplaceSchemaOptions {
    */
   syncSource?: boolean
   /**
+   * @desc 替换 schema 后是否触发 onChange 回调
+   * @default true
+   */
+  emitChange?: boolean
+  /**
    * @desc 替换后选中的节点 id
    */
   selectedNodeId?: string
@@ -75,17 +80,36 @@ export function useApprovalWorkflowDesigner(
       ''
   )
   const sourcePanelOpen = shallowRef(false)
-  const sourceCode = shallowRef(JSON.stringify(schema.value, null, 2))
+  const sourceCode = shallowRef('')
   const sourceError = shallowRef('')
   const simulationInput = shallowRef<ApprovalSimulationInput>({
-    amount: 6800,
-    leaveDays: 4,
-    department: '销售一部',
     applicant: '张敏',
-    assetType: '差旅报销',
+    department: '销售一部',
+    initiatorRole: '普通员工',
+    formValues: {
+      amount: 6800,
+      leaveDays: 4,
+      assetType: '办公设备',
+    },
   })
   const simulationSteps = shallowRef<ApprovalSimulationStep[]>([])
   const validationIssues = shallowRef<ApprovalValidationIssue[]>([])
+
+  const simulatedNodeStatusMap = computed(() => {
+    const map = new Map<string, ApprovalSimulationStep['status']>()
+    for (const step of simulationSteps.value) {
+      map.set(step.nodeId, step.status)
+    }
+    return map
+  })
+
+  const simulatedBranchIds = computed(() => {
+    const set = new Set<string>()
+    for (const step of simulationSteps.value) {
+      if (step.branchId) set.add(step.branchId)
+    }
+    return set
+  })
 
   const users = computed(() => toValue(options.users) ?? [])
   const templates = computed(() => toValue(options.templates) ?? [])
@@ -109,9 +133,17 @@ export function useApprovalWorkflowDesigner(
     sourceCode.value = JSON.stringify(schema.value, null, 2)
   }
 
-  watch(schema, () => {
-    syncSource()
-    options.onChange?.(cloneSchema(schema.value))
+  let suppressNextSourceSync = false
+  let suppressNextEmit = false
+
+  watch(schema, (next) => {
+    if (sourcePanelOpen.value && !suppressNextSourceSync) {
+      syncSource()
+    }
+    const shouldEmit = !suppressNextEmit
+    suppressNextSourceSync = false
+    suppressNextEmit = false
+    if (shouldEmit) options.onChange?.(next)
   })
 
   const {
@@ -128,30 +160,31 @@ export function useApprovalWorkflowDesigner(
     schema,
     flatNodes,
     selectedNodeId,
-    syncSource,
   })
 
   function replaceSchema(
     nextSchema: ApprovalWorkflowSchema,
     {
       syncSource: shouldSyncSource = true,
+      emitChange = true,
       selectedNodeId: nextSelectedNodeId,
     }: ReplaceSchemaOptions = {}
   ) {
+    suppressNextSourceSync = !shouldSyncSource
+    suppressNextEmit = !emitChange
     schema.value = cloneSchema(nextSchema)
     selectedNodeId.value =
       nextSelectedNodeId ??
       collectNodes(schema.value.nodes)[1]?.id ??
       schema.value.nodes[0]?.id ??
       ''
-    if (shouldSyncSource) syncSource()
   }
 
   function setSchema(
     nextSchema: ApprovalWorkflowSchema,
-    options: ReplaceSchemaOptions = {}
+    replaceOptions: ReplaceSchemaOptions = {}
   ) {
-    replaceSchema(nextSchema, options)
+    replaceSchema(nextSchema, replaceOptions)
   }
 
   function getSchema() {
@@ -170,7 +203,6 @@ export function useApprovalWorkflowDesigner(
         ...patch,
       },
     }
-    syncSource()
   }
 
   function applyTemplate(templateId: string) {
@@ -184,7 +216,7 @@ export function useApprovalWorkflowDesigner(
         description: template.description,
         state: 'draft',
       },
-      nodes: cloneSchema({ ...schema.value, nodes: template.nodes }).nodes,
+      nodes: template.nodes,
     })
   }
 
@@ -198,13 +230,21 @@ export function useApprovalWorkflowDesigner(
   function runSimulation() {
     simulationSteps.value = createSimulationSteps(
       schema.value.nodes,
-      simulationInput.value
+      simulationInput.value,
+      schema.value.extensions.approvalMatrix
     )
-    message.success('模拟测试完成')
+    message.success(
+      `模拟完成，共命中 ${simulationSteps.value.length} 个流程节点`
+    )
+  }
+
+  function clearSimulation() {
+    simulationSteps.value = []
   }
 
   function toggleSourcePanel() {
     sourcePanelOpen.value = !sourcePanelOpen.value
+    if (sourcePanelOpen.value) syncSource()
   }
 
   function handleSourceChange(value: string) {
@@ -253,6 +293,8 @@ export function useApprovalWorkflowDesigner(
     selectedNodeId,
     simulationInput,
     simulationSteps,
+    simulatedBranchIds,
+    simulatedNodeStatusMap,
     sourceCode,
     sourceError,
     sourcePanelOpen,
@@ -264,6 +306,7 @@ export function useApprovalWorkflowDesigner(
     addNodeAfter,
     addNodeFromPalette,
     applyTemplate,
+    clearSimulation,
     copySchema,
     downloadSchema,
     duplicateNode,

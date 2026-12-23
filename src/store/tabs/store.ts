@@ -1,10 +1,12 @@
 import { defineStore, storeToRefs } from 'pinia'
 import { nextTick } from 'vue'
 import { permissionStore } from '../permission'
+import { deduplicatedStorage } from '../storage'
 import { canCloseTab } from './guard'
 import {
   getTabIndex,
   menuToTab,
+  sanitizePersistedTabs,
   sortPinTabs,
   toRouteTab,
   toRouteTabKey,
@@ -22,6 +24,14 @@ export const tabsStore = defineStore('wuhu-vue-admin:tabs', {
   state: initialState,
   persist: {
     pick: ['tabs'],
+    storage: deduplicatedStorage,
+    afterHydrate: ({ store }) => {
+      store.tabs = sanitizePersistedTabs(
+        store.tabs,
+        store.homeTab?.key,
+        store.homeTab?.path
+      )
+    },
   },
   getters: {
     /**
@@ -67,6 +77,7 @@ export const tabsStore = defineStore('wuhu-vue-admin:tabs', {
     openTab(target: TabTarget) {
       // 通过下标方式打开tab,属于站内切换
       if (typeof target === 'number') {
+        if (target < 0 || target >= this.tabs.length) return false
         this.changeTab(target)
         return true
       }
@@ -83,10 +94,11 @@ export const tabsStore = defineStore('wuhu-vue-admin:tabs', {
         const exists = this.tabs.find((tab) => tab.key === target)
         // 如果tab不存在,则根据key从菜单列表中查询
         const menu = exists ? undefined : Reflect.get(menuCache.idMap, target)
-        const tab = exists ?? (menu ? menuToTab(menu) : undefined)
+        const tab = exists ?? (menu && menu.path ? menuToTab(menu) : undefined)
         if (!tab) return false
         if (!exists) {
           this.tabs.push(tab)
+          if (tab.pin) this.tabs = sortPinTabs(this.tabs)
         }
         this.changeTab(tab)
         return true
@@ -101,10 +113,11 @@ export const tabsStore = defineStore('wuhu-vue-admin:tabs', {
       const menu = exists
         ? undefined
         : Reflect.get(menuCache.pathMap, target.path)
-      const tab = exists ?? (menu ? menuToTab(menu) : undefined)
+      const tab = exists ?? (menu && menu.path ? menuToTab(menu) : undefined)
       if (!tab) return false
       if (!exists) {
         this.tabs.push(tab)
+        if (tab.pin) this.tabs = sortPinTabs(this.tabs)
       }
       this.changeTab(tab)
       return true
@@ -120,6 +133,13 @@ export const tabsStore = defineStore('wuhu-vue-admin:tabs', {
      */
     openRouteTab(option: TabOption) {
       const key = toRouteTabKey(option.path, option.query)
+      if (
+        this.homeTab &&
+        (key === this.homeTab.key || key === this.homeTab.path)
+      ) {
+        this.openHomeTab()
+        return true
+      }
       const exists = this.tabs.find((tab) => tab.key === key)
       const { menuCache } = permissionStore()
       const menu = exists
@@ -131,6 +151,7 @@ export const tabsStore = defineStore('wuhu-vue-admin:tabs', {
       const tab = exists ?? toRouteTab(option, menu)
       if (!exists) {
         this.tabs.push(tab)
+        if (tab.pin) this.tabs = sortPinTabs(this.tabs)
       }
       this.changeTab(tab)
       return true
@@ -165,6 +186,7 @@ export const tabsStore = defineStore('wuhu-vue-admin:tabs', {
       }
       // 首页 Tab 为虚拟 Tab,activeKey 为 undefined 时表示选中首页
       if (nextKey && nextKey === this.homeTab?.key) nextKey = undefined
+      if (nextKey && !this.tabs.some((tab) => tab.key === nextKey)) return
       if (nextKey === this.activeKey) return
       this.activeKey = nextKey
     },
@@ -187,11 +209,17 @@ export const tabsStore = defineStore('wuhu-vue-admin:tabs', {
       if (index === -1 || !tab || tab.pin) return false
       if (!(await canCloseTab(tab, 'single'))) return false
 
-      const wasActive = tab.key === this.activeKey
-      this.tabs.splice(index, 1)
+      // await 期间 tabs 可能发生变化，必须按 key 重新定位并再次校验 pin 状态
+      const currentIndex = this.tabs.findIndex((item) => item.key === tab.key)
+      const currentTab = this.tabs[currentIndex]
+      if (currentIndex === -1 || !currentTab || currentTab.pin) return false
+
+      const wasActive = currentTab.key === this.activeKey
+      this.tabs.splice(currentIndex, 1)
       // 仅当关闭的是当前选中 Tab 时切换选中项,下标 0 时回退到首页
       if (wasActive) {
-        this.activeKey = index > 0 ? this.tabs[index - 1]?.key : undefined
+        this.activeKey =
+          currentIndex > 0 ? this.tabs[currentIndex - 1]?.key : undefined
       }
       return true
     },
@@ -202,16 +230,8 @@ export const tabsStore = defineStore('wuhu-vue-admin:tabs', {
      * @returns 是否已关闭
      */
     async closeCurrentTab() {
-      const index = this.tabs.findIndex((item) => item.key === this.activeKey)
-      if (index === -1) return false
-      const tab = this.tabs[index]
-      if (tab.pin) return false
-      if (!(await canCloseTab(tab, 'single'))) return false
-
-      this.tabs.splice(index, 1)
-      const next = index === 0 ? this.homeTab : this.tabs[index - 1]
-      this.changeTab(next)
-      return true
+      if (!this.activeKey) return false
+      return this.closeTab(this.activeKey)
     },
 
     /**
@@ -227,49 +247,66 @@ export const tabsStore = defineStore('wuhu-vue-admin:tabs', {
       source: TabCloseSource,
       match: (tab: ITab, index: number) => boolean
     ) {
-      const kept: ITab[] = []
-      for (const [index, tab] of this.tabs.entries()) {
-        if (tab.pin || !match(tab, index)) {
-          kept.push(tab)
-          continue
-        }
-        if (!(await canCloseTab(tab, source))) kept.push(tab)
-      }
-      if (kept.length === this.tabs.length) return false
+      const candidates = this.tabs.filter(
+        (tab, index) => !tab.pin && match(tab, index)
+      )
+      if (candidates.length === 0) return false
 
-      // 当前选中的 Tab 被关闭时回到首页,否则保持原有选中项
-      const activeClosed = !kept.some((tab) => tab.key === this.activeKey)
-      this.tabs = kept
+      const closedKeys = new Set<string>()
+      for (const tab of candidates) {
+        if (await canCloseTab(tab, source)) {
+          closedKeys.add(tab.key)
+        }
+      }
+      if (closedKeys.size === 0) return false
+
+      // 仅从当前 tabs 移除确认关闭且仍未固定的项，避免覆盖 await 期间新打开的标签
+      const nextTabs = this.tabs.filter(
+        (tab) => tab.pin || !closedKeys.has(tab.key)
+      )
+      if (nextTabs.length === this.tabs.length) return false
+
+      const activeClosed =
+        Boolean(this.activeKey) &&
+        !nextTabs.some((tab) => tab.key === this.activeKey)
+      this.tabs = nextTabs
       if (activeClosed) this.changeTab(undefined)
       return true
     },
 
     /**
-     * 关闭当前 Tab 左侧的全部 Tab,固定 Tab 不参与关闭
+     * 关闭目标 Tab（默认当前 Tab）左侧的全部 Tab,固定 Tab 不参与关闭
      */
-    async closeLeftTabs() {
-      if (!this.activeKey) return false
-      const index = getTabIndex(this.tabs, this.activeKey)
-      if (index === -1) return false
+    async closeLeftTabs(target?: TabTarget) {
+      const anchor = target ?? this.activeKey
+      if (anchor === undefined) return false
+      const index = getTabIndex(this.tabs, anchor)
+      if (index <= 0) return false
       return this.closeTabs('left', (_, i) => i < index)
     },
 
     /**
-     * 关闭当前 Tab 右侧的全部 Tab,固定 Tab 不参与关闭
+     * 关闭目标 Tab（默认当前 Tab）右侧的全部 Tab,固定 Tab 不参与关闭
      */
-    async closeRightTabs() {
-      if (!this.activeKey) return false
-      const index = getTabIndex(this.tabs, this.activeKey)
+    async closeRightTabs(target?: TabTarget) {
+      const anchor = target ?? this.activeKey
+      if (anchor === undefined) {
+        return this.closeTabs('right', () => true)
+      }
+      const index = getTabIndex(this.tabs, anchor)
       if (index === -1 || index === this.tabs.length - 1) return false
       return this.closeTabs('right', (_, i) => i > index)
     },
 
     /**
-     * 关闭除当前 Tab 外的全部 Tab,固定 Tab 不参与关闭
+     * 关闭除目标 Tab（默认当前 Tab）外的全部 Tab,固定 Tab 不参与关闭
      */
-    async closeOtherTabs() {
-      if (!this.activeKey) return false
-      const index = getTabIndex(this.tabs, this.activeKey)
+    async closeOtherTabs(target?: TabTarget) {
+      const anchor = target ?? this.activeKey
+      if (anchor === undefined) {
+        return this.closeTabs('other', () => true)
+      }
+      const index = getTabIndex(this.tabs, anchor)
       if (index === -1) return false
       return this.closeTabs('other', (_, i) => i !== index)
     },

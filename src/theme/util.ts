@@ -1,5 +1,5 @@
 import { ConfigProvider, type ThemeConfig } from 'antdv-next'
-import { THEME_MODE } from '@/constants'
+import { FONT_FAMILY, THEME_MODE, type FontFamily } from '@/constants'
 import {
   COLOUR_WEAKNESS_CLASS,
   DEFAULT_PRIMARY_COLOR,
@@ -13,6 +13,40 @@ import {
 import type { Font } from '#/config'
 
 let unlockFrame: number | undefined
+let unlockFrameNested: number | undefined
+
+const CJK_FONT_LOADERS: Partial<Record<FontFamily, () => Promise<unknown>>> = {
+  [FONT_FAMILY.SmileySans]: () =>
+    import('@/assets/fonts/cjk/smiley-sans-oblique-regular/font.css'),
+  [FONT_FAMILY.LxgwMarkerGothic]: () =>
+    import('@/assets/fonts/cjk/lxgw-marker-gothic-regular/font.css'),
+  [FONT_FAMILY.LxgwWenKai]: () =>
+    import('@/assets/fonts/cjk/lxgw-wen-kai-screen/font.css'),
+}
+
+const loadedCjkFonts = new Set<FontFamily>()
+
+/**
+ * 按需加载可选中文字体样式表，避免 597 条 @font-face 规则阻塞默认首屏渲染
+ */
+export function loadFontStylesheet(family?: FontFamily) {
+  if (!family || loadedCjkFonts.has(family)) return
+  const loader = CJK_FONT_LOADERS[family]
+  if (!loader) return
+  loadedCjkFonts.add(family)
+  loader().catch(() => {
+    loadedCjkFonts.delete(family)
+  })
+}
+
+/**
+ * 预加载全部可选中文字体样式表（仅在打开字体选择面板时触发）
+ */
+export function preloadCjkFonts() {
+  for (const family of Object.keys(CJK_FONT_LOADERS) as FontFamily[]) {
+    loadFontStylesheet(family)
+  }
+}
 
 /**
  * 把明暗主题写进根节点
@@ -48,6 +82,7 @@ export function setPrimaryColor(themeColor: string) {
  * @param font 当前字体配置
  */
 export function setFont(font: Font) {
+  loadFontStylesheet(font.family)
   const root = document.documentElement
   root.dataset.font = font.family
 
@@ -98,9 +133,14 @@ export function withoutColorTransition(task: () => void) {
 
   if (alreadyLocked) return
   if (unlockFrame !== undefined) cancelAnimationFrame(unlockFrame)
+  if (unlockFrameNested !== undefined) cancelAnimationFrame(unlockFrameNested)
+  // 双 rAF 确保首帧主题重绘提交后再恢复过渡动画，避免颜色闪动
   unlockFrame = requestAnimationFrame(() => {
     unlockFrame = undefined
-    root.classList.toggle(THEME_TRANSITION_CLASS, false)
+    unlockFrameNested = requestAnimationFrame(() => {
+      unlockFrameNested = undefined
+      root.classList.toggle(THEME_TRANSITION_CLASS, false)
+    })
   })
 }
 

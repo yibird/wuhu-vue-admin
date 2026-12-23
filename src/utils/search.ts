@@ -1,44 +1,102 @@
-type PinyinMatchModule = typeof import('pinyin-match')
+type PinyinProModule = typeof import('pinyin-pro')
+type PinyinProMatch = PinyinProModule['match']
 
 /**
- * 拼音匹配库的按需加载状态
+ * pinyin-pro 匹配能力的按需加载状态
  *
- * pinyin-match 体积不小(解压后约 30KB),而只有「纯字母关键词 + 中文文本」这一条分支
- * 才会用到;菜单搜索、全局搜索、各类 picker 的过滤又都是同步 API(computed、filterOption),
- * 因此这里保留同步签名:已加载就直接用,未加载则就地触发加载并在本次调用降级为纯文本匹配,
- * 下一次输入(几乎都是同一个 tick 之后)即可命中拼音匹配。
+ * pinyin-pro 内置完整词典，而只有「纯字母关键词 + 中文文本」分支才会用到；
+ * 保留按需动态导入避免进入首屏入口 chunk，并在加载完成后通知订阅者（如 usePinyinSearch）触发重算。
  */
-let pinyinMatch: PinyinMatchModule['default'] | undefined
+let pinyinMatchFn: PinyinProMatch | undefined
 let pinyinMatchLoading: Promise<void> | undefined
+const loadedListeners = new Set<() => void>()
 
 /**
- * 预加载拼音匹配库,供搜索类入口在用户输入前预热
- * @returns 加载完成后的 Promise,重复调用复用同一次请求
+ * 判断拼音匹配库是否已加载完成
+ */
+export function isPinyinMatchLoaded() {
+  return Boolean(pinyinMatchFn)
+}
+
+/**
+ * 订阅拼音匹配库加载完成事件，返回取消订阅函数
+ */
+export function onPinyinMatchLoaded(listener: () => void) {
+  if (pinyinMatchFn) {
+    listener()
+    return () => {}
+  }
+  loadedListeners.add(listener)
+  return () => {
+    loadedListeners.delete(listener)
+  }
+}
+
+/**
+ * 预加载 pinyin-pro 拼音匹配库，供搜索类入口在用户输入前预热
+ * @returns 加载完成后的 Promise，重复调用复用同一次请求
  */
 export function loadPinyinMatch() {
-  if (pinyinMatch) return Promise.resolve()
+  if (pinyinMatchFn) return Promise.resolve()
 
-  pinyinMatchLoading ??= import('pinyin-match').then((module) => {
-    pinyinMatch = module.default
-  })
+  pinyinMatchLoading ??= import('pinyin-pro')
+    .then((module) => {
+      pinyinMatchFn = module.match
+      for (const listener of loadedListeners) {
+        listener()
+      }
+      loadedListeners.clear()
+    })
+    .catch((error) => {
+      pinyinMatchLoading = undefined
+      throw error
+    })
 
   return pinyinMatchLoading
 }
 
-type SearchValue = string | number | null | undefined
+export type SearchValue = string | number | null | undefined
 
 const chineseTextPattern = /[\u3400-\u9fff]/
 const pinyinKeywordPattern = /^[a-z\s]+$/
-/** 拼音匹配的排序基准分,保证拼音命中排在直接文本命中之后 */
+
+/** 拼音匹配的排序基准分，保证拼音命中排在直接文本命中之后 */
 export const PINYIN_SCORE_OFFSET = 1000
 
 export type SearchMatchSource = 'text' | 'pinyin'
+
+/**
+ * 拼音匹配配置项
+ */
+export interface PinyinSearchOptions {
+  /**
+   * @desc 是否要求匹配的汉字下标连续
+   * @default true
+   */
+  continuous?: boolean
+
+  /**
+   * @desc 每个汉字的拼音匹配精度
+   * @default 'start'
+   */
+  precision?: 'first' | 'start' | 'every' | 'any'
+
+  /**
+   * @desc 是否将 ü 视为 v 进行匹配
+   * @default true
+   */
+  v?: boolean
+}
 
 export interface SearchMatch {
   end: number
   score: number
   source: SearchMatchSource
   start: number
+  /**
+   * @desc 命中的精确字符下标列表（支持连续与非连续高亮）
+   */
+  indices?: number[]
 }
 
 export interface SearchTextSegment {
@@ -53,8 +111,8 @@ export function normalizeSearchKeyword(inputValue: string) {
 /**
  * 计算拼音匹配的排序分
  * @param start 匹配起始下标
- * @param end 匹配结束下标(含)
- * @param offset 排序基准分,用于区分不同匹配层级
+ * @param end 匹配结束下标（含）
+ * @param offset 排序基准分，用于区分不同匹配层级
  */
 export function getPinyinMatchScore(
   start: number,
@@ -64,10 +122,13 @@ export function getPinyinMatchScore(
   return offset + start * 10 + end - start
 }
 
-/** Finds the first direct or pinyin match in a text value. */
+/**
+ * 在文本中查找首个直接文本匹配或拼音匹配（基于 pinyin-pro）
+ */
 export function getSearchMatch(
   text: string,
-  inputValue: string
+  inputValue: string,
+  options: PinyinSearchOptions = {}
 ): SearchMatch | null {
   const keyword = normalizeSearchKeyword(inputValue)
   if (!keyword) return null
@@ -87,25 +148,36 @@ export function getSearchMatch(
     return null
   }
 
-  // 只有走到这一步才真的需要拼音匹配:未加载时先降级,同时把库拉起来
-  if (!pinyinMatch) {
-    loadPinyinMatch()
+  // 仅当走到中文拼音分支时才按需加载 pinyin-pro
+  if (!pinyinMatchFn) {
+    void loadPinyinMatch().catch(() => {})
     return null
   }
 
-  const range = pinyinMatch.match(text, keyword)
-  if (!range) return null
+  const indices = pinyinMatchFn(text, keyword, {
+    continuous: options.continuous ?? true,
+    precision: options.precision ?? 'start',
+    space: 'ignore',
+    insensitive: true,
+    v: options.v ?? true,
+  })
+  if (!indices || indices.length === 0) return null
 
-  const [start, end] = range
+  const start = indices[0]!
+  const end = indices[indices.length - 1]!
   return {
     start,
     end,
+    indices,
     score: getPinyinMatchScore(start, end, PINYIN_SCORE_OFFSET),
     source: 'pinyin',
   }
 }
 
-export function matchesOption(inputValue: string, ...values: SearchValue[]) {
+export function matchesOption(
+  inputValue: string,
+  ...values: SearchValue[]
+): boolean {
   const keyword = normalizeSearchKeyword(inputValue)
   if (!keyword) return true
 
@@ -119,9 +191,29 @@ export function matchesOption(inputValue: string, ...values: SearchValue[]) {
 
 export function getSearchTextSegments(
   text: string,
-  match?: Pick<SearchMatch, 'end' | 'start'>
+  match?: Pick<SearchMatch, 'end' | 'start' | 'indices'> | null
 ): SearchTextSegment[] {
   if (!match) return [{ text, matched: false }]
+
+  if (match.indices && match.indices.length > 0) {
+    const matchedSet = new Set(match.indices)
+    const segments: SearchTextSegment[] = []
+    let cursor = 0
+
+    while (cursor < text.length) {
+      const isMatched = matchedSet.has(cursor)
+      let next = cursor + 1
+      while (next < text.length && matchedSet.has(next) === isMatched) {
+        next += 1
+      }
+      segments.push({
+        text: text.slice(cursor, next),
+        matched: isMatched,
+      })
+      cursor = next
+    }
+    return segments
+  }
 
   const segments: SearchTextSegment[] = []
   if (match.start > 0) {

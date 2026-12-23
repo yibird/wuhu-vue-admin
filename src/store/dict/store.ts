@@ -1,4 +1,5 @@
 import { defineStore, storeToRefs } from 'pinia'
+import { deduplicatedStorage } from '../storage'
 import type { DictOption, DictMap, DictLoadedMap } from './types'
 
 const mockDictMap: DictMap = {
@@ -122,7 +123,31 @@ export const dictStore = defineStore('wuhu-vue-admin:dict', {
       pendingRequests.clear()
     },
   },
-  persist: true,
+  persist: {
+    storage: deduplicatedStorage,
+    afterHydrate: ({ store }) => {
+      const dictMap =
+        store.dictMap &&
+        typeof store.dictMap === 'object' &&
+        !Array.isArray(store.dictMap)
+          ? store.dictMap
+          : {}
+      const loadedMap =
+        store.loadedMap &&
+        typeof store.loadedMap === 'object' &&
+        !Array.isArray(store.loadedMap)
+          ? store.loadedMap
+          : {}
+      const cleanLoaded: DictLoadedMap = {}
+      for (const [key, loaded] of Object.entries(loadedMap)) {
+        if (loaded === true && Array.isArray(dictMap[key])) {
+          cleanLoaded[key] = true
+        }
+      }
+      store.dictMap = dictMap
+      store.loadedMap = cleanLoaded
+    },
+  },
 })
 
 export const useDictStore = () => {

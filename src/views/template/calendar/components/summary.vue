@@ -1,5 +1,5 @@
 <template>
-  <Skeleton :loading="loading">
+  <AppSkeleton :loading="loading" variant="card" :count="4" :columns="4">
     <div class="grid grid-cols-4 gap-12 max-lg:grid-cols-2 max-sm:grid-cols-1">
       <article
         v-for="item in items"
@@ -24,11 +24,11 @@
         </div>
       </article>
     </div>
-  </Skeleton>
+  </AppSkeleton>
 </template>
 
 <script setup lang="ts">
-import { Skeleton } from 'skullet/vue'
+import { AppSkeleton } from '@/components'
 import type { SummaryCard } from '../types'
 
 const { items, loading = false } = defineProps<{

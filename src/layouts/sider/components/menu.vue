@@ -1,6 +1,10 @@
 <template>
   <Scrollbar class="flex-1">
-    <div @mouseover="onMenuIntent" @focusin="onMenuIntent">
+    <div
+      @mouseover="onMenuIntent"
+      @pointerdown="onMenuIntent"
+      @focusin="onMenuIntent"
+    >
       <a-menu
         :selected-keys="selectedKeys"
         :open-keys="menuOpenKeys"
@@ -8,6 +12,7 @@
         :items="items"
         :mode="mode"
         :theme="theme"
+        force-sub-menu-render
         @open-change="onOpenChange"
         @click="onClick"
         class="border-none!"
@@ -18,12 +23,14 @@
 <script lang="ts" setup>
 import { useTabs } from '@/hooks'
 import { useRoutePrefetch } from '@/router'
+import { permissionStore } from '@/store'
 import { Scrollbar } from '@/components/scrollbar'
 import { renderIcon, renderMenus } from '@/utils'
 import type { MenuProps } from './types'
 import type { IMenu } from '#/config'
 
 const { currentTab, openTab } = useTabs()
+const permission = permissionStore()
 
 const props = withDefaults(defineProps<MenuProps>(), {
   items: () => [],
@@ -91,11 +98,25 @@ const visibleMenuKeys = computed(() => {
   return keys
 })
 
+/**
+ * 优先以最新菜单树中的层级为准，避免本地持久化的旧 Tab 残留过期 level
+ */
+const resolvedCurrentLevel = computed(() => {
+  const current = currentTab.value
+  if (!current) return undefined
+  const menu =
+    (current.menuId
+      ? Reflect.get(permission.menuCache.idMap, current.menuId)
+      : undefined) ?? Reflect.get(permission.menuCache.pathMap, current.path)
+  return menu?.level ?? current.level
+})
+
 const activeMenuKey = computed(() => {
   const current = currentTab.value
+  const level = resolvedCurrentLevel.value
   const routeKeys = [
     current?.menuId,
-    ...(current?.level?.split('-').reverse() ?? []),
+    ...(level?.split('-').reverse() ?? []),
   ].filter((key): key is string => Boolean(key))
   return (
     routeKeys.find((key) => visibleMenuKeys.value.has(key)) ??
@@ -110,7 +131,7 @@ const selectedKeys = computed(() =>
 )
 
 const routeOpenKeys = computed(() => {
-  const level = currentTab.value?.level
+  const level = resolvedCurrentLevel.value
   if (!level) return []
   return level
     .split('-')
@@ -129,6 +150,7 @@ const onOpenChange: MenuProps['onOpenChange'] = (keys) => {
 }
 
 const onClick: MenuProps['onClick'] = ({ key }) => {
+  prefetchByMenuId(String(key))
   openTab(key)
   closeCollapsedPopup()
 }
@@ -143,12 +165,9 @@ const closeCollapsedPopup = async () => {
   await nextTick()
 }
 
-watch(
-  () => currentTab.value?.level,
-  () => {
-    openKeysOverride.value = undefined
-  }
-)
+watch(resolvedCurrentLevel, () => {
+  openKeysOverride.value = undefined
+})
 
 watch(
   () => props.expandedKeys,

@@ -39,7 +39,7 @@
 </template>
 
 <script lang="ts" setup>
-import { loadPinyinMatch, matchesOption } from '@/utils'
+import { usePinyinSearch } from '@/hooks'
 import type { RolePickerProps, RolePickerOption } from './types'
 
 const props = withDefaults(defineProps<RolePickerProps>(), {
@@ -53,12 +53,9 @@ const props = withDefaults(defineProps<RolePickerProps>(), {
 
 const model = defineModel<string | undefined>('value')
 
-function filterOption(inputValue: string, option?: RolePickerOption) {
-  return matchesOption(inputValue, option?.label, option?.description)
-}
+const { preload: preloadPinyinMatch, matchValues } = usePinyinSearch()
 
-/** 展开下拉即预热拼音匹配库,过滤是同步回调,首个关键词不该漏掉拼音命中 */
-function preloadPinyinMatch() {
-  void loadPinyinMatch()
+function filterOption(inputValue: string, option?: RolePickerOption) {
+  return matchValues(inputValue, option?.label, option?.description)
 }
 </script>

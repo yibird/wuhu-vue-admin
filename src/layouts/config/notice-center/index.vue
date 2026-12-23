@@ -21,15 +21,15 @@
         :name="item.name"
         :tab="item.tab"
       >
-        <Skeleton>
+        <AppSkeleton>
           <component :is="item.component" />
-        </Skeleton>
+        </AppSkeleton>
       </a-tab-pane>
     </a-tabs>
   </div>
 </template>
 <script lang="ts" setup>
-import { Skeleton } from 'skullet/vue'
+import { AppSkeleton } from '@/components'
 
 const items = [
   {

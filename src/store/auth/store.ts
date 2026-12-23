@@ -6,6 +6,7 @@ import { HTTP_STATUS } from '@/constants'
 import { getToken, removeToken, setToken } from '@/utils'
 import { dictStore } from '../dict'
 import { permissionStore } from '../permission'
+import { deduplicatedStorage } from '../storage'
 import { tabsStore } from '../tabs'
 
 import type { AccountLoginReq, AuthResponse, MobileLoginReq } from '@/apis'
@@ -24,6 +25,14 @@ export const authStore = defineStore('wuhu-vue-admin:auth', {
   persist: {
     // 只持久化用户信息;token 由 TOKEN_KEY 单独管理
     pick: ['userInfo'],
+    storage: deduplicatedStorage,
+    afterHydrate: ({ store }) => {
+      const info = store.userInfo as unknown
+      if (info !== null && (typeof info !== 'object' || Array.isArray(info))) {
+        store.userInfo = null
+      }
+      store.isAuthenticated = Boolean(store.accessToken && store.userInfo)
+    },
   },
   actions: {
     /**

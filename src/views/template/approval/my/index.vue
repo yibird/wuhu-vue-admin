@@ -49,9 +49,15 @@
       <main
         class="page-enter page-enter--2 min-h-0 flex-1 overflow-y-auto p-12 sm:p-16"
       >
-        <Skeleton :loading="loading">
+        <AppSkeleton
+          id="approval-my-list"
+          :loading="loading"
+          variant="card"
+          :count="12"
+          :columns="3"
+        >
           <a-empty
-            v-if="list.length === 0"
+            v-if="!loading && list.length === 0"
             class="py-72"
             description="还没有审批流，先创建一个吧"
           >
@@ -73,7 +79,7 @@
               @remove="removeDefinition"
             />
           </div>
-        </Skeleton>
+        </AppSkeleton>
       </main>
 
       <footer
@@ -95,7 +101,7 @@
 </template>
 
 <script setup lang="ts">
-import { Skeleton } from 'skullet/vue'
+import { AppSkeleton } from '@/components'
 import { Icon } from '@/components/icon'
 import { useTabs } from '@/hooks'
 import { ApprovalCard } from '../components'

@@ -10,7 +10,6 @@
         type="button"
         :aria-label="`打开下载中心，当前 ${totalDownloadCount} 个下载`"
         class="w-layout-toolbar-item max-sm:hidden"
-        data-motion="drop"
         @click="show = true"
       >
         <Icon name="i-lucide:download" :size="20" />
@@ -65,8 +64,6 @@ async function loadDownloadCenter() {
 watch(show, (value) => {
   if (value) loadDownloadCenter()
 })
-
-onMounted(loadDownloadCenter)
 
 onBeforeUnmount(() => {
   disposed = true

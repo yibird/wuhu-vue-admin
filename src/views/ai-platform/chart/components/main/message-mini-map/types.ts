@@ -1,49 +1,35 @@
 export interface MessageMiniMapItem {
+  /**
+   * @desc 对应的用户提问消息 ID
+   */
   id: string | number
 
   /**
-   * 消息类型
+   * @desc 单行提问预览文本
    */
-  type?: 'user' | 'assistant' | 'tool'
+  preview: string
 
   /**
-   * 预览文本
-   */
-  preview?: string
-
-  /**
-   * 原始 DOM 元素
+   * @desc 对应的消息容器 DOM 元素
    */
   el?: HTMLElement
 }
 
-export interface MessageMiniMapOptions {
-  /**
-   * 基础宽度
-   */
-  width?: number
-
-  /**
-   * 最大扩展宽度
-   */
-  maxWidth?: number
-
-  /**
-   * 影响范围
-   */
-  radius?: number
-
-  /**
-   * 动画强度
-   */
-  stiffness?: number
-}
-
 export interface MessageMiniMapProps {
+  /**
+   * @desc 用户提问节点列表
+   */
   messages: MessageMiniMapItem[]
+
+  /**
+   * @desc 聊天滚动容器
+   */
   container: HTMLElement | null
 }
 
 export interface MessageMiniMapEmits {
+  /**
+   * @desc 点击某条提问跳转时触发
+   */
   select: [item: MessageMiniMapItem]
 }
