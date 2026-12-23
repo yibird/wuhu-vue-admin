@@ -29,10 +29,10 @@
           <h1
             class="m-0 text-2xl font-semibold leading-10 text-main transition-colors duration-200"
           >
-            {{ $t('register.title') }}
+            {{ t('register.title') }}
           </h1>
-          <p class="mt-8 text-base leading-6 text-placeholder">
-            {{ $t('register.description') }}
+          <p class="m-0 mt-8 text-base leading-6 text-placeholder">
+            {{ t('register.description') }}
           </p>
         </div>
         <a-tabs

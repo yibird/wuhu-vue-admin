@@ -12,8 +12,10 @@
     />
     <GradientText
       class="max-w-180 truncate text-xl font-600"
-      direction="100deg"
+      :angle="100"
       :colors="logoColors"
+      animate
+      :duration="6000"
     >
       {{ appName }}
     </GradientText>
@@ -21,10 +23,10 @@
 </template>
 
 <script setup lang="ts">
+import { GradientText } from '@wuhu-vue-ui/gradient-text'
 import { THEME_MODE } from '@/constants'
 import { useTheme } from '@/theme'
 import { useAppStore } from '@/store'
-import { GradientText } from '@/components/gradient-text'
 
 const { app } = useAppStore()
 const appName = computed(() => app.value.name)
