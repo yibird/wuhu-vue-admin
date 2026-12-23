@@ -38,6 +38,7 @@ export const useTheme = createSharedComposable(() => {
         : antTheme.defaultAlgorithm,
     token: {
       colorPrimary: primaryColor.value,
+      colorInfo: primaryColor.value,
       colorLink: primaryColor.value,
       borderRadius: app.value.borderRadius,
       fontFamily: font.value?.stack,
