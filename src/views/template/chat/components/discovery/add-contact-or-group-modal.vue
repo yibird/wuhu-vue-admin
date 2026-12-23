@@ -69,7 +69,12 @@
           </div>
         </div>
 
-        <TransitionGroup name="fade-pop" tag="div" class="flex flex-wrap gap-7">
+        <MotionGroup
+          animation="bounce"
+          direction="horizontal"
+          :duration="220"
+          class="flex flex-wrap gap-7"
+        >
           <span
             v-for="record in visibleRecords"
             :key="record"
@@ -93,7 +98,7 @@
               <Icon name="i-lucide:x" :size="12" />
             </button>
           </span>
-        </TransitionGroup>
+        </MotionGroup>
       </section>
 
       <a-tabs
@@ -113,7 +118,7 @@
           "
         />
 
-        <TransitionGroup v-else name="fade-slide" tag="div">
+        <MotionGroup v-else animation="slide-up" :duration="240">
           <div
             v-for="item in filteredResults"
             :key="`${item.type}:${item.id}`"
@@ -178,13 +183,14 @@
               {{ resultActionLabel(item) }}
             </a-button>
           </div>
-        </TransitionGroup>
+        </MotionGroup>
       </div>
     </div>
   </a-modal>
 </template>
 
 <script setup lang="ts">
+import { MotionGroup } from '@wuhu-vue-ui/motion-group'
 import { Icon } from '@/components/icon'
 import { defaultDirectorySearchHistory } from '../../data'
 import { useSearchHistory } from '../../hooks'

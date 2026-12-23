@@ -84,9 +84,10 @@
             </div>
           </div>
 
-          <TransitionGroup
-            name="fade-pop"
-            tag="div"
+          <MotionGroup
+            animation="bounce"
+            direction="horizontal"
+            :duration="220"
             class="flex flex-wrap gap-7"
           >
             <span
@@ -112,7 +113,7 @@
                 <Icon name="i-lucide:x" :size="12" />
               </button>
             </span>
-          </TransitionGroup>
+          </MotionGroup>
         </section>
 
         <section>
@@ -161,10 +162,10 @@
             description="没有匹配的联系人、群聊或消息"
           />
 
-          <TransitionGroup
+          <MotionGroup
             v-else
-            name="fade-slide"
-            tag="div"
+            animation="slide-up"
+            :duration="240"
             class="space-y-14"
           >
             <section v-if="visibleSections.contacts" key="contacts">
@@ -315,7 +316,7 @@
                 </button>
               </div>
             </section>
-          </TransitionGroup>
+          </MotionGroup>
         </div>
       </template>
     </div>
@@ -323,6 +324,7 @@
 </template>
 
 <script setup lang="ts">
+import { MotionGroup } from '@wuhu-vue-ui/motion-group'
 import { Icon } from '@/components/icon'
 import {
   useChatGlobalSearch,

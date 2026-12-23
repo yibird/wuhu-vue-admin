@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="0">
+  <View :full="true">
     <div class="h-full min-h-0 flex flex-col overflow-hidden bg-page">
       <WorkflowToolbar
         class="page-enter page-enter--1 flex-none"
@@ -26,10 +26,10 @@
             <a-button @click="clearFilters">清除筛选</a-button>
           </a-empty>
 
-          <TransitionGroup
+          <MotionGroup
             v-else
-            name="fade"
-            tag="div"
+            animation="fade"
+            :duration="240"
             class="grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6"
           >
             <WorkflowCard
@@ -39,7 +39,7 @@
               @action="handleCardAction"
               @open="openDesigner"
             />
-          </TransitionGroup>
+          </MotionGroup>
         </AppSkeleton>
       </main>
 
@@ -61,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import { MotionGroup } from '@wuhu-vue-ui/motion-group'
 import { AppSkeleton } from '@/components'
 import message from 'antdv-next/dist/message/index'
 import Modal from 'antdv-next/dist/modal/index'
