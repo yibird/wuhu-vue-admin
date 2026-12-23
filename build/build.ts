@@ -55,12 +55,12 @@ const chunkGroups: readonly ChunkGroup[] = [
 
   {
     name: 'gantt',
-    packages: ['frappe-gantt'],
+    packages: ['@wuhu-vue-ui/gantt'],
   },
 
   {
     name: 'cropper',
-    packages: ['cropperjs'],
+    packages: ['@wuhu-vue-ui/cropper', 'cropperjs'],
   },
 
   // jit-viewer follows the document-preview route's dynamic import boundary.
