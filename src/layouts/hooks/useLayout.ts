@@ -1,23 +1,24 @@
-import type { ScrollbarInstance } from '@/components/scrollbar'
+import type { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import { useAppStore } from '@/store'
 
 export function useLayout() {
-  const scrollbarRef = useTemplateRef<ScrollbarInstance>('scrollbarRef')
+  const scrollbarRef =
+    useTemplateRef<InstanceType<typeof Scrollbar>>('scrollbarRef')
   const { header, tabs } = useAppStore()
 
   const fixedHeader = computed(() => header.value.fixed)
   const showTabs = computed(() => tabs.value.show)
+  const headerOffset = computed(() =>
+    !fixedHeader.value ? 0 : showTabs.value ? 90 : 50
+  )
 
-  const contentStyle = computed(() => {
-    const minHeight = !fixedHeader.value
-      ? '100%'
-      : showTabs.value
-        ? 'calc(100% - 90px)'
-        : 'calc(100% - 50px)'
-    return {
-      'min-height': minHeight,
-    }
-  })
+  const contentStyle = computed(() => ({
+    'min-height':
+      headerOffset.value > 0 ? `calc(100% - ${headerOffset.value}px)` : '100%',
+  }))
+  const routeLoadingStyle = computed(() => ({
+    top: `${headerOffset.value}px`,
+  }))
   const resetScroll = () => {
     scrollbarRef.value?.setScrollTop(0)
   }
@@ -26,6 +27,7 @@ export function useLayout() {
     fixedHeader,
     showTabs,
     contentStyle,
+    routeLoadingStyle,
     resetScroll,
   }
 }

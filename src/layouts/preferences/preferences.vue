@@ -56,7 +56,11 @@
             <component :is="component" :key="activeSection" />
             <template #fallback>
               <div class="min-h-320 h-full flex">
-                <Loading :type="loadingAnimation" />
+                <Loading
+                  :animation="loadingAnimation"
+                  :size="56"
+                  class="size-full"
+                />
               </div>
             </template>
           </Suspense>
@@ -91,7 +95,7 @@
 </template>
 
 <script setup lang="ts">
-import { Loading } from '@/components/loading'
+import { Loading } from '@wuhu-vue-ui/loading'
 import { useAppStore } from '@/store'
 import { useConfig } from './hooks/index.ts'
 import type { Component } from 'vue'

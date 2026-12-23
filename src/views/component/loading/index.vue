@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="false" class="bg-page">
+  <View :full="true" class="bg-page">
     <div
       class="h-full min-h-full w-full p-16 md:p-20 overflow-x-hidden overflow-y-auto"
     >
@@ -15,7 +15,7 @@
               支持多种动画和容器、全局两种加载模式。
             </p>
           </div>
-          <a-tag color="blue">src/components/loading</a-tag>
+          <a-tag color="blue">@wuhu-vue-ui/loading</a-tag>
         </header>
 
         <div class="grid gap-14">
@@ -39,24 +39,31 @@
           </div>
           <div class="h-300 overflow-hidden rounded-6 b-1-muted">
             <Loading
-              :type="loadingType"
-              :description="showDescription ? '正在加载业务数据...' : ''"
+              :animation="loadingType"
+              :size="56"
+              gradient
+              :description="showDescription ? '正在加载业务数据...' : undefined"
+              class="size-full"
             />
           </div>
         </div>
       </section>
     </div>
     <Loading
-      v-if="fullScreenVisible"
-      :type="loadingType"
+      :open="fullScreenVisible"
+      :animation="loadingType"
+      :size="64"
+      gradient
       description="Wuhu-admin"
       full
+      :z-index="9999"
     />
   </View>
 </template>
 
 <script setup lang="ts">
-import { Loading, Icon } from '@/components'
+import { Loading } from '@wuhu-vue-ui/loading'
+import { Icon } from '@/components'
 import { LOADING_ADNIMATION } from '@/constants'
 import type { LoadingAnimation as LoadingAnimationValue } from '@/constants'
 
