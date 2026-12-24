@@ -106,7 +106,7 @@
 
 <script setup lang="ts">
 import { message } from 'antdv-next'
-import { View } from '../../view'
+import { View } from '@wuhu-vue-ui/view'
 import {
   Canvas as ApprovalCanvas,
   Header as ApprovalHeader,
@@ -219,9 +219,8 @@ const wrapperProps = computed(() =>
     ? { class: 'approval-designer-embedded h-full min-h-0 overflow-hidden' }
     : {
         full: true,
-        padding: 0,
         style: { height: 'calc(100vh - 90px)', minHeight: 0 },
-        class: 'approval-workflow-page overflow-hidden',
+        class: 'approval-workflow-page overflow-hidden bg-page',
       }
 )
 

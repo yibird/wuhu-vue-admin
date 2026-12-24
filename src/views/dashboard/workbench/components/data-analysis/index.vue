@@ -86,7 +86,8 @@
 </template>
 
 <script lang="ts" setup>
-import { Card, NumberTicker } from '@/components'
+import { Card } from '@/components'
+import { NumberTicker } from '@wuhu-vue-ui/number-ticker'
 import type { AnalysisMetric, AnalysisRankItem } from './types'
 
 const { loading = false } = defineProps<{

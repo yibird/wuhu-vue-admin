@@ -1,67 +1,47 @@
 <template>
-  <div class="min-w-300">
+  <div class="w-320">
     <div class="b-b-1-muted p-12">
-      <div class="flex items-center justify-between gap-6">
+      <div class="flex items-center justify-between gap-8">
         <a-select
-          v-model:value="activeName"
+          v-model:value="draftPresetName"
           placeholder="选择预设"
           allow-clear
           show-search
           option-filter-prop="label"
           :options="presetOptions"
           class="min-w-0 flex-1"
-          @change="applyPreset"
+          @change="selectPreset"
           @dropdown-visible-change="selectOpen = $event"
         />
-        <div class="preset-action">
-          <button
-            title="添加预设"
-            aria-label="添加预设"
-            class="preset-action-button preset-action-button--primary"
-            @click="openCreatePreset"
-          >
-            <Icon name="i-lucide:plus" :size="16" />
-          </button>
-          <button
-            title="编辑当前预设"
-            aria-label="编辑当前预设"
-            :disabled="!activeName"
-            class="preset-action-button"
-            @click="openEditPreset"
-          >
-            <Icon name="i-lucide:pencil" :size="16" />
-          </button>
-          <a-popconfirm
-            title="删除后不可恢复，确定删除该预设？"
-            ok-text="删除"
-            cancel-text="取消"
-            :disabled="!activeName"
-            @open-change="confirmOpen = $event"
-            @confirm="onRemovePreset"
-          >
-            <button
-              title="删除当前预设"
-              aria-label="删除当前预设"
-              :disabled="!activeName"
-              class="preset-action-button preset-action-button--danger"
-            >
-              <Icon name="i-lucide:trash-2" :size="16" />
-            </button>
-          </a-popconfirm>
-        </div>
+        <a-button class="shrink-0" @click="openPresetManager">
+          <template #icon>
+            <Icon name="i-lucide:sliders-horizontal" :size="14" />
+          </template>
+          配置
+        </a-button>
       </div>
     </div>
+
     <ColumnList
-      :items="columnItems"
-      @toggle="toggleColumn"
-      @reorder="reorderColumns"
+      :items="draftItems"
+      @toggle="toggleDraftColumn"
+      @toggle-fixed="toggleDraftFixed"
+      @reorder="reorderDraftColumns"
     />
+
+    <footer class="flex items-center justify-end gap-8 b-t-1-muted px-12 py-10">
+      <a-button size="small" @click="handleReset">重置</a-button>
+      <a-button size="small" type="primary" @click="handleSave">确认</a-button>
+    </footer>
+
     <Preset
       v-model:open="presetOpen"
       :columns="columnMetas"
-      :preset="editingPreset"
-      :taken-names="otherPresetNames"
-      @submit="onSavePreset"
+      :presets="presets"
+      :active-name="draftPresetName"
+      @save="onSavePreset"
+      @remove="onRemovePreset"
+      @reorder="reorderPresets"
     />
   </div>
 </template>
@@ -73,45 +53,72 @@ import { useContext } from '@/components/table-plus/src/context'
 import { useColumnPresets } from '@/components/table-plus/src/hooks/use-column-presets'
 import ColumnList from './column-list.vue'
 import Preset from './preset.vue'
-import type { TablePlusColumnPreset } from '@/components/table-plus/src/types'
+import type {
+  TablePlusColumnFixed,
+  TablePlusColumnSettingItem,
+} from '@/components/table-plus/src/types'
+
+const props = defineProps<{
+  /**
+   * @desc 外层列设置浮层是否打开，打开时重新同步当前表格列草稿
+   */
+  open: boolean
+}>()
+
+const emit = defineEmits<{
+  /**
+   * @desc 关闭外层列设置浮层
+   */
+  close: []
+}>()
 
 const {
   id,
   columnItems,
+  defaultColumnItems,
   columnMetas,
-  toggleColumn,
-  reorderColumns,
-  applyColumnPreset,
+  applyColumnSettings,
 } = useContext()
 
-const { presets, activeName, activePreset, savePreset, removePreset } =
+const { presets, activeName, savePreset, removePreset, reorderPresets } =
   useColumnPresets({
     id,
     columnKeys: computed(() => columnItems.value.map((item) => item.key)),
   })
 
-const editingPreset = ref<TablePlusColumnPreset>()
-const presetOpen = ref(false)
-const confirmOpen = ref(false)
-const selectOpen = ref(false)
+const draftItems = ref<TablePlusColumnSettingItem[]>([])
+const draftPresetName = shallowRef<string>()
+const presetOpen = shallowRef(false)
+const selectOpen = shallowRef(false)
 
 /**
- * 面板内是否有浮层(预设下拉、预设弹窗、删除确认)处于打开状态
+ * 面板内是否有浮层(预设下拉、预设配置弹窗)处于打开状态
  *
  * 这些浮层都渲染在 body 上,点击它们会被外层浮层判定为外部点击,
  * 需要由父级据此拦截关闭,否则操作完浮层面板会一起消失。
  */
 const overlayOpen = defineModel<boolean>('overlayOpen', { required: true })
 
-watch([presetOpen, confirmOpen, selectOpen], ([preset, confirm, select]) => {
-  overlayOpen.value = preset || confirm || select
+watch([presetOpen, selectOpen], ([preset, select]) => {
+  overlayOpen.value = preset || select
 })
 
-const otherPresetNames = computed(() =>
-  presets.value
-    .filter((preset) => preset.name !== editingPreset.value?.name)
-    .map((preset) => preset.name)
+function syncDraftFromTable() {
+  draftItems.value = columnItems.value.map((item) => ({ ...item }))
+  draftPresetName.value = activeName.value
+}
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) syncDraftFromTable()
+  },
+  { immediate: true }
 )
+
+watch(columnItems, () => {
+  if (!props.open) syncDraftFromTable()
+})
 
 const presetOptions = computed(() =>
   presets.value.map((preset) => ({
@@ -120,35 +127,118 @@ const presetOptions = computed(() =>
   }))
 )
 
-function openCreatePreset() {
-  editingPreset.value = undefined
-  presetOpen.value = true
+function buildItemsFromPresetKeys(
+  keys: string[]
+): TablePlusColumnSettingItem[] {
+  const itemMap = new Map(
+    defaultColumnItems.value.map((item) => [item.key, item])
+  )
+  const visibleKeys = keys.filter((key) => itemMap.has(key))
+  if (!visibleKeys.length) {
+    return defaultColumnItems.value.map((item) => ({ ...item }))
+  }
+
+  const visibleSet = new Set(visibleKeys)
+  const orderedVisible = visibleKeys.map((key) => ({
+    ...itemMap.get(key)!,
+    visible: true,
+  }))
+  const orderedHidden = defaultColumnItems.value
+    .filter((item) => !visibleSet.has(item.key))
+    .map((item) => ({ ...item, visible: false }))
+
+  return [...orderedVisible, ...orderedHidden]
 }
 
-function openEditPreset() {
-  if (!activePreset.value) return
+function selectPreset(name?: unknown) {
+  if (typeof name !== 'string' || !name) {
+    draftPresetName.value = undefined
+    return
+  }
 
-  editingPreset.value = activePreset.value
+  const preset = presets.value.find((item) => item.name === name)
+  if (!preset) return
+
+  draftPresetName.value = name
+  draftItems.value = buildItemsFromPresetKeys(preset.keys)
+}
+
+function toggleDraftColumn(key: string) {
+  const visibleCount = draftItems.value.filter((item) => item.visible).length
+  const target = draftItems.value.find((item) => item.key === key)
+  if (!target) return
+  if (target.visible && visibleCount <= 1) return
+
+  draftItems.value = draftItems.value.map((item) =>
+    item.key === key ? { ...item, visible: !item.visible } : item
+  )
+  draftPresetName.value = undefined
+}
+
+function toggleDraftFixed(key: string, side: TablePlusColumnFixed) {
+  draftItems.value = draftItems.value.map((item) =>
+    item.key === key
+      ? { ...item, fixed: item.fixed === side ? undefined : side }
+      : item
+  )
+  draftPresetName.value = undefined
+}
+
+function reorderDraftColumns(keys: string[]) {
+  const itemMap = new Map(draftItems.value.map((item) => [item.key, item]))
+  const next = keys
+    .map((key) => itemMap.get(key))
+    .filter((item): item is TablePlusColumnSettingItem => Boolean(item))
+
+  for (const item of draftItems.value) {
+    if (!next.some((entry) => entry.key === item.key)) {
+      next.push(item)
+    }
+  }
+  draftItems.value = next
+  draftPresetName.value = undefined
+}
+
+function handleReset() {
+  draftItems.value = defaultColumnItems.value.map((item) => ({ ...item }))
+  draftPresetName.value = undefined
+}
+
+function handleSave() {
+  applyColumnSettings(draftItems.value)
+  activeName.value = draftPresetName.value
+  emit('close')
+}
+
+function openPresetManager() {
   presetOpen.value = true
 }
 
 /**
- * 保存预设并立即应用,originalName 存在时覆盖原预设
- *
- * @param payload 预设名称、列 key 顺序、是否默认与原始名称
+ * 保存预设,originalName 存在时覆盖原预设
  */
 function onSavePreset(payload: {
   name: string
   keys: string[]
   isDefault: boolean
+  isPublic: boolean
   originalName?: string
 }) {
   const preset = savePreset(
-    { name: payload.name, keys: payload.keys, isDefault: payload.isDefault },
+    {
+      name: payload.name,
+      keys: payload.keys,
+      isDefault: payload.isDefault,
+      isPublic: payload.isPublic,
+    },
     payload.originalName
   )
 
-  applyColumnPreset(preset.keys)
+  if (payload.originalName && draftPresetName.value === payload.originalName) {
+    draftPresetName.value = preset.name
+    draftItems.value = buildItemsFromPresetKeys(preset.keys)
+  }
+
   message.success(
     payload.originalName
       ? `预设「${preset.name}」已更新`
@@ -156,76 +246,11 @@ function onSavePreset(payload: {
   )
 }
 
-function applyPreset(name?: string) {
-  if (!name) return
-
-  const preset = presets.value.find((item) => item.name === name)
-  if (!preset) return
-
-  applyColumnPreset(preset.keys)
-  message.success(`已应用预设「${name}」`)
-}
-
-function onRemovePreset() {
-  const name = activeName.value
-  if (!name) return
+function onRemovePreset(name: string) {
   removePreset(name)
+  if (draftPresetName.value === name) {
+    draftPresetName.value = undefined
+  }
   message.success(`预设「${name}」已删除`)
 }
 </script>
-<style scoped lang="less">
-.preset-action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  &-button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    color: rgb(var(--w-text-secondary));
-    cursor: pointer;
-    user-select: none;
-    background: transparent;
-    border: 0;
-    border-radius: 6px;
-    transition:
-      color 0.2s,
-      background-color 0.2s;
-
-    &:hover:not(:disabled) {
-      color: rgb(var(--w-text-main));
-      background: rgb(var(--w-bg-hover));
-    }
-
-    &:focus-visible {
-      outline: none;
-      box-shadow: 0 0 0 2px rgb(var(--w-color-primary) / 24%);
-    }
-
-    &:disabled {
-      color: rgb(var(--w-text-disabled));
-      cursor: not-allowed;
-    }
-
-    &--primary {
-      color: rgb(var(--w-color-primary));
-
-      &:hover:not(:disabled) {
-        color: rgb(var(--w-color-primary));
-        background: rgb(var(--w-color-primary) / 8%);
-      }
-    }
-
-    &--danger {
-      &:hover:not(:disabled) {
-        color: rgb(var(--w-color-error));
-        background: rgb(var(--w-color-error) / 8%);
-      }
-    }
-  }
-}
-</style>

@@ -85,7 +85,10 @@
           v-if="cropperSrc"
           ref="cropperRef"
           :src="cropperSrc"
-          :options="mergedOptions"
+          :height="400"
+          :aspect-ratio="props.aspectRatio"
+          :initial-coverage="props.initialCoverage"
+          :toolbar="false"
         />
         <div
           v-else
@@ -111,18 +114,15 @@
 
 <script lang="ts" setup>
 import { message } from 'antdv-next'
-import Cropper from './cropper.vue'
-import type { CropperOptions } from 'cropperjs'
-import type {
-  CropperInstance,
-  CropperPickerEmits,
-  CropperPickerProps,
-} from './types'
+import { Cropper, type CropperExpose } from '@wuhu-vue-ui/cropper'
+import type { CropperPickerEmits, CropperPickerProps } from './types'
 
 const props = withDefaults(defineProps<CropperPickerProps>(), {
   title: '裁剪图片',
   width: '600px',
   src: '',
+  aspectRatio: 1,
+  initialCoverage: 0.8,
   canvasOptions: () => ({ width: 256, height: 256 }),
   maxFileSize: 10 * 1024 * 1024,
 })
@@ -130,7 +130,7 @@ const props = withDefaults(defineProps<CropperPickerProps>(), {
 const emits = defineEmits<CropperPickerEmits>()
 
 const fileInputRef = useTemplateRef<HTMLInputElement>('fileInputRef')
-const cropperRef = useTemplateRef<CropperInstance>('cropperRef')
+const cropperRef = useTemplateRef<CropperExpose>('cropperRef')
 const cropperSrc = shallowRef(props.src)
 const scaleX = shallowRef(1)
 const scaleY = shallowRef(1)
@@ -194,34 +194,6 @@ watch(
 
 onBeforeUnmount(releaseObjectUrl)
 
-const defaultOptions: CropperOptions = {
-  template: `
-    <cropper-canvas background>
-      <cropper-image rotatable scalable translatable></cropper-image>
-      <cropper-shade hidden></cropper-shade>
-      <cropper-handle action="select" plain></cropper-handle>
-      <cropper-selection aspect-ratio="1" initial-coverage="0.8" movable resizable>
-        <cropper-grid role="grid" bordered covered></cropper-grid>
-        <cropper-crosshair centered></cropper-crosshair>
-        <cropper-handle action="move" theme-color="rgba(255, 255, 255, 0.35)"></cropper-handle>
-        <cropper-handle action="n-resize"></cropper-handle>
-        <cropper-handle action="e-resize"></cropper-handle>
-        <cropper-handle action="s-resize"></cropper-handle>
-        <cropper-handle action="w-resize"></cropper-handle>
-        <cropper-handle action="ne-resize"></cropper-handle>
-        <cropper-handle action="nw-resize"></cropper-handle>
-        <cropper-handle action="se-resize"></cropper-handle>
-        <cropper-handle action="sw-resize"></cropper-handle>
-      </cropper-selection>
-    </cropper-canvas>
-  `,
-}
-
-const mergedOptions = computed(() => ({
-  ...defaultOptions,
-  ...props.options,
-}))
-
 const triggerSelectFile = () => {
   fileInputRef.value?.click()
 }
@@ -251,7 +223,7 @@ const handleDrop = (e: DragEvent) => {
 }
 
 const handleRotate = (angle: number) => {
-  cropperRef.value?.rotate(angle * (Math.PI / 180)) // cropperjs v2 uses radians for rotation
+  cropperRef.value?.rotate(angle)
 }
 
 const handleZoom = (factor: number) => {
@@ -260,12 +232,12 @@ const handleZoom = (factor: number) => {
 
 const handleFlipX = () => {
   scaleX.value = scaleX.value === 1 ? -1 : 1
-  cropperRef.value?.scale(scaleX.value, scaleY.value)
+  cropperRef.value?.getImage()?.$scale(scaleX.value, scaleY.value)
 }
 
 const handleFlipY = () => {
   scaleY.value = scaleY.value === 1 ? -1 : 1
-  cropperRef.value?.scale(scaleX.value, scaleY.value)
+  cropperRef.value?.getImage()?.$scale(scaleX.value, scaleY.value)
 }
 
 const handleReset = () => {
@@ -282,10 +254,12 @@ const handleOk = async () => {
 
   saving.value = true
   try {
-    const canvas = await cropperRef.value.getCroppedCanvas(props.canvasOptions)
+    const dataUrl = await cropperRef.value.getCroppedDataUrl({
+      ...props.canvasOptions,
+      type: 'image/jpeg',
+    })
 
-    if (canvas) {
-      const dataUrl = canvas.toDataURL('image/jpeg')
+    if (dataUrl) {
       emits('crop', dataUrl)
       emits('update:open', false)
     }

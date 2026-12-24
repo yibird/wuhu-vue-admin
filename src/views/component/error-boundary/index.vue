@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="false" class="bg-page">
+  <View :full="true" class="bg-page">
     <div
       class="h-full min-h-full w-full p-16 md:p-20 overflow-x-hidden overflow-y-auto"
     >
@@ -12,11 +12,10 @@
           <div class="min-w-0">
             <h1 class="m-0 text-xl text-main font-600">ErrorBoundary</h1>
             <p class="mb-0 mt-6 text-sm leading-22 text-secondary">
-              捕获 Vue 子树异常并提供详情、上报与恢复入口；内置网络状态监听，
-              离线时展示网络断开提示，网络恢复后自动重置。
+              捕获 Vue 子树渲染异常，支持详情展示、自定义回退插槽与重试恢复。
             </p>
           </div>
-          <a-tag color="blue">src/components/error-boundary</a-tag>
+          <a-tag color="blue">@wuhu-vue-ui/error-boundary</a-tag>
         </header>
 
         <div class="grid gap-14">
@@ -32,7 +31,6 @@
           <div class="min-h-280 overflow-hidden rounded-6 b-1-muted bg-page">
             <ErrorBoundary
               :show-details="true"
-              :stop-propagation="true"
               @error="handleBoundaryError"
               @reset="resetBoundaryDemo"
             >
@@ -46,15 +44,21 @@
 </template>
 
 <script setup lang="ts">
-import { ErrorBoundary, Icon } from '@/components'
-import type { ErrorBoundaryErrorPayload } from '@/components/error-boundary'
+import {
+  ErrorBoundary,
+  type ErrorBoundaryErrorEvent,
+} from '@wuhu-vue-ui/error-boundary'
+import { Icon } from '@/components'
 import DemoFault from './demo-fault.vue'
 
 const faultActive = shallowRef(false)
 const lastError = shallowRef('尚未捕获错误')
 
-function handleBoundaryError(payload: ErrorBoundaryErrorPayload) {
-  lastError.value = `${payload.componentName}: ${payload.message}`
+function handleBoundaryError(event: ErrorBoundaryErrorEvent) {
+  const componentName = event.instance?.$options?.name || 'AnonymousComponent'
+  const message =
+    event.error instanceof Error ? event.error.message : String(event.error)
+  lastError.value = `${componentName}: ${message}`
 }
 
 function resetBoundaryDemo() {

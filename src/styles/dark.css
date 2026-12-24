@@ -31,6 +31,172 @@
   z-index: 1;
 }
 
+/* 适配 @wuhu-vue-ui/scrollbar 的暗色主题属性（组件库默认使用 data-w-theme） */
+[data-theme='dark'] .w-scrollbar {
+  --w-scrollbar-focus-ring-color: rgb(var(--w-color-primary));
+  --w-scrollbar-scrollbar-thumb: rgb(226 232 240 / 24%);
+  --w-scrollbar-scrollbar-thumb-hover: rgb(226 232 240 / 38%);
+  --w-scrollbar-scrollbar-thumb-active: rgb(226 232 240 / 50%);
+}
+
+/* 适配 @wuhu-vue-ui/view：项目 --w-color-primary 为 RGB 通道值，且暗色主题使用 data-theme */
+:where(.w-view, .w-view-header:not(.w-view *), .w-view-sider:not(.w-view *)) {
+  --w-view-color-primary: rgb(var(--w-color-primary));
+  --w-view-focus-ring-color: rgb(var(--w-color-primary));
+}
+
+:where([data-theme='dark'])
+  :where(.w-view, .w-view-header:not(.w-view *), .w-view-sider:not(.w-view *)) {
+  --w-view-color-primary: rgb(var(--w-color-primary));
+  --w-view-color-trigger-icon: rgb(var(--w-text-muted));
+  --w-view-color-surface: rgb(var(--w-bg-container));
+  --w-view-color-border: rgb(var(--w-border-regular));
+  --w-view-shadow-md:
+    0 1px 2px rgb(2 6 23 / 35%), 0 8px 24px -12px rgb(2 6 23 / 60%);
+  --w-view-shadow-hover:
+    0 2px 8px rgb(2 6 23 / 45%), 0 12px 28px -10px rgb(2 6 23 / 72%);
+  --w-view-focus-ring-color: rgb(var(--w-color-primary));
+}
+
+/* 适配 @wuhu-vue-ui/error-boundary 的暗色主题属性 */
+[data-theme='dark'] .w-error-boundary {
+  --w-error-boundary-color-danger-soft: rgb(248 113 113 / 14%);
+  --w-error-boundary-color-surface: rgb(var(--w-bg-container));
+  --w-error-boundary-color-text: rgb(var(--w-text-main));
+  --w-error-boundary-color-danger: #f87171;
+  --w-error-boundary-color-text-secondary: rgb(var(--w-text-secondary));
+  --w-error-boundary-color-border: rgb(var(--w-border-regular));
+  --w-error-boundary-color-surface-hover: rgb(var(--w-bg-hover));
+  --w-error-boundary-color-primary: rgb(var(--w-color-primary));
+  --w-error-boundary-color-primary-soft: rgb(var(--w-color-primary) / 16%);
+  --w-error-boundary-focus-ring-color: rgb(var(--w-color-primary));
+}
+
+/* 适配 @wuhu-vue-ui/gradient-text 的暗色主题属性 */
+[data-theme='dark'] .w-gradient-text {
+  --w-gradient-text-from: #818cf8;
+  --w-gradient-text-via: #c084fc;
+  --w-gradient-text-to: #38bdf8;
+}
+
+/* 适配 @wuhu-vue-ui/time 的暗色主题属性 */
+[data-theme='dark'] .w-time {
+  --w-time-color-text-tertiary: rgb(var(--w-text-muted));
+}
+
+/* 适配 @wuhu-vue-ui/gantt 与 @wuhu-vue-ui/org-tree 的暗色主题属性 */
+[data-theme='dark'] .w-gantt,
+[data-theme='dark'] .w-gantt__popover {
+  color-scheme: dark;
+
+  --w-gantt-bg: rgb(var(--w-bg-container));
+  --w-gantt-surface-subtle: rgb(var(--w-bg-secondary));
+  --w-gantt-surface-elevated: rgb(var(--w-bg-overlay));
+  --w-gantt-border: rgb(var(--w-border-regular));
+  --w-gantt-text: rgb(var(--w-text-main));
+  --w-gantt-text-muted: rgb(var(--w-text-secondary));
+  --w-gantt-accent: rgb(var(--w-color-primary));
+  --w-gantt-success: rgb(var(--w-color-success));
+}
+
+[data-theme='dark'] .w-org-tree {
+  color-scheme: dark;
+
+  --w-org-tree-text: rgb(var(--w-text-main));
+  --w-org-tree-text-muted: rgb(var(--w-text-secondary));
+  --w-org-tree-accent: rgb(var(--w-color-primary));
+  --w-org-tree-line-color: rgb(var(--w-border-regular));
+}
+
+/* 适配 @wuhu-vue-ui/exception 的主题变量与暗色属性 */
+:where(.w-exception) {
+  --w-exception-color-surface: rgb(var(--w-bg-container));
+  --w-exception-color-text: rgb(var(--w-text-main));
+  --w-exception-color-text-secondary: rgb(var(--w-text-secondary));
+  --w-exception-color-primary: rgb(var(--w-color-primary));
+  --w-exception-color-primary-soft: rgb(var(--w-color-primary) / 10%);
+}
+
+[data-theme='dark'] .w-exception {
+  --w-exception-color-surface: rgb(var(--w-bg-container));
+  --w-exception-color-text: rgb(var(--w-text-main));
+  --w-exception-color-text-secondary: rgb(var(--w-text-secondary));
+  --w-exception-color-primary: rgb(var(--w-color-primary));
+  --w-exception-color-primary-soft: rgb(var(--w-color-primary) / 16%);
+  --w-exception-color-warning: #fbbf24;
+  --w-exception-color-warning-soft: rgb(251 191 36 / 14%);
+  --w-exception-color-danger: #f87171;
+  --w-exception-color-danger-soft: rgb(248 113 113 / 14%);
+  --w-exception-color-info: #38bdf8;
+  --w-exception-color-info-soft: rgb(56 189 248 / 14%);
+}
+
+/* 适配 @wuhu-vue-ui/sliding-highlight 的主题变量与暗色属性 */
+:where(.w-sliding-highlight) {
+  --w-sliding-highlight-bg: rgb(var(--w-bg-muted));
+}
+
+[data-theme='dark'] .w-sliding-highlight {
+  --w-sliding-highlight-bg: rgb(148 163 184 / 18%);
+}
+
+/* 适配 @wuhu-vue-ui/command-menu 的主题变量与暗色属性 */
+:where(.w-command-menu) {
+  --w-command-menu-bg: rgb(var(--w-bg-overlay));
+  --w-command-menu-surface-subtle: rgb(var(--w-bg-secondary));
+  --w-command-menu-border: rgb(var(--w-border-secondary));
+  --w-command-menu-text: rgb(var(--w-text-main));
+  --w-command-menu-text-muted: rgb(var(--w-text-muted));
+  --w-command-menu-accent: rgb(var(--w-color-primary));
+  --w-command-menu-shadow: var(--w-shadow-overlay);
+}
+
+[data-theme='dark'] .w-command-menu:not(.is-light) {
+  color-scheme: dark;
+
+  --w-command-menu-bg: rgb(var(--w-bg-overlay));
+  --w-command-menu-surface-subtle: rgb(var(--w-bg-container));
+  --w-command-menu-border: rgb(var(--w-border-regular));
+  --w-command-menu-text: rgb(var(--w-text-main));
+  --w-command-menu-text-muted: rgb(var(--w-text-secondary));
+  --w-command-menu-accent: rgb(var(--w-color-primary));
+  --w-command-menu-shadow: var(--w-shadow-overlay);
+}
+
+/* 适配 @wuhu-vue-ui/cropper 的主题变量与暗色属性 */
+:where(.w-cropper) {
+  --w-cropper-bg-color: rgb(var(--w-bg-container));
+  --w-cropper-color-surface-subtle: rgb(var(--w-bg-secondary));
+  --w-cropper-color-border: rgb(var(--w-border-regular));
+  --w-cropper-color-text: rgb(var(--w-text-main));
+  --w-cropper-color-text-secondary: rgb(var(--w-text-secondary));
+  --w-cropper-color-text-tertiary: rgb(var(--w-text-muted));
+  --w-cropper-focus-ring-color: rgb(var(--w-color-primary));
+}
+
+[data-theme='dark'] .w-cropper {
+  color-scheme: dark;
+
+  --w-cropper-bg-color: rgb(var(--w-bg-container));
+  --w-cropper-color-surface-subtle: rgb(var(--w-bg-secondary));
+  --w-cropper-color-border: rgb(var(--w-border-regular));
+  --w-cropper-color-text: rgb(var(--w-text-main));
+  --w-cropper-color-text-secondary: rgb(var(--w-text-secondary));
+  --w-cropper-color-text-tertiary: rgb(var(--w-text-muted));
+  --w-cropper-color-interactive-hover: rgb(226 232 240 / 8%);
+  --w-cropper-color-interactive-active: rgb(226 232 240 / 14%);
+  --w-cropper-focus-ring-color: rgb(var(--w-color-primary));
+}
+
+/* 适配 @wuhu-vue-ui/loading：项目使用 data-theme，且 --w-color-primary 为 RGB 通道值 */
+:root[data-theme] .w-loading {
+  --w-loading-color-primary: rgb(var(--w-color-primary));
+  --w-loading-color-surface: rgb(var(--w-bg-page));
+  --w-loading-color-text: rgb(var(--w-text-regular));
+  --w-loading-color-text-secondary: rgb(var(--w-text-secondary));
+  --w-loading-font-size-xs: 14px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
   ::view-transition-new(root) {

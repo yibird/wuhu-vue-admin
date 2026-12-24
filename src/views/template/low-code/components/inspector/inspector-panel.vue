@@ -311,7 +311,8 @@
 
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { Icon, Scrollbar } from '@/components'
+import { Icon } from '@/components'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 
 import {
   validateExpression,

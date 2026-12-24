@@ -1,7 +1,7 @@
 import { computed, watch } from 'vue'
 import { createSharedComposable, usePreferredDark } from '@vueuse/core'
 import { theme as antTheme, type ThemeConfig } from 'antdv-next'
-import { isEqual } from 'es-toolkit'
+import { isEqual } from 'es-toolkit/predicate/isEqual'
 import { useAppStore } from '@/store'
 import { THEME_MODE, type ThemeMode } from '@/constants'
 import { useThemeTransition } from './use-theme-transition'
@@ -38,6 +38,7 @@ export const useTheme = createSharedComposable(() => {
         : antTheme.defaultAlgorithm,
     token: {
       colorPrimary: primaryColor.value,
+      colorInfo: primaryColor.value,
       colorLink: primaryColor.value,
       borderRadius: app.value.borderRadius,
       fontFamily: font.value?.stack,

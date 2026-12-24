@@ -7,7 +7,7 @@
     />
     <div v-else class="h-full min-h-0 flex flex-col overflow-hidden">
       <div
-        class="list-group min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4"
+        class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4"
         role="tree"
         aria-label="文件列表"
         aria-multiselectable="true"
@@ -23,9 +23,9 @@
           <span class="hidden w-156 shrink-0 sm:block">更新时间</span>
           <span class="w-36 shrink-0"></span>
         </div>
-        <TransitionGroup
-          name="list"
-          tag="div"
+        <MotionGroup
+          animation="slide-up"
+          :duration="200"
           class="flex flex-col gap-4 py-6"
           role="group"
         >
@@ -155,13 +155,14 @@
               </div>
             </a-dropdown>
           </div>
-        </TransitionGroup>
+        </MotionGroup>
       </div>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { MotionGroup } from '@wuhu-vue-ui/motion-group'
 import { Icon } from '@/components/icon'
 import {
   FILE_NODE_TYPE,

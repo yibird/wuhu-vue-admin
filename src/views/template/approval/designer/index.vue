@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="0">
+  <View :full="true">
     <div class="h-full min-h-0 flex flex-col overflow-hidden bg-page">
       <header
         class="flex flex-none flex-wrap items-center gap-12 b-b-1-secondary bg-container px-14 py-10"
@@ -194,7 +194,7 @@
 <script setup lang="ts">
 import { message } from 'antdv-next'
 import dayjs from 'dayjs'
-import { cloneDeep } from 'es-toolkit'
+import { cloneDeep } from 'es-toolkit/object/cloneDeep'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@/components/icon'

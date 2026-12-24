@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-import { cloneDeep } from 'es-toolkit'
+import { cloneDeep } from 'es-toolkit/object/cloneDeep'
 import type {
   ApprovalFormFieldType,
   ApprovalFormSchema,

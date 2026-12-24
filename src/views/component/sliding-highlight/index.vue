@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="false" class="bg-page">
+  <View :full="true" class="bg-page">
     <div
       class="h-full min-h-full w-full p-16 md:p-20 overflow-x-hidden overflow-y-auto"
     >
@@ -15,7 +15,7 @@
               包裹式共享布局高亮：悬浮子项时高亮块平滑跟随，与选中状态无关。
             </p>
           </div>
-          <a-tag color="blue">src/components/sliding-highlight</a-tag>
+          <a-tag color="blue">@wuhu-vue-ui/sliding-highlight</a-tag>
         </header>
 
         <div class="mb-24 grid gap-10 sm:grid-cols-3">
@@ -43,7 +43,7 @@
               样式可定制
             </p>
             <p class="mb-0 mt-5 text-xs leading-18 text-secondary">
-              inset 控制外扩，pill-class-name 定制高亮块视觉。
+              inset 控制外扩，classes.pill 定制高亮块视觉。
             </p>
           </div>
         </div>
@@ -68,7 +68,7 @@
 
             <SlidingHighlight
               :inset="8"
-              pill-class-name="rounded-6 bg-primary/10"
+              :classes="{ pill: 'rounded-6 bg-primary/10' }"
               class="flex flex-col gap-2 rounded-8 b-1-muted bg-container p-8"
             >
               <button
@@ -109,7 +109,7 @@
             <SlidingHighlight
               as="ul"
               :inset="8"
-              pill-class-name="rounded-6 bg-primary/10"
+              :classes="{ pill: 'rounded-6 bg-primary/10' }"
               class="m-0 flex list-none flex-col gap-2 rounded-8 b-1-muted bg-container p-8"
             >
               <li v-for="item in navItems.slice(0, 5)" :key="item.label">
@@ -138,20 +138,22 @@
               <h2 class="m-0 text-lg text-main font-600">换行与自定义</h2>
               <p class="mb-0 mt-4 text-sm text-secondary">
                 折行或尺寸不一致的网格中，位移、宽度与高度同时过渡；
-                pill-container-class-name 可覆盖定位层样式。
+                classes.container 可覆盖定位层样式。
               </p>
             </div>
             <code
               class="rounded-4 bg-secondary px-7 py-4 text-xs text-secondary"
             >
-              inset / pill-class-name
+              inset / classes
             </code>
           </div>
 
           <SlidingHighlight
             :inset="4"
-            pill-class-name="rounded-full bg-muted"
-            pill-container-class-name="rounded-full"
+            :classes="{
+              pill: 'rounded-full bg-muted',
+              container: 'rounded-full',
+            }"
             class="flex flex-wrap gap-8 rounded-8 b-1-muted bg-container p-12"
           >
             <button
@@ -170,7 +172,8 @@
 </template>
 
 <script setup lang="ts">
-import { Icon, SlidingHighlight } from '@/components'
+import { SlidingHighlight } from '@wuhu-vue-ui/sliding-highlight'
+import { Icon } from '@/components'
 
 interface NavItem {
   label: string

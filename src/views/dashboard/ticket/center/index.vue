@@ -1,5 +1,5 @@
 <template>
-  <View full>
+  <View full class="bg-page p-10">
     <div class="h-full min-h-0 flex flex-col overflow-hidden bg-page">
       <TicketSummary :stats="stats" />
       <TicketFilters

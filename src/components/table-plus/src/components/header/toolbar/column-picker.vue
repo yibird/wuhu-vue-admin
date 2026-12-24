@@ -1,8 +1,19 @@
 <template>
-  <div class="grid grid-cols-2 gap-12">
-    <div class="h-380 flex flex-col gap-8 rounded-6 b-1-muted p-12">
-      <div class="flex items-center justify-between text-secondary">
-        全部列({{ leftColumns.length }})
+  <div
+    class="grid grid-cols-2 gap-12"
+    :class="fillHeight ? 'min-h-0 flex-1' : 'h-380'"
+  >
+    <div class="min-h-0 flex flex-col gap-8 rounded-6 b-1-muted p-12">
+      <div class="min-h-22 flex items-center justify-between text-secondary">
+        <span>全部列({{ leftColumns.length }})</span>
+        <a-checkbox
+          :checked="isAllLeftSelected"
+          :indeterminate="isLeftIndeterminate"
+          :disabled="leftColumns.length === 0"
+          @change="toggleSelectAll"
+        >
+          <span class="text-xs text-secondary">全选</span>
+        </a-checkbox>
       </div>
       <a-input v-model:value="keyword" allow-clear placeholder="搜索列名">
         <template #prefix>
@@ -28,9 +39,18 @@
       </div>
     </div>
 
-    <div class="h-380 flex flex-col gap-8 rounded-6 b-1-muted p-12">
-      <div class="flex items-center justify-between text-secondary">
-        已选列({{ selectedColumns.length }})
+    <div class="min-h-0 flex flex-col gap-8 rounded-6 b-1-muted p-12">
+      <div class="min-h-22 flex items-center justify-between text-secondary">
+        <span>已选列({{ selectedColumns.length }})</span>
+        <a-button
+          type="link"
+          size="small"
+          class="h-auto px-0 text-xs"
+          :disabled="rightColumns.length === 0"
+          @click="clearSelected"
+        >
+          清空
+        </a-button>
       </div>
       <a-input v-model:value="rightKeyword" allow-clear placeholder="搜索列名">
         <template #prefix>
@@ -44,19 +64,21 @@
         <Draggable
           v-model="rightColumns"
           item-key="key"
-          class="flex flex-col"
+          class="flex flex-col gap-6"
           type="table-plus-column-picker"
           handle-selector=".table-plus-column-picker-drag-handle"
           @update="handleRightUpdate"
         >
           <template #item="{ element: column, isDragging, isDropTarget }">
             <div
-              class="flex items-center gap-6 rounded-4 px-8 py-6 hover:bg-hover"
-              :class="{
-                'z-10 bg-container shadow-[0_4px_16px_rgb(0_0_0/0.16)]':
-                  isDragging,
-                'bg-primary/6': isDropTarget,
-              }"
+              class="group flex items-center gap-6 rounded-6 b-1-muted bg-container px-8 py-6 transition-colors duration-150"
+              :class="
+                isDragging
+                  ? 'z-10 shadow-[0_4px_16px_rgb(0_0_0/0.16)]'
+                  : isDropTarget
+                    ? 'bg-primary/6'
+                    : 'hover:bg-hover/50'
+              "
             >
               <span
                 class="table-plus-column-picker-drag-handle shrink-0 cursor-grab text-placeholder active:cursor-grabbing"
@@ -68,7 +90,7 @@
               </span>
               <button
                 type="button"
-                class="size-24 flex shrink-0 cursor-pointer items-center justify-center rounded-4 border-0 bg-transparent p-0 text-placeholder outline-none hover:(bg-hover text-main) focus-visible:(ring-2 ring-primary/24)"
+                class="size-24 flex shrink-0 cursor-pointer items-center justify-center rounded-4 border-0 bg-transparent p-0 text-placeholder opacity-0 outline-none transition-[opacity,color,background-color] duration-150 group-hover:opacity-100 hover:(bg-error/10 text-error) focus-visible:(opacity-100 ring-2 ring-primary/24)"
                 aria-label="移除"
                 @click="removeColumn(column.key)"
               >
@@ -91,12 +113,21 @@ import { Icon } from '@/components/icon'
 import type { TablePlusColumnMeta } from '@/components/table-plus/src/types'
 import type { DragEndEvent } from '@dnd-kit/vue'
 
-const props = defineProps<{
-  /**
-   * 可选的列,左侧「全部列」的数据源
-   */
-  columns: TablePlusColumnMeta[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    /**
+     * @desc 可选的列,左侧「全部列」的数据源
+     */
+    columns: TablePlusColumnMeta[]
+
+    /**
+     * @desc 是否占满父容器剩余高度（关闭时固定 380px 高度）
+     * @default false
+     */
+    fillHeight?: boolean
+  }>(),
+  { fillHeight: false }
+)
 
 /**
  * 已选列的 key,顺序即右侧列表的展示顺序
@@ -118,6 +149,24 @@ const leftColumns = computed(() => {
       column.key.toLowerCase().includes(text)
   )
 })
+
+const leftSelectedCount = computed(
+  () =>
+    leftColumns.value.filter((column) => selectedSet.value.has(column.key))
+      .length
+)
+
+const isAllLeftSelected = computed(
+  () =>
+    leftColumns.value.length > 0 &&
+    leftSelectedCount.value === leftColumns.value.length
+)
+
+const isLeftIndeterminate = computed(
+  () =>
+    leftSelectedCount.value > 0 &&
+    leftSelectedCount.value < leftColumns.value.length
+)
 
 const selectedColumns = computed(() => {
   const map = new Map(props.columns.map((column) => [column.key, column]))
@@ -152,6 +201,33 @@ function toggleColumn(key: string) {
   selected.value = selectedSet.value.has(key)
     ? selected.value.filter((item) => item !== key)
     : [...selected.value, key]
+}
+
+function toggleSelectAll() {
+  if (leftColumns.value.length === 0) return
+
+  if (isAllLeftSelected.value) {
+    const removeSet = new Set(leftColumns.value.map((column) => column.key))
+    selected.value = selected.value.filter((key) => !removeSet.has(key))
+    return
+  }
+
+  const missing = leftColumns.value
+    .map((column) => column.key)
+    .filter((key) => !selectedSet.value.has(key))
+  selected.value = [...selected.value, ...missing]
+}
+
+function clearSelected() {
+  if (rightColumns.value.length === 0) return
+
+  if (!rightKeyword.value.trim()) {
+    selected.value = []
+    return
+  }
+
+  const removeSet = new Set(rightColumns.value.map((column) => column.key))
+  selected.value = selected.value.filter((key) => !removeSet.has(key))
 }
 
 function removeColumn(key: string) {

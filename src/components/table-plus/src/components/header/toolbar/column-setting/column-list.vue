@@ -17,7 +17,7 @@
       handle-selector=".table-plus-column-drag-handle"
       @update="handleUpdate"
     >
-      <template #item="{ element: item, index, isDragging, isDropTarget }">
+      <template #item="{ element: item, isDragging, isDropTarget }">
         <li
           class="flex items-center gap-4 p-6 hover:bg-primary/6"
           :class="{
@@ -37,24 +37,34 @@
           >
             {{ item.label }}
           </a-checkbox>
-          <button
-            type="button"
-            :disabled="index === 0"
-            aria-label="上移"
-            class="move-button"
-            @click="move(index, -1)"
+          <a-tooltip
+            :title="item.fixed === 'left' ? '取消左固定' : '固定到左侧'"
           >
-            <Icon name="i-lucide:chevron-up" :size="16" />
-          </button>
-          <button
-            type="button"
-            :disabled="index === draft.length - 1"
-            aria-label="下移"
-            class="move-button"
-            @click="move(index, 1)"
+            <button
+              type="button"
+              :aria-label="item.fixed === 'left' ? '取消左固定' : '固定到左侧'"
+              :aria-pressed="item.fixed === 'left'"
+              class="pin-button"
+              :class="{ 'is-active': item.fixed === 'left' }"
+              @click="emit('toggleFixed', item.key, 'left')"
+            >
+              <Icon name="i-lucide:arrow-left-to-line" :size="15" />
+            </button>
+          </a-tooltip>
+          <a-tooltip
+            :title="item.fixed === 'right' ? '取消右固定' : '固定到右侧'"
           >
-            <Icon name="i-lucide:chevron-down" :size="16" />
-          </button>
+            <button
+              type="button"
+              :aria-label="item.fixed === 'right' ? '取消右固定' : '固定到右侧'"
+              :aria-pressed="item.fixed === 'right'"
+              class="pin-button"
+              :class="{ 'is-active': item.fixed === 'right' }"
+              @click="emit('toggleFixed', item.key, 'right')"
+            >
+              <Icon name="i-lucide:arrow-right-to-line" :size="15" />
+            </button>
+          </a-tooltip>
         </li>
       </template>
     </Draggable>
@@ -67,7 +77,10 @@
 <script lang="ts" setup>
 import { Draggable } from '@/components/draggable'
 import { Icon } from '@/components/icon'
-import type { TablePlusColumnSettingItem } from '@/components/table-plus/src/types'
+import type {
+  TablePlusColumnFixed,
+  TablePlusColumnSettingItem,
+} from '@/components/table-plus/src/types'
 import type { DragEndEvent } from '@dnd-kit/vue'
 
 const props = defineProps<{
@@ -82,6 +95,11 @@ const emit = defineEmits<{
    * 切换指定列的显示状态
    */
   toggle: [key: string]
+
+  /**
+   * 切换指定列的固定位置
+   */
+  toggleFixed: [key: string, side: TablePlusColumnFixed]
 
   /**
    * 调整列顺序,携带合并后的完整列 key 顺序
@@ -137,21 +155,10 @@ function handleUpdate(
 ) {
   emitReorder(items.map((item) => item.key))
 }
-
-function move(index: number, delta: number) {
-  const target = index + delta
-  if (target < 0 || target >= draft.value.length) return
-
-  const next = [...draft.value]
-  const [item] = next.splice(index, 1)
-  next.splice(target, 0, item)
-  draft.value = next
-  emitReorder(next.map((entry) => entry.key))
-}
 </script>
 
 <style scoped lang="less">
-.move-button {
+.pin-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -168,19 +175,24 @@ function move(index: number, delta: number) {
     color 0.2s,
     background-color 0.2s;
 
-  &:hover:not(:disabled) {
+  &:hover {
     color: rgb(var(--w-text-main));
     background: rgb(var(--w-bg-hover));
+  }
+
+  &.is-active {
+    color: rgb(var(--w-color-primary));
+    background: rgb(var(--w-color-primary) / 12%);
+
+    &:hover {
+      color: rgb(var(--w-color-primary));
+      background: rgb(var(--w-color-primary) / 18%);
+    }
   }
 
   &:focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px rgb(var(--w-color-primary) / 24%);
-  }
-
-  &:disabled {
-    color: rgb(var(--w-text-disabled));
-    cursor: not-allowed;
   }
 }
 </style>

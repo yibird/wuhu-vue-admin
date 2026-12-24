@@ -94,7 +94,8 @@
 </template>
 
 <script setup lang="ts">
-import { Scrollbar, Icon } from '@/components'
+import { Icon } from '@/components'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import Search from './search.vue'
 import type { Conversation } from '../types'
 

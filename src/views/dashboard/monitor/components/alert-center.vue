@@ -13,10 +13,10 @@
       />
     </template>
     <a-skeleton :loading="props.loading" active :paragraph="{ rows: 6 }">
-      <TransitionGroup
-        name="list"
-        tag="div"
-        class="relative flex flex-col gap-10"
+      <MotionGroup
+        animation="slide-up"
+        :duration="200"
+        class="flex flex-col gap-10"
       >
         <div
           v-for="item in filteredItems"
@@ -61,12 +61,13 @@
           class="py-24"
           description="暂无告警"
         />
-      </TransitionGroup>
+      </MotionGroup>
     </a-skeleton>
   </Card>
 </template>
 
 <script lang="ts" setup>
+import { MotionGroup } from '@wuhu-vue-ui/motion-group'
 import Card from './card.vue'
 import type {
   AlertCenterEmits,

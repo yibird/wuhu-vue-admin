@@ -4,7 +4,12 @@
       v-if="loading"
       class="absolute inset-0 z-1 flex items-center justify-center bg-container"
     >
-      <Loading :type="loadingAnimation" />
+      <Loading
+        :animation="loadingAnimation"
+        :size="64"
+        gradient
+        class="size-full"
+      />
     </div>
 
     <div
@@ -38,7 +43,7 @@
 <script lang="ts" setup>
 import { appStore, permissionStore } from '@/store'
 import { isUrl, resolveTrustedIframeUrl } from '@/utils'
-import { Loading } from '@/components/loading'
+import { Loading } from '@wuhu-vue-ui/loading'
 
 const props = withDefaults(
   defineProps<{

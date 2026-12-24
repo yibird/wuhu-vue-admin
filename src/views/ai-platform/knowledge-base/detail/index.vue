@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="0">
+  <View :full="true">
     <div class="h-full min-h-0 flex overflow-hidden bg-page">
       <Sidebar
         v-model:active-key="activeKey"

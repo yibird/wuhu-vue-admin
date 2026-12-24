@@ -1,4 +1,4 @@
-import { debounce as createDebounced } from 'es-toolkit'
+import { debounce as createDebounced } from 'es-toolkit/function/debounce'
 import type { Directive } from 'vue'
 
 type EventCallback = (event: Event) => unknown

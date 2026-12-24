@@ -34,7 +34,7 @@
     </div>
 
     <div class="min-h-0 flex-1 w-full overflow-hidden">
-      <Scrollbar class="h-full" :options="{ overflow: { x: 'hidden' } }">
+      <Scrollbar class="h-full" :classes="{ wrap: 'overflow-x-hidden!' }">
         <div class="w-full min-w-0 box-border p-10 pt-8">
           <WidgetCatalog
             :groups="filteredGroups"
@@ -50,7 +50,8 @@
 
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { Icon, Scrollbar } from '@/components'
+import { Icon } from '@/components'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 
 import { componentRegistry, registryVersion } from '../../core'
 import type { RegisteredComponent } from '../../core'

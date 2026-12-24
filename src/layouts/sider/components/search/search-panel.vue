@@ -36,13 +36,13 @@
           </span>
         </div>
 
-        <TransitionGroup
+        <MotionGroup
           v-if="keyword && results.length"
-          name="list"
-          tag="div"
+          animation="slide-up"
+          :duration="200"
           role="listbox"
           aria-label="菜单搜索结果"
-          class="list-group flex flex-col gap-4"
+          class="flex flex-col gap-4"
         >
           <button
             v-for="(result, index) in results"
@@ -92,7 +92,7 @@
               "
             />
           </button>
-        </TransitionGroup>
+        </MotionGroup>
 
         <div
           v-else-if="keyword"
@@ -134,11 +134,11 @@
           </button>
         </div>
 
-        <TransitionGroup
+        <MotionGroup
           v-if="history.length"
-          name="list"
-          tag="div"
-          class="list-group flex flex-col gap-2"
+          animation="slide-up"
+          :duration="200"
+          class="flex flex-col gap-2"
         >
           <div
             v-for="record in history"
@@ -166,7 +166,7 @@
               <Icon name="i-lucide:x" :size="14" />
             </button>
           </div>
-        </TransitionGroup>
+        </MotionGroup>
         <div v-else class="px-8 py-10 text-xs text-muted">暂无搜索记录</div>
 
         <button
@@ -189,6 +189,7 @@
 </template>
 
 <script setup lang="ts">
+import { MotionGroup } from '@wuhu-vue-ui/motion-group'
 import type { SearchPanelEmits, SearchPanelProps } from '../types'
 
 const props = defineProps<SearchPanelProps>()

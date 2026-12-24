@@ -1,40 +1,45 @@
 <template>
   <DragDropProvider @drag-end="handleDragEnd">
-    <div class="layout-tabs-list__wrapper">
-      <TransitionGroup name="layout-tabs">
-        <DraggableItem
-          v-for="(item, index) in items"
-          :key="item.key"
-          :disabled="item.pin ? PINNED_DRAG_DISABLED : UNPINNED_DRAG_DISABLED"
-          :id="item.key"
+    <MotionGroup
+      animation="slide-left"
+      direction="horizontal"
+      :duration="200"
+      :spring="false"
+      class="layout-tabs-list__wrapper"
+    >
+      <DraggableItem
+        v-for="(item, index) in items"
+        :key="item.key"
+        :disabled="item.pin ? PINNED_DRAG_DISABLED : UNPINNED_DRAG_DISABLED"
+        :id="item.key"
+        :index="index"
+        accept="layout-tab"
+        class="tab-item-wrapper"
+        :data-tab-key="item.key"
+        type="layout-tab"
+      >
+        <TabItem
           :index="index"
-          accept="layout-tab"
-          class="tab-item-wrapper"
-          :data-tab-key="item.key"
-          type="layout-tab"
-        >
-          <TabItem
-            :index="index"
-            :active="item.key === activeKey"
-            :item="item"
-            :showIcon="showIcon"
-            @change="handleChange"
-            @close="handleClose"
-            @refresh="handleRefresh"
-            @close-current="handleCloseCurrent"
-            @close-left="handleCloseLeft"
-            @close-right="handleCloseRight"
-            @close-other="handleCloseOther"
-            @close-all="handleCloseAll"
-            @collect="handleCollect"
-            @toggle-pin="handleTogglePin"
-          />
-        </DraggableItem>
-      </TransitionGroup>
-    </div>
+          :active="item.key === activeKey"
+          :item="item"
+          :showIcon="showIcon"
+          @change="handleChange"
+          @close="handleClose"
+          @refresh="handleRefresh"
+          @close-current="handleCloseCurrent"
+          @close-left="handleCloseLeft"
+          @close-right="handleCloseRight"
+          @close-other="handleCloseOther"
+          @close-all="handleCloseAll"
+          @collect="handleCollect"
+          @toggle-pin="handleTogglePin"
+        />
+      </DraggableItem>
+    </MotionGroup>
   </DragDropProvider>
 </template>
 <script lang="ts" setup>
+import { MotionGroup } from '@wuhu-vue-ui/motion-group'
 import { DragDropProvider } from '@dnd-kit/vue'
 import { arrayMove } from '@dnd-kit/helpers'
 import { isSortable } from '@dnd-kit/vue/sortable'

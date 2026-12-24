@@ -3,7 +3,15 @@
     class="relative grid w-full min-h-full flex-1 overflow-hidden"
   >
     <div class="w-page-transition relative h-full overflow-x-hidden">
-      <ErrorBoundary :fallback="ContentError" stop-propagation>
+      <ErrorBoundary class="content-error-boundary">
+        <template #fallback="{ error, info, instance, reset }">
+          <ContentError
+            :error="error"
+            :info="info"
+            :instance="instance"
+            @reset="reset"
+          />
+        </template>
         <IframeView v-if="isIframe" :src="iframeSrc" />
         <RouterView v-else v-slot="{ Component, route }">
           <Transition
@@ -21,20 +29,16 @@
           </Transition>
         </RouterView>
       </ErrorBoundary>
-      <Transition name="fade">
-        <div v-if="showRouteLoading" class="absolute inset-0 z-20 flex">
-          <Loading :type="loadingAnimation" description="页面加载中..." />
-        </div>
-      </Transition>
+      <div v-if="!isOnline" class="absolute inset-0 z-10 bg-page">
+        <ContentError :error="null" offline />
+      </div>
     </div>
   </a-layout-content>
 </template>
 
 <script lang="ts" setup>
-import { ErrorBoundary } from '@/components/error-boundary'
-import { Loading } from '@/components/loading'
-import { pendingRouteViewPath } from '@/router/utils/route'
-import { useAppStore } from '@/store'
+import { useOnline } from '@vueuse/core'
+import { ErrorBoundary } from '@wuhu-vue-ui/error-boundary'
 import { useIframe, useKeepAlive, useTransition } from './hooks'
 import { ContentError, IframeView } from './components'
 
@@ -47,16 +51,16 @@ const emits = defineEmits<{
   pageEnter: []
 }>()
 
+const isOnline = useOnline()
 const { include, exclude, max, refreshing } = useKeepAlive()
 const { pageAnimation, pageAnimationMode } = useTransition()
 const { isIframe, iframeSrc } = useIframe()
-const { animation } = useAppStore()
-
-const loadingAnimation = computed(() => animation.value.loadingAnimation)
-const showRouteLoading = computed(
-  () =>
-    !isIframe.value &&
-    animation.value.enablePageLoading &&
-    pendingRouteViewPath.value !== null
-)
 </script>
+<style scoped>
+.content-error-boundary,
+.content-error-boundary :deep(.w-error-boundary__content),
+.content-error-boundary :deep(.w-error-boundary__fallback-container) {
+  height: 100%;
+  min-height: 100%;
+}
+</style>

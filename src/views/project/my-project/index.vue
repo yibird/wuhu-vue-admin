@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="0">
+  <View :full="true">
     <div class="h-full min-h-0 flex flex-col gap-10 p-10">
       <header
         class="flex flex-wrap items-center gap-12 rounded-4 bg-container px-16 py-12"

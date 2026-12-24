@@ -4,7 +4,12 @@ import type { TableColumnsType, TableProps } from 'antdv-next'
 import type {
   TablePlusColumnMeta,
   TablePlusColumnSettingItem,
+  TablePlusFilterCondition,
+  TablePlusFilterFieldMeta,
+  TablePlusFilterLogic,
+  TablePlusPaginationPlacement,
   TablePlusSize,
+  TablePlusToolbarItem,
 } from './types'
 
 type TablePlusRecord = Record<string, unknown>
@@ -31,29 +36,9 @@ export interface TablePlusContext {
   loading: ComputedRef<boolean>
 
   /**
-   * @desc 是否显示表格设置
+   * @desc 实际渲染的工具栏项列表（已按配置顺序与列过滤解析）
    */
-  showSetting: ComputedRef<boolean>
-
-  /**
-   * @desc 是否显示刷新
-   */
-  showRefresh: ComputedRef<boolean>
-
-  /**
-   * @desc 是否显示列设置
-   */
-  showColumnSetting: ComputedRef<boolean>
-
-  /**
-   * @desc 是否显示导出
-   */
-  showExport: ComputedRef<boolean>
-
-  /**
-   * @desc 是否显示全屏
-   */
-  showFullscreen: ComputedRef<boolean>
+  toolbarItems: ComputedRef<TablePlusToolbarItem[]>
 
   /**
    * @desc 列设置项
@@ -61,9 +46,39 @@ export interface TablePlusContext {
   columnItems: ComputedRef<TablePlusColumnSettingItem[]>
 
   /**
+   * @desc 初始默认列设置项（用于列设置重置）
+   */
+  defaultColumnItems: ComputedRef<TablePlusColumnSettingItem[]>
+
+  /**
    * @desc 导出用的列信息
    */
   columnMetas: ComputedRef<TablePlusColumnMeta[]>
+
+  /**
+   * @desc 可参与高级筛选的字段元信息
+   */
+  filterFields: ComputedRef<TablePlusFilterFieldMeta[]>
+
+  /**
+   * @desc 已应用的高级筛选条件列表
+   */
+  filterConditions: ComputedRef<TablePlusFilterCondition[]>
+
+  /**
+   * @desc 多条件组合逻辑
+   */
+  filterLogic: ComputedRef<TablePlusFilterLogic>
+
+  /**
+   * @desc 当前生效的筛选条件数量
+   */
+  activeFilterCount: ComputedRef<number>
+
+  /**
+   * @desc 钉选到表格顶部的快捷筛选条件
+   */
+  pinnedFilterConditions: ComputedRef<TablePlusFilterCondition[]>
 
   /**
    * @desc 表格尺寸
@@ -84,6 +99,16 @@ export interface TablePlusContext {
    * @desc 是否显示选择列
    */
   selectionCol: Ref<boolean>
+
+  /**
+   * @desc 是否开启分页
+   */
+  showPagination: Ref<boolean>
+
+  /**
+   * @desc 分页位置
+   */
+  paginationPlacement: Ref<TablePlusPaginationPlacement>
 
   /**
    * @desc 实际渲染的表格列
@@ -126,19 +151,50 @@ export interface TablePlusContext {
   getRowClassName: (record: TablePlusRecord, index: number) => string
 
   /**
-   * @desc 切换列显示
+   * @desc 批量应用列显隐与排序
    */
-  toggleColumn: (key: string) => void
-
-  /**
-   * @desc 调整列顺序
-   */
-  reorderColumns: (keys: string[]) => void
+  applyColumnSettings: (items: TablePlusColumnSettingItem[]) => void
 
   /**
    * @desc 应用列预设
    */
   applyColumnPreset: (keys: string[]) => void
+
+  /**
+   * @desc 应用高级筛选条件
+   */
+  applyFilters: (
+    conditions: TablePlusFilterCondition[],
+    logic: TablePlusFilterLogic
+  ) => void
+
+  /**
+   * @desc 清空高级筛选条件
+   */
+  resetFilters: () => void
+
+  /**
+   * @desc 更新某条已钉选条件的值并实时生效
+   */
+  updatePinnedFilterValue: (
+    id: string,
+    value: TablePlusFilterCondition['value']
+  ) => void
+
+  /**
+   * @desc 取消钉选指定条件
+   */
+  unpinFilterCondition: (id: string) => void
+
+  /**
+   * @desc 是否处于全屏状态
+   */
+  isFullscreen: ComputedRef<boolean>
+
+  /**
+   * @desc 切换全屏状态
+   */
+  toggleFullscreen: () => void
 
   /**
    * @desc 触发刷新

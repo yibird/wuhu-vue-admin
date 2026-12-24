@@ -33,7 +33,7 @@
     </div>
 
     <div class="min-h-0 flex-1 w-full overflow-hidden">
-      <Scrollbar class="h-full" :options="{ overflow: { x: 'hidden' } }">
+      <Scrollbar class="h-full" :classes="{ wrap: 'overflow-x-hidden!' }">
         <div class="w-full min-w-0 box-border p-8">
           <a-tree
             v-if="treeData.length"
@@ -142,7 +142,8 @@
 
 <script setup lang="ts">
 import { computed, reactive, shallowRef, watch } from 'vue'
-import { Icon, Scrollbar } from '@/components'
+import { Icon } from '@/components'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 
 import { componentRegistry, registryVersion, ROOT_ID } from '../../core'
 import { useDesignerContext } from '../../hooks'

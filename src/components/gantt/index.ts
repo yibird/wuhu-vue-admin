@@ -1,10 +1,18 @@
 export type {
-  GanttContextMenuEvent,
+  GanttContextMenuItem,
+  GanttContextMenuItems,
+  GanttContextMenuSelectEvent,
+  GanttDragEndEvent,
+  GanttDragMode,
+  GanttInstance,
   GanttProps,
+  GanttRow,
+  GanttScrollEvent,
   GanttTask,
-  GanttViewMode,
-  GanttViewModeDefinition,
-} from './src/types'
-export { createGanttTaskSignature, normalizeGanttTasks } from './src/utils'
+  GanttTaskDragEvent,
+  GanttTaskId,
+  GanttTaskUpdateEvent,
+  GanttView,
+} from '@wuhu-vue-ui/gantt'
 
-export const Gantt = defineAsyncComponent(() => import('./src/index.vue'))
+export const Gantt = defineAsyncComponent(() => import('./src/gantt'))

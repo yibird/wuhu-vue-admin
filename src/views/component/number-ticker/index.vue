@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="false" class="bg-page">
+  <View :full="true" class="bg-page">
     <div
       class="h-full min-h-full w-full p-16 md:p-20 overflow-x-hidden overflow-y-auto"
     >
@@ -15,7 +15,7 @@
               带区域格式和低动态偏好适配的数字动画。
             </p>
           </div>
-          <a-tag color="blue">src/components/number-ticker</a-tag>
+          <a-tag color="blue">@wuhu-vue-ui/number-ticker</a-tag>
         </header>
 
         <div class="grid gap-18">
@@ -56,7 +56,8 @@
 </template>
 
 <script setup lang="ts">
-import { Icon, NumberTicker } from '@/components'
+import { Icon } from '@/components'
+import { NumberTicker } from '@wuhu-vue-ui/number-ticker'
 
 const tickerValue = shallowRef(128560)
 

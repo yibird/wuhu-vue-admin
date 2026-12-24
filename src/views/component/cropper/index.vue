@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="false" class="bg-page">
+  <View :full="true" class="bg-page">
     <div
       class="h-full min-h-full w-full p-16 md:p-20 overflow-x-hidden overflow-y-auto"
     >
@@ -15,7 +15,7 @@
               图片选择、拖放、变换与裁剪结果输出。
             </p>
           </div>
-          <a-tag color="blue">src/components/cropper</a-tag>
+          <a-tag color="blue">@wuhu-vue-ui/cropper</a-tag>
         </header>
 
         <div class="grid gap-14">
@@ -42,7 +42,8 @@
               <Cropper
                 ref="cropperRef"
                 :src="loginBanner"
-                alt="裁剪组件示例图片"
+                :height="380"
+                :labels="{ image: '裁剪组件示例图片' }"
                 @ready="cropperReady = true"
               />
             </div>
@@ -77,10 +78,10 @@
 
 <script setup lang="ts">
 import { message } from 'antdv-next'
-import { Cropper, CropperPicker } from '@/components/cropper'
+import { Cropper, type CropperExpose } from '@wuhu-vue-ui/cropper'
+import { CropperPicker } from '@/components/cropper'
 import { Icon } from '@/components/icon'
 import loginBanner from '@/assets/svg/login-banner.svg'
-import type { CropperExpose } from '@/components/cropper'
 
 const cropperOpen = shallowRef(false)
 const croppedImage = shallowRef('')
@@ -93,7 +94,7 @@ function handleCrop(dataUrl: string) {
 }
 
 function rotatePreview() {
-  cropperRef.value?.rotate(Math.PI / 2)
+  cropperRef.value?.rotate(90)
 }
 
 function resetPreview() {

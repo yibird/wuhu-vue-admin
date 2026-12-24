@@ -42,6 +42,7 @@ export function useColumnPresets(options: UseColumnPresetsOptions) {
     return (parsed as TablePlusColumnPreset[]).map((preset) => ({
       ...preset,
       isDefault: Boolean(preset.isDefault),
+      isPublic: Boolean(preset.isPublic),
     }))
   }
 
@@ -92,7 +93,9 @@ export function useColumnPresets(options: UseColumnPresetsOptions) {
       : saved
 
     persist()
-    activeName.value = preset.name
+    if (originalName && activeName.value === originalName) {
+      activeName.value = preset.name
+    }
     return preset
   }
 
@@ -105,12 +108,27 @@ export function useColumnPresets(options: UseColumnPresetsOptions) {
     }
   }
 
+  function reorderPresets(names: string[]) {
+    const map = new Map(presets.value.map((preset) => [preset.name, preset]))
+    const next = names
+      .map((name) => map.get(name))
+      .filter((preset): preset is TablePlusColumnPreset => Boolean(preset))
+    for (const preset of presets.value) {
+      if (!next.some((item) => item.name === preset.name)) {
+        next.push(preset)
+      }
+    }
+    presets.value = next
+    persist()
+  }
+
   return {
     presets,
     activeName,
     activePreset,
     savePreset,
     removePreset,
+    reorderPresets,
     getPresetStorageKey,
     readPresets,
     writePresets,

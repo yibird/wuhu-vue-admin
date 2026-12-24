@@ -128,7 +128,9 @@
 
         <Scrollbar
           class="min-h-0 flex-1"
-          content-class="min-h-full grid grid-cols-[380px_minmax(0,1fr)] gap-12 max-lg:grid-cols-1 max-lg:grid-rows-[minmax(320px,42vh)_minmax(440px,1fr)]"
+          :classes="{
+            view: 'min-h-full grid grid-cols-[380px_minmax(0,1fr)] gap-12 max-lg:grid-cols-1 max-lg:grid-rows-[minmax(320px,42vh)_minmax(440px,1fr)]',
+          }"
         >
           <section
             class="h-full min-h-0 flex flex-col overflow-hidden rounded-8 b-1-secondary bg-container"
@@ -149,7 +151,7 @@
             <Scrollbar
               v-if="filteredDownloads.length"
               class="min-h-0 flex-1"
-              content-class="p-8"
+              :classes="{ view: 'p-8' }"
             >
               <button
                 v-for="item in filteredDownloads"
@@ -234,7 +236,7 @@
                 </div>
               </div>
 
-              <Scrollbar class="min-h-0 flex-1" content-class="p-16">
+              <Scrollbar class="min-h-0 flex-1" :classes="{ view: 'p-16' }">
                 <div class="rounded-8 bg-page p-12">
                   <div class="mb-8 flex items-center justify-between gap-8">
                     <span class="text-xs text-secondary">文件进度</span>
@@ -362,7 +364,8 @@
 
 <script setup lang="ts">
 import { useMediaQuery } from '@vueuse/core'
-import { Icon, Scrollbar } from '@/components'
+import { Icon } from '@/components'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import {
   categoryMeta,
   categoryOptions,

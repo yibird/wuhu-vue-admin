@@ -11,7 +11,7 @@
 </template>
 
 <script setup lang="ts">
-import { omit } from 'es-toolkit'
+import { omit } from 'es-toolkit/object/omit'
 import type { CardProps, CardSlots } from './types'
 
 const props = withDefaults(defineProps<CardProps>(), {

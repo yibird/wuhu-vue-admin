@@ -15,7 +15,7 @@
       >
         <SlidingHighlight
           :inset="4"
-          pill-class-name="rounded-4 bg-hover"
+          :classes="{ pill: 'rounded-4 bg-hover' }"
           class="p-20 flex flex-col"
         >
           <div
@@ -50,7 +50,8 @@
 </template>
 
 <script lang="ts" setup>
-import { SlidingHighlight, Card } from '@/components'
+import { SlidingHighlight } from '@wuhu-vue-ui/sliding-highlight'
+import { Card } from '@/components'
 import type { Dynamic } from './types'
 
 const { loading = false } = defineProps<{

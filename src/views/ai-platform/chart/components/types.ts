@@ -265,30 +265,30 @@ export interface MainProps {
 }
 
 export interface MainEmits {
-  (e: 'add-attachments', files: File[]): void
-  (e: 'ask', prompt: string): void
-  (e: 'clear-messages'): void
-  (e: 'clear-queue'): void
-  (e: 'continue-generation'): void
-  (e: 'copy-code', code: string): void
-  (e: 'copy-share'): void
-  (e: 'copy-message', message: AgentMessage): void
-  (e: 'delete-message', message: AgentMessage): void
-  (e: 'delete-queue-item', id: string): void
-  (e: 'edit-message', id: string, content: string): void
-  (e: 'edit-queue-item', id: string, prompt: string): void
-  (e: 'enqueue', prompt: string): void
-  (e: 'feedback-message', id: string, feedback: AgentMessageFeedback): void
-  (e: 'optimize-prompt', prompt: string): void
-  (e: 'regenerate', message: AgentMessage): void
-  (e: 'remove-attachment', id: string): void
-  (e: 'reorder-queue', items: AgentQueuedTask[]): void
-  (e: 'run-queue'): void
-  (e: 'run-queue-item', id: string): void
-  (e: 'select-model', id: string): void
-  (e: 'send', prompt: string): void
-  (e: 'share-message', message: AgentMessage): void
-  (e: 'stop'): void
-  (e: 'toggle-tool', key: string, enabled: boolean): void
-  (e: 'update-config', config: Partial<AgentGenerationConfig>): void
+  'add-attachments': [files: File[]]
+  ask: [prompt: string]
+  'clear-messages': []
+  'clear-queue': []
+  'continue-generation': []
+  'copy-code': [code: string]
+  'copy-share': []
+  'copy-message': [message: AgentMessage]
+  'delete-message': [message: AgentMessage]
+  'delete-queue-item': [id: string]
+  'edit-message': [id: string, content: string]
+  'edit-queue-item': [id: string, prompt: string]
+  enqueue: [prompt: string]
+  'feedback-message': [id: string, feedback: AgentMessageFeedback]
+  'optimize-prompt': [prompt: string]
+  regenerate: [message: AgentMessage]
+  'remove-attachment': [id: string]
+  'reorder-queue': [items: AgentQueuedTask[]]
+  'run-queue': []
+  'run-queue-item': [id: string]
+  'select-model': [id: string]
+  send: [prompt: string]
+  'share-message': [message: AgentMessage]
+  stop: []
+  'toggle-tool': [key: string, enabled: boolean]
+  'update-config': [config: Partial<AgentGenerationConfig>]
 }

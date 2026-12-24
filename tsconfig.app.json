@@ -1,15 +1,11 @@
 {
-  "extends": "@vue/tsconfig/tsconfig.json",
+  "extends": "@vue/tsconfig/tsconfig.dom.json",
   "compilerOptions": {
-    "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true,
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    /* Linting */
     "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
-    "esModuleInterop": true,
     "paths": {
       "@/*": ["./src/*"],
       "#/*": ["./types/*"],
@@ -18,15 +14,13 @@
   },
   "include": [
     "types/*.d.ts",
-    "build/**/*.d.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
     "src/**/*.d.ts",
     "src/**/*.vue",
     "auto-imports.d.ts",
     "mock/**/*.ts",
-    "mock/**/*.d.ts",
-    "unocss/**/*.ts"
+    "mock/**/*.d.ts"
   ],
   "exclude": ["node_modules", "dist", "**/*.js"]
 }

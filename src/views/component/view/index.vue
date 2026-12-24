@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="false" class="bg-page">
+  <View :full="true" class="bg-page">
     <div
       class="h-full min-h-full w-full p-16 md:p-20 overflow-x-hidden overflow-y-auto"
     >
@@ -15,7 +15,7 @@
               页面区域组件：统一处理布局、折叠状态和内容间距。
             </p>
           </div>
-          <a-tag color="blue">src/components/view</a-tag>
+          <a-tag color="blue">@wuhu-vue-ui/view</a-tag>
         </header>
 
         <div
@@ -29,7 +29,7 @@
         <div
           class="min-h-420 overflow-hidden rounded-6 b-1-secondary bg-secondary p-12"
         >
-          <View :full="false" :padding="12" :gap="gap" class="h-full min-h-396">
+          <View :full="false" :gap="gap" class="h-full min-h-396 bg-page p-12">
             <ViewHeader
               v-model:collapsed="headerCollapsed"
               collapsible
@@ -54,7 +54,6 @@
 
             <View
               :full="false"
-              :padding="false"
               :gap="gap"
               direction="horizontal"
               class="min-h-0 flex-1"

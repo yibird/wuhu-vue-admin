@@ -6,5 +6,5 @@
   </Scrollbar>
 </template>
 <script lang="ts" setup>
-import { Scrollbar } from '@/components/scrollbar'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 </script>

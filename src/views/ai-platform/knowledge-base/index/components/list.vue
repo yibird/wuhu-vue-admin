@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="0">
+  <View :full="true">
     <div class="h-full min-h-0 flex flex-col overflow-hidden bg-page">
       <Toolbar
         class="page-enter page-enter--1"

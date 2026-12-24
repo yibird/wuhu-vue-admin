@@ -1,5 +1,5 @@
 <template>
-  <View>
+  <View class="bg-page p-10">
     <div class="full min-w-0 flex bg-page">
       <!-- Desktop document list -->
       <aside

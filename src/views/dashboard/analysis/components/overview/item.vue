@@ -44,7 +44,8 @@
 </template>
 
 <script lang="ts" setup>
-import { Card, NumberTicker } from '@/components'
+import { Card } from '@/components'
+import { NumberTicker } from '@wuhu-vue-ui/number-ticker'
 import ItemExtra from './item-extra.vue'
 import type { CardItemProps, StatPeriod } from './types.ts'
 

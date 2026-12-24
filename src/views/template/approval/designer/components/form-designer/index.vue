@@ -612,10 +612,11 @@ import { FORM_DESIGNER_CANVAS_KEY } from './context'
 import {
   FORM_DND_PLUGINS,
   FORM_DND_SENSORS,
+  isCompactNodeDrag,
   isFormDndDragData,
   resolveDropTargetFromDnd,
 } from './dnd'
-import type { FormDragOverlayState } from './dnd'
+import type { FormDragOperationLike, FormDragOverlayState } from './dnd'
 import { getWidgetDefinition } from './registry'
 import type { PaletteItem } from './registry'
 import { findNodeLocation, toFormLabelAlign } from './schema'
@@ -952,14 +953,16 @@ const isDragOverlayInSubform = computed(() => {
 
 function syncDndDropTarget(
   target: DragOverEvent['operation']['target'],
-  pointer: { x: number; y: number } | null | undefined
+  pointer: { x: number; y: number } | null | undefined,
+  operation: FormDragOperationLike
 ) {
   setDropTarget(
     resolveDropTargetFromDnd(
       target,
       pointer,
       formSchema.value.fields,
-      canvasViewportRef.value
+      canvasViewportRef.value,
+      operation
     )
   )
 }
@@ -982,10 +985,7 @@ function handleDndStart(event: DragStartEvent) {
     }
   } else {
     startNodeDrag(data.node)
-    const isCompact =
-      data.node.type === 'section' ||
-      data.node.type === 'subform' ||
-      (rect?.height ?? 0) > 180
+    const isCompact = isCompactNodeDrag(data.node, rect?.height)
     dragOverlayState.value = {
       source: data,
       compact: isCompact,
@@ -995,17 +995,26 @@ function handleDndStart(event: DragStartEvent) {
     }
   }
 
-  syncDndDropTarget(event.operation.target, event.operation.position.current)
+  syncDndDropTarget(
+    event.operation.target,
+    event.operation.position.current,
+    event.operation
+  )
 }
 
 function handleDndOver(event: DragOverEvent) {
-  syncDndDropTarget(event.operation.target, event.operation.position.current)
+  syncDndDropTarget(
+    event.operation.target,
+    event.operation.position.current,
+    event.operation
+  )
 }
 
 function handleDndMove(event: DragMoveEvent) {
   syncDndDropTarget(
     event.operation.target,
-    event.to ?? event.operation.position.current
+    event.to ?? event.operation.position.current,
+    event.operation
   )
 }
 
@@ -1018,7 +1027,11 @@ function handleDndEnd(event: DragEndEvent) {
     return
   }
 
-  syncDndDropTarget(event.operation.target, event.operation.position.current)
+  syncDndDropTarget(
+    event.operation.target,
+    event.operation.position.current,
+    event.operation
+  )
   const invalidContainerId = invalidDropContainerId.value
   const applied = executeDrop()
   if (!applied && invalidContainerId) {

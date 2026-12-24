@@ -87,13 +87,11 @@
             />
           </button>
 
-          <TransitionGroup
+          <MotionGroup
             v-if="!group.label || !isGroupCollapsed(group.key)"
-            name="fade-scale"
-            tag="div"
-            class="conversation-list relative min-w-0 w-full flex flex-col gap-2 max-xl:(grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-6)"
-            leave-active-class="conversation-list-leave-active fade-scale-leave-active"
-            move-class="list-move"
+            animation="fade"
+            :duration="200"
+            class="min-w-0 w-full flex flex-col gap-2 max-xl:(grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-6)"
           >
             <div
               v-for="item in group.items"
@@ -232,7 +230,7 @@
                 </template>
               </article>
             </div>
-          </TransitionGroup>
+          </MotionGroup>
         </section>
       </div>
     </Transition>
@@ -240,6 +238,7 @@
 </template>
 
 <script setup lang="ts">
+import { MotionGroup } from '@wuhu-vue-ui/motion-group'
 import type { MenuProps } from 'antdv-next'
 import { renderIcon } from '@/utils'
 import type { ChatItem, ListEmits, ListProps } from '../types'
@@ -404,15 +403,3 @@ function handleAction(action: Exclude<ChatActionKey, 'rename'>, id: string) {
   )
 }
 </script>
-
-<style scoped>
-@media (width >= 1280px) {
-  .conversation-list-leave-active {
-    position: absolute;
-    right: 0;
-    left: 0;
-    z-index: 1;
-    pointer-events: none;
-  }
-}
-</style>

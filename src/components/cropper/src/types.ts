@@ -1,77 +1,4 @@
-import type CropperJs from 'cropperjs'
-import type { CropperOptions } from 'cropperjs'
-
-export interface CropperProps {
-  /**
-   * @desc 待裁剪的图片地址
-   */
-  src: string
-  /**
-   * @desc 图片的替代文本
-   * @default 'image'
-   */
-  alt?: string
-  /**
-   * @desc cropperjs 初始化配置
-   * @default {}
-   */
-  options?: CropperOptions
-}
-
-export interface CropperEmits {
-  /**
-   * @desc 裁剪器初始化完成时触发，携带 cropperjs 实例
-   */
-  ready: [cropper: CropperJs]
-}
-
-/**
- * 导出裁剪画布的尺寸选项
- */
-export interface CropperCanvasOptions {
-  /**
-   * 画布宽度
-   */
-  width?: number
-  /**
-   * 画布高度
-   */
-  height?: number
-}
-
-export interface CropperInstance {
-  /**
-   * @desc 旋转图片，角度单位为弧度
-   */
-  rotate: (angle: number) => void
-  /**
-   * @desc 缩放图片，可分别指定 x、y 方向比例
-   */
-  scale: (x: number, y?: number) => void
-  /**
-   * @desc 按比例缩放图片
-   */
-  zoom: (factor: number) => void
-  /**
-   * @desc 重置裁剪器的变换与位置
-   */
-  reset: () => void
-  /**
-   * @desc 获取裁剪后的画布
-   */
-  getCroppedCanvas: (
-    options?: CropperCanvasOptions
-  ) => Promise<HTMLCanvasElement | null>
-  /**
-   * @desc 获取 cropperjs 实例
-   */
-  getInstance: () => CropperJs | null
-}
-
-/**
- * 裁剪器组件暴露的实例方法
- */
-export type CropperExpose = CropperInstance
+export type { CropperOutputOptions } from '@wuhu-vue-ui/cropper'
 
 export interface CropperPickerProps {
   /**
@@ -94,14 +21,29 @@ export interface CropperPickerProps {
    */
   src?: string
   /**
-   * @desc cropperjs 初始化配置，会与内置默认模板合并
+   * @desc 裁剪框宽高比
+   * @default 1
    */
-  options?: CropperOptions
+  aspectRatio?: number
+  /**
+   * @desc 裁剪框初始覆盖比例（0~1）
+   * @default 0.8
+   */
+  initialCoverage?: number
   /**
    * @desc 导出裁剪画布的尺寸选项
    * @default { width: 256, height: 256 }
    */
-  canvasOptions?: CropperCanvasOptions
+  canvasOptions?: {
+    /**
+     * 画布宽度
+     */
+    width?: number
+    /**
+     * 画布高度
+     */
+    height?: number
+  }
   /**
    * @desc 允许选择的图片最大字节数
    * @default 10 * 1024 * 1024

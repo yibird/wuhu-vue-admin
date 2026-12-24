@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="0">
+  <View :full="true">
     <div class="h-full bg-page w-full overflow-x-hidden overflow-y-auto">
       <WorkflowMonitorHeader
         v-model:auto-refresh="autoRefresh"

@@ -26,11 +26,11 @@
     >
       <div class="page-enter page-enter--2 w-full h-600 max-w-400">
         <div class="mb-24">
-          <h1 class="text-2xl font-800 leading-10 text-main">
-            {{ $t('login.title') }}
+          <h1 class="m-0 text-2xl font-800 leading-10 text-main">
+            {{ t('login.title') }}
           </h1>
-          <p class="mt-8 text-base leading-6 text-placeholder">
-            {{ $t('login.description') }}
+          <p class="m-0 mt-8 text-base leading-6 text-placeholder">
+            {{ t('login.description') }}
           </p>
         </div>
         <a-tabs

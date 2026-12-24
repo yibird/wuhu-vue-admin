@@ -7,7 +7,11 @@
     @open-change="handleOpenChange"
   >
     <template #content>
-      <Panel v-model:overlay-open="overlayOpen" />
+      <Panel
+        v-model:overlay-open="overlayOpen"
+        :open="popoverOpen"
+        @close="popoverOpen = false"
+      />
     </template>
     <button type="button" class="table-plus-toolbar-button" aria-label="列设置">
       <Icon name="i-lucide:columns-3" :size="18" />

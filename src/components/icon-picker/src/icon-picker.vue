@@ -103,7 +103,10 @@
           @select="activeCategory = $event"
         />
 
-        <section ref="gridPanelRef" class="min-h-0 min-w-0 flex flex-col">
+        <ResizeContainer
+          class="min-h-0 min-w-0 flex flex-col"
+          @resize="handleGridPanelResize"
+        >
           <header class="h-40 shrink-0 flex items-center b-b-1-muted px-12">
             <div class="relative h-full min-w-0 flex-1">
               <Transition name="w-icon-picker-header">
@@ -148,14 +151,17 @@
               </div>
             </Transition>
           </div>
-        </section>
+        </ResizeContainer>
       </div>
     </div>
   </a-modal>
 </template>
 
 <script setup lang="ts">
-import { useResizeObserver } from '@vueuse/core'
+import {
+  ResizeContainer,
+  type ResizeContainerResizeEvent,
+} from '@wuhu-vue-ui/resize-container'
 import { Nav, List, Preview } from './components'
 import { useIconCategories, useIconOptions } from './hooks'
 import { ALL_ICON_CATEGORY } from './data'
@@ -189,7 +195,6 @@ const emits = defineEmits<IconOptionEmits>()
 const modelOpen = defineModel<boolean>('open', { default: false })
 const dialogId = `icon-picker-${useId()}`
 const triggerRef = useTemplateRef<HTMLButtonElement>('triggerRef')
-const gridPanelRef = useTemplateRef<HTMLElement>('gridPanelRef')
 const gridPanelWidth = shallowRef(0)
 
 const {
@@ -235,9 +240,9 @@ const resolvedGridColumns = computed(() => {
   )
 })
 
-useResizeObserver(gridPanelRef, ([entry]) => {
-  gridPanelWidth.value = entry.contentRect.width
-})
+function handleGridPanelResize(size: ResizeContainerResizeEvent) {
+  gridPanelWidth.value = size.width
+}
 
 const handleSelect = (option: IconSelectorOption) => {
   selectIcon(option)

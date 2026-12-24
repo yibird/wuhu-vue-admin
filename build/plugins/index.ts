@@ -3,9 +3,7 @@ import { fontsPlugin } from './fonts.ts'
 import { componentsPlugin } from './components.ts'
 import { vuePlugin } from './vue.ts'
 import { autoImportPlugin } from './auto-import.ts'
-import { pwaPlugin } from './pwa.ts'
 import { loadingPlugin } from './loading.ts'
-import { updateNoticePlugin } from './update-notice.ts'
 import type { PluginOption } from 'vite'
 
 interface CreatePluginOptions {
@@ -27,11 +25,23 @@ async function getProdPlugins({
   env,
 }: CreatePluginOptions): Promise<PluginOption[]> {
   if (command !== 'build') return []
-  const [{ compressionPlugin }, { imageOptimizerPlugin }] = await Promise.all([
+  const [
+    { pwaPlugin },
+    { updateNoticePlugin },
+    { compressionPlugin },
+    { imageOptimizerPlugin },
+  ] = await Promise.all([
+    import('./pwa.ts'),
+    import('./update-notice.ts'),
     import('./compression.ts'),
     import('./image-optimizer.ts'),
   ])
-  const plugins: PluginOption[] = [compressionPlugin(), imageOptimizerPlugin()]
+  const plugins: PluginOption[] = [
+    pwaPlugin(),
+    updateNoticePlugin(),
+    compressionPlugin(),
+    imageOptimizerPlugin(),
+  ]
 
   if (mode === 'analyze' || env.VITE_ANALYZE === 'true') {
     const { visualizerPlugin } = await import('./visualizer.ts')
@@ -49,9 +59,7 @@ export async function createPlugin(options: CreatePluginOptions) {
     autoImportPlugin({ isDev }),
     fontsPlugin(),
     unocssPlugin(),
-    pwaPlugin(),
     loadingPlugin(),
-    updateNoticePlugin(),
   ]
   const devPlugins = await getDevPlugins(options)
   const prodPlugins = await getProdPlugins(options)

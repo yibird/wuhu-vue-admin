@@ -1,5 +1,5 @@
 <template>
-  <View :full="true" :padding="false" class="bg-page">
+  <View :full="true" class="bg-page">
     <div
       class="h-full min-h-full w-full p-16 md:p-20 overflow-x-hidden overflow-y-auto"
     >
@@ -15,7 +15,10 @@
               面向延迟挂载和响应式尺寸计算的轻量容器组件。
             </p>
           </div>
-          <a-tag color="blue">src/components/container</a-tag>
+          <div class="flex flex-wrap gap-6">
+            <a-tag color="blue">@wuhu-vue-ui/lazy-container</a-tag>
+            <a-tag color="blue">@wuhu-vue-ui/resize-container</a-tag>
+          </div>
         </header>
 
         <div class="grid gap-28">
@@ -55,11 +58,13 @@
 
               <LazyContainer
                 :key="lazyVersion"
-                :min-height="180"
+                once
+                :root="lazyViewportRef"
                 root-margin="0px"
                 :threshold="0.15"
                 class="px-12 pb-12"
-                @load="onLazyLoad"
+                :style="{ '--w-lazy-container-placeholder-height': '180px' }"
+                @enter="onLazyEnter"
               >
                 <template #placeholder>
                   <div
@@ -183,8 +188,13 @@
 
 <script setup lang="ts">
 import { usePreferredReducedMotion, useScroll, useToggle } from '@vueuse/core'
-import { Icon, LazyContainer, ResizeContainer } from '@/components'
-import type { ContainerSize } from '@/components/container'
+import { LazyContainer } from '@wuhu-vue-ui/lazy-container'
+import {
+  ResizeContainer,
+  type ResizeContainerResizeEvent,
+  type ResizeContainerSize,
+} from '@wuhu-vue-ui/resize-container'
+import { Icon } from '@/components'
 
 const lazyViewportRef = useTemplateRef<HTMLElement>('lazyViewportRef')
 const preferredMotion = usePreferredReducedMotion()
@@ -198,7 +208,10 @@ const { y: lazyScrollTop } = useScroll(lazyViewportRef, {
 const lazyVersion = shallowRef(0)
 const lazyLoaded = shallowRef(false)
 const panelWidth = shallowRef(520)
-const measuredSize = shallowRef<ContainerSize>({ width: 0, height: 0 })
+const measuredSize = shallowRef<Pick<ResizeContainerSize, 'width' | 'height'>>({
+  width: 0,
+  height: 0,
+})
 const [expanded, toggleExpanded] = useToggle(false)
 
 const resetLazyDemo = () => {
@@ -207,11 +220,11 @@ const resetLazyDemo = () => {
   lazyVersion.value += 1
 }
 
-const onLazyLoad = () => {
+const onLazyEnter = () => {
   lazyLoaded.value = true
 }
 
-const onResize = (size: ContainerSize) => {
-  measuredSize.value = size
+const onResize = (size: ResizeContainerResizeEvent) => {
+  measuredSize.value = { width: size.width, height: size.height }
 }
 </script>

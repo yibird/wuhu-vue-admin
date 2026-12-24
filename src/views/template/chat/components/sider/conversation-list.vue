@@ -192,7 +192,8 @@
 
 <script setup lang="ts">
 import { LayoutGroup, Motion } from 'motion-v'
-import { Scrollbar, Icon } from '@/components'
+import { Icon } from '@/components'
+import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import Search from './search.vue'
 import Tabs from './tabs.vue'
 import type { MenuProps } from 'antdv-next'

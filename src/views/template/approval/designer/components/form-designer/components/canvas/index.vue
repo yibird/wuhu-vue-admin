@@ -185,6 +185,7 @@
           :sibling-count="node.children?.length ?? 0"
           :form-config="childFormConfig"
           :viewport="viewport"
+          :parent-id="node.id"
           :depth="depth + 1"
           :ancestor-dragging="isDraggingSelf || ancestorDragging"
           :in-subform="node.type === 'subform'"
@@ -342,11 +343,17 @@ const props = withDefaults(
     siblingCount: number
     formConfig: FormLayoutConfig
     viewport: DesignerViewport
+    /**
+     * @desc 所属父容器 ID（null 表示根画布顶层节点）
+     * @default null
+     */
+    parentId?: string | null
     inSubform?: boolean
     depth?: number
     ancestorDragging?: boolean
   }>(),
   {
+    parentId: null,
     inSubform: false,
     depth: 0,
     ancestorDragging: false,
@@ -519,6 +526,8 @@ useDraggable<FormDndDragData>({
   data: computed(() => ({
     kind: 'node',
     node: props.node,
+    parentId: props.parentId,
+    horizontal: isHorizontalDrop.value,
   })),
 })
 
@@ -531,6 +540,7 @@ useDroppable<FormDndDropData>({
   data: computed(() => ({
     kind: 'node',
     nodeId: props.node.id,
+    parentId: props.parentId,
     horizontal: isHorizontalDrop.value,
   })),
 })

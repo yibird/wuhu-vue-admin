@@ -2,20 +2,6 @@ import dayjs from 'dayjs'
 import { taskDateTimeFormat } from '../../constants'
 import type { Task, TaskStatusValue } from '../types'
 
-export interface TaskGanttMenuPosition {
-  readonly x: number
-  readonly y: number
-}
-
-export function getGanttTaskId(task: Task) {
-  return `task-${task.id}`
-}
-
-export function getTaskIdFromGanttId(id: string) {
-  const rawId = Number(id.replace(/^task-/, ''))
-  return Number.isFinite(rawId) ? rawId : null
-}
-
 export function getTaskDateRange(task: Task) {
   const dueDate = dayjs(task.dueDate)
   const fallbackEnd = dayjs().add(7, 'day')
@@ -56,14 +42,14 @@ export function normalizeProgress(progress: number) {
   return Math.min(100, Math.max(0, Math.round(progress)))
 }
 
-export function statusClassName(status: TaskStatusValue) {
-  const classMap: Record<TaskStatusValue, string> = {
-    1: 'doing',
-    2: 'done',
-    3: 'paused',
-    4: 'overdue',
+export function statusTaskColor(status: TaskStatusValue) {
+  const colorMap: Record<TaskStatusValue, string> = {
+    1: '#1677ff',
+    2: '#52c41a',
+    3: '#faad14',
+    4: '#ff4d4f',
   }
-  return classMap[status]
+  return colorMap[status]
 }
 
 export function statusBarClass(status: TaskStatusValue) {
@@ -74,24 +60,6 @@ export function statusBarClass(status: TaskStatusValue) {
     4: 'bg-error',
   }
   return classMap[status]
-}
-
-export function getContextMenuPosition(
-  x: number,
-  y: number
-): TaskGanttMenuPosition {
-  if (typeof window === 'undefined') return { x, y }
-
-  const padding = 8
-  const menuWidth = 188
-  const menuHeight = 220
-  const maxX = Math.max(padding, window.innerWidth - menuWidth - padding)
-  const maxY = Math.max(padding, window.innerHeight - menuHeight - padding)
-
-  return {
-    x: Math.min(Math.max(padding, x), maxX),
-    y: Math.min(Math.max(padding, y), maxY),
-  }
 }
 
 export function createTaskId(items: Task[]) {

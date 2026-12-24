@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, shallowRef } from 'vue'
-import { debounce } from 'es-toolkit'
+import { debounce } from 'es-toolkit/function/debounce'
 import dayjs from 'dayjs'
 import { createNotebookStorage } from '../storage'
 
