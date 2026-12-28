@@ -33,7 +33,7 @@
             <ViewHeader
               v-model:collapsed="headerCollapsed"
               collapsible
-              class="rounded-6 b-1-muted bg-container p-12 shadow-b-sm"
+              :classes="HEADER_CLASSES"
             >
               <div class="flex min-h-48 items-center gap-10">
                 <div
@@ -62,12 +62,14 @@
                 v-model:collapsed="siderCollapsed"
                 collapsible
                 width="min(240px, 100%)"
+                :collapsed-width="52"
                 class="min-h-180 rounded-6 b-1-muted bg-container"
               >
                 <template #default="{ collapsed }">
                   <nav class="h-full p-8" aria-label="示例侧栏">
                     <div
-                      class="mb-8 flex h-36 items-center gap-8 rounded-4 bg-primary/10 px-8 text-primary"
+                      class="mb-8 flex h-36 items-center gap-8 rounded-4 bg-primary/10 px-9 text-primary"
+                      :class="collapsed ? 'w-34' : 'w-full'"
                     >
                       <Icon name="i-lucide:layers-3" :size="16" />
                       <span v-if="!collapsed" class="truncate text-sm font-600"
@@ -77,7 +79,8 @@
                     <div
                       v-for="item in ['概览', '数据分析', '系统设置']"
                       :key="item"
-                      class="mb-4 flex h-36 items-center gap-8 rounded-4 px-8 text-sm text-secondary transition-colors hover:(bg-hover text-main)"
+                      class="mb-4 flex h-36 items-center gap-8 rounded-4 px-9 text-sm text-secondary transition-colors hover:(bg-hover text-main)"
+                      :class="collapsed ? 'w-34' : 'w-full'"
                     >
                       <Icon name="i-lucide:dot" :size="16" />
                       <span v-if="!collapsed" class="truncate">{{ item }}</span>
@@ -87,7 +90,8 @@
               </ViewSider>
 
               <ViewContent
-                class="min-h-180 rounded-6 b-1-muted bg-container p-16"
+                class="min-h-180 rounded-6 b-1-muted bg-container p-16 transition-[padding] duration-200"
+                :class="headerCollapsed ? 'pt-36!' : ''"
               >
                 <div class="h-full min-h-148">
                   <div class="flex items-center justify-between gap-8">
@@ -128,6 +132,10 @@
 </template>
 
 <script setup lang="ts">
+const HEADER_CLASSES = {
+  content: 'rounded-6 b-1-muted bg-container p-12',
+}
+
 const headerCollapsed = shallowRef(false)
 const siderCollapsed = shallowRef(false)
 const gap = shallowRef(8)

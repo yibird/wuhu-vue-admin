@@ -19,7 +19,7 @@
         </header>
 
         <div class="grid gap-16 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <a-card title="字段编排" size="small">
+          <a-card title="字段编排">
             <FormBuilder
               ref="formInstance"
               :items="formItems"
@@ -44,7 +44,7 @@
         <div
           class="mt-10 grid gap-16 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
         >
-          <a-card title="搜索表单" size="small">
+          <a-card title="搜索表单">
             <FormBuilder
               ref="formInstance"
               :grid="{ gutter: [0, 10] }"

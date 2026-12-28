@@ -66,27 +66,29 @@
               </code>
             </div>
 
-            <SlidingHighlight
-              :inset="8"
-              :classes="{ pill: 'rounded-6 bg-primary/10' }"
-              class="flex flex-col gap-2 rounded-8 b-1-muted bg-container p-8"
-            >
-              <button
-                v-for="item in navItems"
-                :key="item.label"
-                type="button"
-                class="h-42 flex cursor-pointer items-center gap-10 rounded-6 border-none bg-transparent px-12 text-sm text-secondary transition-colors hover:text-main"
+            <div class="rounded-8 b-1-muted bg-container p-12">
+              <SlidingHighlight
+                :inset="4"
+                :classes="{ pill: 'rounded-6 bg-primary/10' }"
+                class="flex flex-col gap-2"
               >
-                <Icon :name="item.icon" :size="17" />
-                <span class="flex-1 text-left">{{ item.label }}</span>
-                <span
-                  v-if="item.badge"
-                  class="h-18 inline-flex items-center justify-center rounded-full bg-primary/10 px-6 text-xs text-primary"
+                <button
+                  v-for="item in navItems"
+                  :key="item.label"
+                  type="button"
+                  class="h-42 flex cursor-pointer items-center gap-10 rounded-6 border-none bg-transparent px-12 text-sm text-secondary transition-colors hover:text-main"
                 >
-                  {{ item.badge }}
-                </span>
-              </button>
-            </SlidingHighlight>
+                  <Icon :name="item.icon" :size="17" />
+                  <span class="flex-1 text-left">{{ item.label }}</span>
+                  <span
+                    v-if="item.badge"
+                    class="h-18 inline-flex items-center justify-center rounded-full bg-primary/10 px-6 text-xs text-primary"
+                  >
+                    {{ item.badge }}
+                  </span>
+                </button>
+              </SlidingHighlight>
+            </div>
           </article>
 
           <article class="min-w-0">
@@ -106,22 +108,24 @@
               </code>
             </div>
 
-            <SlidingHighlight
-              as="ul"
-              :inset="8"
-              :classes="{ pill: 'rounded-6 bg-primary/10' }"
-              class="m-0 flex list-none flex-col gap-2 rounded-8 b-1-muted bg-container p-8"
-            >
-              <li v-for="item in navItems.slice(0, 5)" :key="item.label">
-                <button
-                  type="button"
-                  class="h-42 w-full flex cursor-pointer items-center gap-10 rounded-6 border-none bg-transparent px-12 text-sm text-secondary transition-colors hover:text-main"
-                >
-                  <Icon :name="item.icon" :size="17" />
-                  <span class="flex-1 text-left">{{ item.label }}</span>
-                </button>
-              </li>
-            </SlidingHighlight>
+            <div class="rounded-8 b-1-muted bg-container p-12">
+              <SlidingHighlight
+                as="ul"
+                :inset="4"
+                :classes="{ pill: 'rounded-6 bg-primary/10' }"
+                class="flex flex-col gap-2"
+              >
+                <li v-for="item in navItems.slice(0, 5)" :key="item.label">
+                  <button
+                    type="button"
+                    class="h-42 w-full flex cursor-pointer items-center gap-10 rounded-6 border-none bg-transparent px-12 text-sm text-secondary transition-colors hover:text-main"
+                  >
+                    <Icon :name="item.icon" :size="17" />
+                    <span class="flex-1 text-left">{{ item.label }}</span>
+                  </button>
+                </li>
+              </SlidingHighlight>
+            </div>
 
             <p
               class="mb-0 mt-12 rounded-6 b-1-muted bg-secondary p-14 text-sm leading-22 text-secondary"
