@@ -63,7 +63,10 @@
     :after-close="handleAfterClose"
     v-model:open="modelOpen"
   >
-    <div class="w-icon-picker-panel min-w-0 p-12 sm:p-20">
+    <div
+      class="w-icon-picker-panel min-w-0 p-12 sm:p-20"
+      :class="{ 'w-icon-picker-panel--no-sidebar': !showCategories }"
+    >
       <div class="mb-14 flex min-w-0 items-center gap-10">
         <a-input
           class="min-w-0 flex-1"
@@ -86,90 +89,29 @@
         </a-button>
       </div>
 
-      <div
-        class="grid min-w-0 overflow-hidden rounded-6 b-1-muted bg-container"
-        :class="
-          showCategories
-            ? 'grid-cols-[120px_minmax(0,1fr)] sm:grid-cols-[152px_minmax(0,1fr)]'
-            : 'grid-cols-1'
-        "
-        :style="{ height: `${gridMaxHeight}px` }"
-      >
-        <Nav
-          v-if="showCategories"
-          :active-key="activeCategory"
-          :items="categoryItems"
-          :total="categoryItems[0]?.count ?? 0"
-          @select="activeCategory = $event"
-        />
-
-        <ResizeContainer
-          class="min-h-0 min-w-0 flex flex-col"
-          @resize="handleGridPanelResize"
-        >
-          <header class="h-40 shrink-0 flex items-center b-b-1-muted px-12">
-            <div class="relative h-full min-w-0 flex-1">
-              <Transition name="w-icon-picker-header">
-                <div
-                  :key="activeCategoryItem?.key || ALL_ICON_CATEGORY"
-                  class="absolute inset-0 flex items-center justify-between gap-8"
-                >
-                  <div class="min-w-0 flex items-center gap-7">
-                    <Icon
-                      :name="activeCategoryItem?.icon || 'i-lucide:grid-3x3'"
-                      :size="15"
-                      class="shrink-0 text-primary"
-                    />
-                    <span class="truncate text-sm text-main font-500">
-                      {{ activeCategoryItem?.label || '全部图标' }}
-                    </span>
-                  </div>
-                  <span class="shrink-0 text-xs text-muted">
-                    {{ visibleOptions.length }} 个
-                  </span>
-                </div>
-              </Transition>
-            </div>
-          </header>
-
-          <div class="relative min-h-0 flex-1 overflow-hidden">
-            <Transition name="w-icon-picker-grid">
-              <div :key="activeCategory" class="absolute inset-0 min-h-0">
-                <List
-                  fill-height
-                  motion
-                  show-name-tooltip
-                  :columns="resolvedGridColumns"
-                  :empty-text="emptyText"
-                  :icon-size="iconSize"
-                  :items="visibleOptions"
-                  :max-height="gridViewportHeight"
-                  :overscan="virtualOverscan"
-                  :selected-value="value"
-                  @select="handleSelect"
-                />
-              </div>
-            </Transition>
-          </div>
-        </ResizeContainer>
-      </div>
+      <WuhuIconPicker
+        :columns="gridColumns"
+        :disabled="disabled"
+        :empty-text="emptyText"
+        :height="gridMaxHeight"
+        :items="groups"
+        :overscan="virtualOverscan"
+        :show-search="false"
+        :value="value ?? null"
+        @select="handleSelect"
+      />
     </div>
   </a-modal>
 </template>
 
 <script setup lang="ts">
 import {
-  ResizeContainer,
-  type ResizeContainerResizeEvent,
-} from '@wuhu-vue-ui/resize-container'
-import { Nav, List, Preview } from './components'
-import { useIconCategories, useIconOptions } from './hooks'
-import { ALL_ICON_CATEGORY } from './data'
-import type {
-  IconOptionEmits,
-  IconPickerProps,
-  IconSelectorOption,
-} from './types'
+  IconPicker as WuhuIconPicker,
+  type IconPickerItem,
+} from '@wuhu-vue-ui/icon-picker'
+import { Preview } from './components'
+import { useIconOptions, useIconPickerGroups } from './hooks'
+import type { IconOptionEmits, IconPickerProps } from './types'
 
 type IconPickerBaseProps = Omit<IconPickerProps, 'open'>
 
@@ -195,7 +137,6 @@ const emits = defineEmits<IconOptionEmits>()
 const modelOpen = defineModel<boolean>('open', { default: false })
 const dialogId = `icon-picker-${useId()}`
 const triggerRef = useTemplateRef<HTMLButtonElement>('triggerRef')
-const gridPanelWidth = shallowRef(0)
 
 const {
   filteredOptions,
@@ -206,8 +147,11 @@ const {
   resetSearch,
   selectIcon,
 } = useIconOptions(props, emits)
-const { activeCategory, activeCategoryItem, categoryItems, visibleOptions } =
-  useIconCategories(filteredOptions, () => props.showCategories)
+
+const { groups, optionMap } = useIconPickerGroups(
+  filteredOptions,
+  () => props.iconSize + 2
+)
 
 const updateOpen = (open: boolean) => {
   if (props.disabled && open) return
@@ -221,30 +165,18 @@ const modalWidth = computed(() => {
 
   return props.width
 })
+
 const accessibleTriggerLabel = computed(
   () =>
     props.triggerLabel ||
     `${props.title}: ${selectedOption.value?.label ?? props.placeholder}`
 )
+
 const gridMaxHeight = computed(() => Math.max(160, props.popupMaxHeight))
-const gridViewportHeight = computed(() =>
-  Math.max(120, gridMaxHeight.value - 40)
-)
-const resolvedGridColumns = computed(() => {
-  const configuredColumns = Math.max(2, props.gridColumns)
-  if (!gridPanelWidth.value) return configuredColumns
 
-  return Math.min(
-    configuredColumns,
-    Math.max(2, Math.floor((gridPanelWidth.value - 12) / 72))
-  )
-})
-
-function handleGridPanelResize(size: ResizeContainerResizeEvent) {
-  gridPanelWidth.value = size.width
-}
-
-const handleSelect = (option: IconSelectorOption) => {
+const handleSelect = (item: IconPickerItem) => {
+  const option = optionMap.value.get(item.key)
+  if (!option) return
   selectIcon(option)
   updateOpen(false)
 }
@@ -277,44 +209,10 @@ const handleAfterClose = () => {
 
 .w-icon-picker-trigger__button:focus-visible {
   border-color: rgb(var(--w-color-primary));
-  box-shadow: 0 0 0 2px rgb(var(--w-color-primary) / 12%);
+  box-shadow: var(--w-shadow-focus);
 }
 
-.w-icon-picker-header-enter-active,
-.w-icon-picker-header-leave-active,
-.w-icon-picker-grid-enter-active,
-.w-icon-picker-grid-leave-active {
-  transition:
-    opacity 100ms var(--w-motion-ease),
-    transform 200ms var(--w-motion-ease-enter);
-}
-
-.w-icon-picker-header-enter-from {
-  opacity: 0;
-  transform: translate3d(0, 4px, 0);
-}
-
-.w-icon-picker-header-leave-to {
-  opacity: 0;
-  transform: translate3d(0, -3px, 0);
-}
-
-.w-icon-picker-grid-enter-from {
-  opacity: 0;
-  transform: translate3d(8px, 0, 0);
-}
-
-.w-icon-picker-grid-leave-to {
-  opacity: 0;
-  transform: translate3d(-6px, 0, 0);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .w-icon-picker-header-enter-active,
-  .w-icon-picker-header-leave-active,
-  .w-icon-picker-grid-enter-active,
-  .w-icon-picker-grid-leave-active {
-    transition: none;
-  }
+.w-icon-picker-panel--no-sidebar :deep(.w-icon-picker__sidebar) {
+  display: none;
 }
 </style>

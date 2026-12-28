@@ -10,6 +10,7 @@ import '@wuhu-vue-ui/time/style.css'
 import '@wuhu-vue-ui/loading/style.css'
 import '@wuhu-vue-ui/lazy-container/style.css'
 import '@wuhu-vue-ui/resize-container/style.css'
+import '@wuhu-vue-ui/icon-picker/style.css'
 
 import './token.css'
 import './app.css'

@@ -7,6 +7,11 @@ import type {
   IconSelectorProps,
 } from '../types'
 
+interface IndexedIconOption {
+  option: IconSelectorOption
+  searchText: string
+}
+
 export interface UseIconOptionsReturn {
   filteredOptions: ComputedRef<IconSelectorOption[]>
   normalizedOptions: ComputedRef<IconSelectorOption[]>
@@ -31,8 +36,8 @@ function normalizeIconOption(
   return option
 }
 
-function matchesKeyword(option: IconSelectorOption, keyword: string) {
-  const text = [
+function buildSearchText(option: IconSelectorOption) {
+  return [
     option.value,
     option.label,
     option.category,
@@ -41,8 +46,6 @@ function matchesKeyword(option: IconSelectorOption, keyword: string) {
     .filter(Boolean)
     .join(' ')
     .toLowerCase()
-
-  return text.includes(keyword)
 }
 
 export function useIconOptions(
@@ -51,10 +54,18 @@ export function useIconOptions(
 ): UseIconOptionsReturn {
   const searchValue = shallowRef('')
 
+  const indexedOptions = computed<IndexedIconOption[]>(() =>
+    (props.icons?.length ? props.icons : defaultIconOptions).map((input) => {
+      const option = normalizeIconOption(input)
+      return {
+        option,
+        searchText: buildSearchText(option),
+      }
+    })
+  )
+
   const normalizedOptions = computed(() =>
-    (props.icons?.length ? props.icons : defaultIconOptions).map(
-      normalizeIconOption
-    )
+    indexedOptions.value.map((entry) => entry.option)
   )
 
   const selectedOption = computed(() => {
@@ -69,9 +80,9 @@ export function useIconOptions(
     const keyword = searchValue.value.trim().toLowerCase()
     const limit = props.maxVisible ?? 0
     const options = keyword
-      ? normalizedOptions.value.filter((option) =>
-          matchesKeyword(option, keyword)
-        )
+      ? indexedOptions.value
+          .filter((entry) => entry.searchText.includes(keyword))
+          .map((entry) => entry.option)
       : normalizedOptions.value
 
     return limit > 0 ? options.slice(0, limit) : options

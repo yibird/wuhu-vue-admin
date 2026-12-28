@@ -37,56 +37,37 @@
 
     <template #popupRender>
       <div
-        class="w-icon-selector-panel grid min-w-0 overflow-hidden bg-container"
-        :class="
-          showCategories
-            ? 'grid-cols-[120px_minmax(0,1fr)] sm:grid-cols-[152px_minmax(0,1fr)]'
-            : 'grid-cols-1'
-        "
-        :style="{ height: `${popupMaxHeight}px` }"
+        class="w-icon-selector-panel min-w-0 overflow-hidden bg-container"
+        :class="{ 'w-icon-selector-panel--no-sidebar': !showCategories }"
         @mousedown.prevent
       >
-        <Nav
-          v-if="showCategories"
-          :active-key="activeCategory"
-          :items="categoryItems"
-          :total="categoryItems[0]?.count ?? 0"
-          @select="activeCategory = $event"
+        <WuhuIconPicker
+          :columns="gridColumns"
+          :disabled="disabled"
+          :empty-text="emptyText"
+          :height="popupMaxHeight"
+          :items="groups"
+          :library-label="title"
+          :overscan="virtualOverscan"
+          :show-search="false"
+          :value="value ?? null"
+          @select="handleSelect"
         />
-
-        <section class="min-h-0 min-w-0 flex flex-col">
-          <div
-            class="h-36 shrink-0 flex items-center justify-between gap-8 b-b-1-muted px-10 text-xs text-muted"
-          >
-            <span class="truncate">{{ title }}</span>
-            <span class="shrink-0">{{ visibleOptions.length }} 个</span>
-          </div>
-          <List
-            :columns="gridColumns"
-            :empty-text="emptyText"
-            :icon-size="iconSize"
-            :items="visibleOptions"
-            :max-height="gridMaxHeight"
-            :overscan="virtualOverscan"
-            :selected-value="value"
-            @select="handleSelect"
-          />
-        </section>
       </div>
     </template>
   </a-select>
 </template>
 
 <script setup lang="ts">
-import { Nav, List, Preview } from './components'
-import { useIconCategories, useIconOptions } from './hooks'
+import {
+  IconPicker as WuhuIconPicker,
+  type IconPickerItem,
+} from '@wuhu-vue-ui/icon-picker'
+import { Preview } from './components'
+import { useIconOptions, useIconPickerGroups } from './hooks'
 import type { CSSProperties } from 'vue'
 import type { SelectProps } from 'antdv-next'
-import type {
-  IconOptionEmits,
-  IconSelectorOption,
-  IconSelectorProps,
-} from './types'
+import type { IconOptionEmits, IconSelectorProps } from './types'
 
 type IconSelectorBaseProps = Omit<IconSelectorProps, 'open'>
 
@@ -122,9 +103,10 @@ const {
   resetSearch,
   selectIcon,
 } = useIconOptions(props, emits)
-const { activeCategory, categoryItems, visibleOptions } = useIconCategories(
+
+const { groups, optionMap } = useIconPickerGroups(
   filteredOptions,
-  () => props.showCategories
+  () => props.iconSize + 4
 )
 
 const selectOptions = computed<SelectProps['options']>(() => {
@@ -162,8 +144,6 @@ const selectStyles = computed<SelectProps['styles']>(() => ({
   },
 }))
 
-const gridMaxHeight = computed(() => Math.max(160, props.popupMaxHeight - 36))
-
 const model = computed<string | undefined>({
   get: () => props.value,
   set: (value) => {
@@ -182,9 +162,26 @@ function handleOpenChange(open: boolean) {
   if (!open) resetSearch()
 }
 
-function handleSelect(option: IconSelectorOption) {
+function handleSelect(item: IconPickerItem) {
+  const option = optionMap.value.get(item.key)
+  if (!option) return
   selectIcon(option)
   modelOpen.value = false
   resetSearch()
 }
 </script>
+
+<style scoped>
+.w-icon-selector-panel :deep(.w-icon-picker) {
+  border: 0;
+  border-radius: 0;
+}
+
+.w-icon-selector-panel :deep(.w-icon-picker__sidebar) {
+  width: 156px;
+}
+
+.w-icon-selector-panel--no-sidebar :deep(.w-icon-picker__sidebar) {
+  display: none;
+}
+</style>

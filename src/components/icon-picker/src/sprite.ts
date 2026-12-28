@@ -40,8 +40,21 @@ export function ensureSymbol(name: string) {
   if (cached) return cached
   if (typeof document === 'undefined') return undefined
 
-  const data = icons[name] ?? icons[aliases[name]?.parent ?? '']
+  const direct = Object.hasOwn(icons, name) ? icons[name] : undefined
+  const aliasParent = Object.hasOwn(aliases, name)
+    ? aliases[name]?.parent
+    : undefined
+  const data =
+    direct ??
+    (aliasParent && Object.hasOwn(icons, aliasParent)
+      ? icons[aliasParent]
+      : undefined)
   if (!data) return undefined
+
+  if (sprite && !sprite.isConnected) {
+    sprite = undefined
+    symbolIds.clear()
+  }
 
   if (!sprite) {
     sprite =
