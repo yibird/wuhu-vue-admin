@@ -36,6 +36,7 @@ const chunkGroups: readonly ChunkGroup[] = [
 
   {
     name: 'editor',
+    packages: ['@wuhu-vue-ui/tiptap-editor'],
     packagePrefixes: ['@tiptap/', 'prosemirror-'],
   },
 
@@ -63,7 +64,7 @@ const chunkGroups: readonly ChunkGroup[] = [
     packages: ['@wuhu-vue-ui/cropper', 'cropperjs'],
   },
 
-  // jit-viewer follows the document-preview route's dynamic import boundary.
+  // @wuhu-vue-ui/file-viewer follows the document-preview route's dynamic import boundary.
   // Grouping it manually can pull Vite's preload helper into the viewer chunk.
 ]
 
