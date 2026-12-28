@@ -197,6 +197,78 @@
   --w-loading-font-size-xs: 14px;
 }
 
+/* 适配 @wuhu-vue-ui/tiptap-editor：桥接动态主题色与表面变量 */
+:root[data-theme]
+  :is(
+    .w-tiptap-editor,
+    .w-tiptap-editor__floating,
+    .w-tiptap-editor__table-handles
+  ) {
+  --w-tiptap-editor-color-primary: rgb(var(--w-color-primary));
+  --w-tiptap-editor-color-primary-hover: rgb(var(--w-color-primary) / 88%);
+  --w-tiptap-editor-focus-color: rgb(var(--w-color-primary));
+  --w-tiptap-editor-focus-soft: rgb(var(--w-color-primary) / 14%);
+  --w-tiptap-editor-surface: rgb(var(--w-bg-container));
+  --w-tiptap-editor-border: rgb(var(--w-border-regular));
+  --w-tiptap-editor-toolbar-border: rgb(var(--w-border-muted));
+  --w-tiptap-editor-text: rgb(var(--w-text-main));
+  --w-tiptap-editor-text-secondary: rgb(var(--w-text-regular));
+  --w-tiptap-editor-muted: rgb(var(--w-text-secondary));
+  --w-tiptap-editor-placeholder: rgb(var(--w-text-placeholder));
+  --w-tiptap-editor-tool-color: rgb(var(--w-text-main));
+  --w-tiptap-editor-tool-hover: rgb(var(--w-bg-hover));
+  --w-tiptap-editor-tool-active: rgb(var(--w-bg-active));
+  --w-tiptap-editor-tool-active-text: rgb(var(--w-text-main));
+}
+
+:root[data-theme='dark']
+  :is(
+    .w-tiptap-editor,
+    .w-tiptap-editor__floating,
+    .w-tiptap-editor__table-handles
+  ) {
+  --w-tiptap-editor-focus-soft: rgb(var(--w-color-primary) / 24%);
+}
+
+/* 适配 @wuhu-vue-ui/file-viewer：桥接动态主题色与表面变量 */
+:root[data-theme] .w-file-viewer {
+  --w-file-viewer-primary: rgb(var(--w-color-primary));
+  --w-file-viewer-primary-soft: rgb(var(--w-color-primary) / 12%);
+  --w-file-viewer-surface: rgb(var(--w-bg-container));
+  --w-file-viewer-border: rgb(var(--w-border-regular));
+  --w-file-viewer-border-subtle: rgb(var(--w-border-muted));
+  --w-file-viewer-text: rgb(var(--w-text-main));
+  --w-file-viewer-text-secondary: rgb(var(--w-text-regular));
+  --w-file-viewer-text-tertiary: rgb(var(--w-text-secondary));
+}
+
+:root[data-theme='dark'] .w-file-viewer:not(.is-light) {
+  --w-file-viewer-primary-soft: rgb(var(--w-color-primary) / 18%);
+}
+
+/* 适配 @wuhu-vue-ui/icon-picker：桥接动态主题色与表面变量，覆盖 prefers-color-scheme */
+:root[data-theme] .w-icon-picker {
+  --w-icon-picker-color-surface: rgb(var(--w-bg-container));
+  --w-icon-picker-color-surface-hover: rgb(var(--w-bg-hover));
+  --w-icon-picker-hover-bg: rgb(var(--w-bg-hover));
+  --w-icon-picker-color-text: rgb(var(--w-text-main));
+  --w-icon-picker-color-text-secondary: rgb(var(--w-text-secondary));
+  --w-icon-picker-color-text-tertiary: rgb(var(--w-text-muted));
+  --w-icon-picker-color-border: rgb(var(--w-border-regular));
+  --w-icon-picker-color-border-subtle: rgb(var(--w-border-muted));
+  --w-icon-picker-color-primary: rgb(var(--w-color-primary));
+  --w-icon-picker-color-primary-soft: rgb(var(--w-color-primary) / 12%);
+  --w-icon-picker-color-selected: var(--w-icon-picker-color-primary-soft);
+  --w-icon-picker-color-selected-text: rgb(var(--w-color-primary));
+  --w-icon-picker-scrollbar-thumb: rgb(var(--w-border-main));
+}
+
+:root[data-theme='dark'] .w-icon-picker {
+  color-scheme: dark;
+
+  --w-icon-picker-color-primary-soft: rgb(var(--w-color-primary) / 18%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
   ::view-transition-new(root) {
