@@ -1,7 +1,2 @@
-export const Editor = defineAsyncComponent(() => import('./src/index.vue'))
-export type {
-  EditorLocale,
-  EditorExpose,
-  EditorProps,
-  EditorSelectOption,
-} from './src/types'
+export const Editor = defineAsyncComponent(() => import('./src/editor.vue'))
+export type { EditorEmits, EditorExpose, EditorProps } from './src/types'
