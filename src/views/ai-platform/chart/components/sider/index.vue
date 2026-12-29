@@ -60,7 +60,7 @@
       :collapsed="collapsed"
       :empty-text="emptyText"
       :empty-hint="emptyHint"
-      @change="emits('change', $event)"
+      @change="handleListChange"
       @archive="emits('archive', $event)"
       @delete="emits('delete', $event)"
       @pin="emits('pin', $event)"
@@ -163,6 +163,11 @@ function handleResizeReset() {
   siderWidth.value = 0
 }
 
+function handleListChange(id: string) {
+  if (collapsed.value) collapsed.value = false
+  emits('change', id)
+}
+
 onBeforeUnmount(() => stopResize.value?.())
 
 const activeView = shallowRef<SiderView>('all')
@@ -246,6 +251,6 @@ const filteredItems = computed(() => {
 
 <style scoped>
 .agent-sider {
-  background-color: rgb(var(--w-bg-secondary) / 70%);
+  background-color: rgb(var(--w-bg-container));
 }
 </style>

@@ -1,6 +1,6 @@
 <template>
   <main
-    class="agent-main min-h-0 min-w-0 flex-1 grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-container"
+    class="agent-main min-h-0 min-w-0 flex-1 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-container"
   >
     <header
       class="h-52 min-w-0 flex items-center justify-between gap-10 border-0 b-b-1-muted px-20 max-md:px-14"
@@ -90,7 +90,8 @@
     <div class="agent-message-panel relative min-h-0 min-w-0 overflow-hidden">
       <div
         ref="messagePanelRef"
-        class="box-border h-full w-full min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-36 pb-28 pt-28 max-xl:px-24 max-md:(px-14 pb-20 pt-20)"
+        class="box-border h-full w-full min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-36 pt-28 max-xl:px-24 max-md:(px-14 pt-20)"
+        :style="messagePanelStyle"
       >
         <div
           v-if="messages.length === 0"
@@ -172,109 +173,114 @@
           v-if="miniMapItems.length > 0"
           :messages="miniMapItems"
           :container="miniMapContainer"
+          :style="miniMapStyle"
           @select="handleMiniMapSelect"
         />
       </Transition>
-    </div>
 
-    <section
-      class="box-border mx-auto min-w-0 w-full max-w-952 px-36 pb-16 pt-6 max-xl:px-24 max-md:px-14 max-sm:(px-10 pb-10)"
-    >
-      <Queue
-        v-if="queuedTasks.length > 0"
-        :items="queuedTasks"
-        :is-running="isRunning"
-        @clear="emits('clear-queue')"
-        @delete="emits('delete-queue-item', $event)"
-        @edit="(id, text) => emits('edit-queue-item', id, text)"
-        @reorder="emits('reorder-queue', $event)"
-        @run-all="emits('run-queue')"
-        @run-item="emits('run-queue-item', $event)"
-      />
-
-      <div
-        class="composer-box box-border min-w-0 w-full rounded-10 bg-container p-12 transition-[border-color,box-shadow] duration-150"
+      <section
+        ref="composerRef"
+        class="pointer-events-none box-border absolute inset-x-0 bottom-0 z-12 mx-auto min-w-0 w-full max-w-952 px-36 pb-24 pt-6 max-xl:px-24 max-md:px-14 max-sm:(px-10 pb-14)"
       >
-        <div v-if="attachments.length" class="mb-8 flex flex-wrap gap-6">
-          <button
-            v-for="attachment in attachments"
-            :key="attachment.id"
-            type="button"
-            class="max-w-220 inline-flex items-center gap-6 rounded-6 b-1-secondary bg-container px-9 py-5 text-xs text-regular cursor-pointer transition-colors hover:bg-hover"
-            :aria-label="`移除附件：${attachment.name}`"
-            :title="attachment.name"
-            @click="emits('remove-attachment', attachment.id)"
-          >
-            <Icon name="i-lucide:file" :size="14" />
-            <span class="truncate">{{ attachment.name }}</span>
-            <Icon name="i-lucide:x" :size="13" />
-          </button>
-        </div>
-
-        <div
-          v-if="suggestions.length && messages.length > 0"
-          class="mb-8 flex gap-6 overflow-x-auto pb-2"
-        >
-          <button
-            v-for="suggestion in suggestions"
-            :key="suggestion.id"
-            type="button"
-            class="shrink-0 inline-flex items-center gap-5 rounded-6 b-1-muted bg-[rgb(var(--w-bg-secondary)/60%)] px-10 py-4 text-12px text-secondary cursor-pointer transition-colors hover:(border-primary/45 bg-primary/8 text-primary)"
-            @click="sendSuggestion(suggestion.prompt)"
-          >
-            <Icon :name="suggestion.icon" :size="13" />
-            {{ suggestion.title }}
-          </button>
-        </div>
-
-        <Editor
-          ref="editorRef"
-          v-model="prompt"
-          @add-files="emits('add-attachments', $event)"
-          @submit="handleSend"
+        <Queue
+          v-if="queuedTasks.length > 0"
+          class="pointer-events-auto"
+          :items="queuedTasks"
+          :is-running="isRunning"
+          @clear="emits('clear-queue')"
+          @delete="emits('delete-queue-item', $event)"
+          @edit="(id, text) => emits('edit-queue-item', id, text)"
+          @reorder="emits('reorder-queue', $event)"
+          @run-all="emits('run-queue')"
+          @run-item="emits('run-queue-item', $event)"
         />
 
         <div
-          class="mt-8 min-w-0 flex items-center justify-between gap-8 max-md:items-stretch max-sm:flex-col"
+          class="composer-box pointer-events-auto box-border min-w-0 w-full rounded-16 bg-[rgb(var(--w-bg-container)/88%)] p-12 backdrop-blur-md transition-[border-color,box-shadow] duration-150"
         >
-          <div class="min-w-0 flex flex-wrap items-center gap-6 max-sm:w-full">
-            <Attachment @select="emits('add-attachments', $event)" />
-            <Model
-              :model="model"
-              :models="models"
-              :disabled="isRunning"
-              @select="emits('select-model', $event)"
-            />
-            <Tool
-              :tools="tools"
-              :disabled="isRunning"
-              @toggle="emits('toggle-tool', $event.key, $event.enabled)"
-            />
-          </div>
-          <div
-            class="min-w-0 flex flex-wrap items-center gap-6 max-sm:(w-full justify-end)"
-          >
-            <Issue :prompt="prompt" @optimize="handleOptimizePrompt" />
+          <div v-if="attachments.length" class="mb-8 flex flex-wrap gap-6">
             <button
-              v-if="isRunning && hasPrompt"
+              v-for="attachment in attachments"
+              :key="attachment.id"
               type="button"
-              class="size-36 inline-flex items-center justify-center rounded-full border-0 bg-primary text-white cursor-pointer transition-opacity hover:opacity-90"
-              title="加入发送队列，当前回复完成后自动发送"
-              aria-label="加入发送队列"
-              @click="handleSend"
+              class="max-w-220 inline-flex items-center gap-6 rounded-6 b-1-secondary bg-container px-9 py-5 text-xs text-regular cursor-pointer transition-colors hover:bg-hover"
+              :aria-label="`移除附件：${attachment.name}`"
+              :title="attachment.name"
+              @click="emits('remove-attachment', attachment.id)"
             >
-              <Icon name="i-lucide:arrow-up" :size="20" />
+              <Icon name="i-lucide:file" :size="14" />
+              <span class="truncate">{{ attachment.name }}</span>
+              <Icon name="i-lucide:x" :size="13" />
             </button>
-            <Send
-              :disabled="!canSend"
-              :loading="isRunning"
-              @send="handleSend"
-              @stop="emits('stop')"
-            />
+          </div>
+
+          <div
+            v-if="suggestions.length && messages.length > 0"
+            class="mb-8 flex gap-6 overflow-x-auto pb-2"
+          >
+            <button
+              v-for="suggestion in suggestions"
+              :key="suggestion.id"
+              type="button"
+              class="shrink-0 inline-flex items-center gap-5 rounded-6 b-1-muted bg-[rgb(var(--w-bg-secondary)/60%)] px-10 py-4 text-12px text-secondary cursor-pointer transition-colors hover:(border-primary/45 bg-primary/8 text-primary)"
+              @click="sendSuggestion(suggestion.prompt)"
+            >
+              <Icon :name="suggestion.icon" :size="13" />
+              {{ suggestion.title }}
+            </button>
+          </div>
+
+          <Editor
+            ref="editorRef"
+            v-model="prompt"
+            @add-files="emits('add-attachments', $event)"
+            @submit="handleSend"
+          />
+
+          <div
+            class="mt-8 min-w-0 flex items-center justify-between gap-8 max-md:items-stretch max-sm:flex-col"
+          >
+            <div
+              class="min-w-0 flex flex-wrap items-center gap-6 max-sm:w-full"
+            >
+              <Attachment @select="emits('add-attachments', $event)" />
+              <Model
+                :model="model"
+                :models="models"
+                :disabled="isRunning"
+                @select="emits('select-model', $event)"
+              />
+              <Tool
+                :tools="tools"
+                :disabled="isRunning"
+                @toggle="emits('toggle-tool', $event.key, $event.enabled)"
+              />
+            </div>
+            <div
+              class="min-w-0 flex flex-wrap items-center gap-6 max-sm:(w-full justify-end)"
+            >
+              <Issue :prompt="prompt" @optimize="handleOptimizePrompt" />
+              <button
+                v-if="isRunning && hasPrompt"
+                type="button"
+                class="size-36 inline-flex items-center justify-center rounded-full border-0 bg-primary text-white cursor-pointer transition-opacity hover:opacity-90"
+                title="加入发送队列，当前回复完成后自动发送"
+                aria-label="加入发送队列"
+                @click="handleSend"
+              >
+                <Icon name="i-lucide:arrow-up" :size="20" />
+              </button>
+              <Send
+                :disabled="!canSend"
+                :loading="isRunning"
+                @send="handleSend"
+                @stop="emits('stop')"
+              />
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <a-modal
       v-model:open="editModalOpen"
@@ -294,6 +300,7 @@
 </template>
 
 <script setup lang="ts">
+import { useResizeObserver } from '@vueuse/core'
 import { defineAsyncComponent } from 'vue'
 import Editor from './editor.vue'
 import Model from './model.vue'
@@ -331,7 +338,30 @@ const editingMessageId = shallowRef('')
 const editingContent = shallowRef('')
 const editModalOpen = shallowRef(false)
 const editorRef = useTemplateRef<{ focus: () => void }>('editorRef')
+const composerRef = useTemplateRef<HTMLElement>('composerRef')
 const messagePanelRef = useTemplateRef<HTMLElement>('messagePanelRef')
+const composerHeight = shallowRef(168)
+
+useResizeObserver(composerRef, (entries) => {
+  const entry = entries[0]
+  if (!entry) return
+  const nextHeight =
+    entry.borderBoxSize?.[0]?.blockSize ??
+    entry.target.getBoundingClientRect().height
+  composerHeight.value = Math.ceil(nextHeight)
+})
+
+const messagePanelStyle = computed(() => {
+  const bottomSpace = `${composerHeight.value + 16}px`
+  return {
+    paddingBottom: bottomSpace,
+    scrollPaddingBottom: bottomSpace,
+  }
+})
+
+const miniMapStyle = computed(() => ({
+  bottom: `${composerHeight.value}px`,
+}))
 const {
   container: miniMapContainer,
   items: miniMapItems,
@@ -507,10 +537,10 @@ function saveEditingMessage() {
 }
 
 .composer-box {
-  border: 1px solid rgb(var(--w-border-secondary) / 90%);
+  border: 1px solid rgb(var(--w-border-secondary) / 85%);
   box-shadow:
-    0 8px 24px rgb(0 0 0 / 5%),
-    0 1px 3px rgb(0 0 0 / 4%);
+    0 6px 24px rgb(0 0 0 / 6%),
+    0 1px 2px rgb(0 0 0 / 4%);
 }
 
 .composer-box:focus-within {

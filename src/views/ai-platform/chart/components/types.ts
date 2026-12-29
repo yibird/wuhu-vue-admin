@@ -53,6 +53,8 @@ export interface AgentThinking {
   steps: string[]
 }
 
+export type AgentReasoningEffort = 'default' | 'low' | 'high' | 'max'
+
 export interface AgentModel {
   id: string
   name: string
@@ -60,6 +62,30 @@ export interface AgentModel {
   desc: string
   context?: string
   speed?: string
+  /**
+   * @desc 供应商标识
+   */
+  providerId?: string
+  /**
+   * @desc 供应商展示名称
+   */
+  provider?: string
+  /**
+   * @desc 供应商图标名（Lucide class，无 Logo 资源时兜底）
+   */
+  providerIcon?: string
+  /**
+   * @desc 供应商 Logo 图片资源地址
+   */
+  providerLogo?: string
+  /**
+   * @desc 供应商 Logo 是否为单色（暗色模式下自动反色）
+   */
+  providerLogoMono?: boolean
+  /**
+   * @desc 是否为常用推荐模型
+   */
+  favorite?: boolean
 }
 
 export interface AgentTool {

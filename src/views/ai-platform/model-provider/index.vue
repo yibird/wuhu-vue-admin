@@ -71,7 +71,18 @@
       </template>
 
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'protocol'">
+        <template v-if="column.key === 'name'">
+          <div class="flex min-w-0 items-center gap-8">
+            <ProviderLogo
+              :provider-key="record.providerKey"
+              :logo-url="record.logoUrl"
+              :name="record.name"
+              :size="28"
+            />
+            <span class="truncate text-main font-500">{{ record.name }}</span>
+          </div>
+        </template>
+        <template v-else-if="column.key === 'protocol'">
           {{ getProtocolLabel(record.protocol) }}
         </template>
       </template>
@@ -84,7 +95,7 @@
 <script lang="ts" setup>
 import { Icon } from '@/components/icon'
 import { useRequest } from '@/hooks'
-import { ProviderForm } from './components'
+import { ProviderForm, ProviderLogo } from './components'
 import {
   getProtocolLabel,
   getProviderPageListApi,
@@ -101,7 +112,7 @@ const protocol = shallowRef<ProviderProtocol>()
 const query = shallowRef<ProviderQuery>({ current: 1, pageSize: PAGE_SIZE })
 
 const columns: TableColumnsType<ProviderItem> = [
-  { title: '供应商名称', dataIndex: 'name', key: 'name', width: 180 },
+  { title: '供应商名称', dataIndex: 'name', key: 'name', width: 210 },
   {
     title: '调用协议',
     dataIndex: 'protocol',

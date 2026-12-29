@@ -7,16 +7,18 @@
         : 'justify-between max-xl:py-8'
     "
   >
-    <button
+    <a-button
       v-if="!collapsed"
-      type="button"
-      class="h-34 min-w-0 flex-1 inline-flex items-center justify-center gap-6 rounded-6 border-0 bg-[rgb(var(--w-text-main))] px-12 text-13px text-[rgb(var(--w-bg-container))] font-500 cursor-pointer shadow-xs transition-[opacity,transform,box-shadow] duration-150 hover:(opacity-90 shadow-sm) focus-visible:(ring-2 ring-primary/30 outline-none) active:scale-98"
+      type="primary"
+      class="min-w-0 flex-1"
       title="新建对话"
       @click="emits('create')"
     >
-      <Icon name="i-lucide:square-pen" :size="15" />
-      <span class="truncate">新对话</span>
-    </button>
+      <template #icon>
+        <Icon name="i-lucide:square-pen" :size="15" />
+      </template>
+      新对话
+    </a-button>
 
     <button
       type="button"

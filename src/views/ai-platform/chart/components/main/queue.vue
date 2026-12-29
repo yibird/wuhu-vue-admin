@@ -1,6 +1,6 @@
 <template>
   <div
-    class="queue-panel mb-8 overflow-hidden rounded-14 bg-[rgb(var(--w-bg-secondary)/72%)]"
+    class="queue-panel mb-8 overflow-hidden rounded-14 bg-[rgb(var(--w-bg-secondary)/72%)] backdrop-blur-md"
   >
     <div
       class="flex items-center justify-between gap-8 px-12 py-8"
@@ -198,6 +198,7 @@
 
 <script setup lang="ts">
 import { Draggable } from '@/components/draggable'
+import { isObject } from '@/utils/is'
 import type { AgentQueuedTask } from '../types'
 
 const props = withDefaults(
@@ -225,10 +226,9 @@ const editingPrompt = shallowRef('')
 let editInputRef: { focus?: () => void; select?: () => void } | null = null
 
 function bindEditInput(el: unknown) {
-  editInputRef =
-    el && typeof el === 'object'
-      ? (el as { focus?: () => void; select?: () => void })
-      : null
+  editInputRef = isObject(el)
+    ? (el as { focus?: () => void; select?: () => void })
+    : null
 }
 
 watch(
