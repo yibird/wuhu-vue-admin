@@ -1,6 +1,14 @@
 import type { Component, VNode, VNodeArrayChildren } from 'vue'
+import type { DragDropManager } from '@dnd-kit/dom'
 import type { SortableTransition } from '@dnd-kit/dom/sortable'
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/vue'
+
+/**
+ * 拖拽修饰器配置，用于约束拖拽轴向、容器边界等行为
+ */
+export type DraggableModifiers = NonNullable<
+  ConstructorParameters<typeof DragDropManager>[0]
+>['modifiers']
 
 /**
  * 拖拽项的唯一标识
@@ -81,6 +89,10 @@ export interface DraggableProps<T = unknown> {
    * @desc dnd-kit 高级过渡配置，设置后会覆盖 animation
    */
   transition?: SortableTransition | null
+  /**
+   * @desc 传递给 DragDropProvider 的拖拽修饰器，例如轴向或容器边界约束
+   */
+  modifiers?: DraggableModifiers
 }
 
 /**

@@ -181,6 +181,10 @@ function handleSelect(item: IconPickerItem) {
   width: 156px;
 }
 
+.w-icon-selector-panel :deep(.w-icon-picker__sidebar-title) {
+  display: none;
+}
+
 .w-icon-selector-panel--no-sidebar :deep(.w-icon-picker__sidebar) {
   display: none;
 }

@@ -11,6 +11,7 @@ export type {
   DraggableItemProps,
   DraggableItemSlotProps,
   DraggableItemState,
+  DraggableModifiers,
   DraggableProps,
   DraggableSlots,
 } from './src/types'

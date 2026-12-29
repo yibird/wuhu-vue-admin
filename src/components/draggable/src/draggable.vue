@@ -1,5 +1,9 @@
 <template>
-  <DragDropProvider @drag-start="handleDragStart" @drag-end="handleDragEnd">
+  <DragDropProvider
+    :modifiers="props.modifiers"
+    @drag-start="handleDragStart"
+    @drag-end="handleDragEnd"
+  >
     <component :is="props.tag" v-bind="attrs">
       <slot name="header" />
 
@@ -35,6 +39,7 @@
 
 <script setup lang="ts" generic="T = unknown">
 import { arrayMove } from '@dnd-kit/helpers'
+import { isFunc, isNullish, isNumber, isString } from '@/utils/is'
 import { DragDropProvider } from '@dnd-kit/vue'
 import { isSortable } from '@dnd-kit/vue/sortable'
 import DraggableItem from './draggable-item'
@@ -68,19 +73,19 @@ const transition = computed(() => {
 })
 
 function normalizeIdentifier(value: unknown, index: number) {
-  if (typeof value === 'string' || typeof value === 'number') return value
+  if (isString(value) || isNumber(value)) return value
   throw new Error(`Draggable item at index ${index} has no stable identifier`)
 }
 
 function resolveItemId(element: T, index: number) {
   const itemKey = props.itemKey as DraggableItemKey<T> | undefined
-  if (typeof itemKey === 'function') {
+  if (isFunc(itemKey)) {
     return normalizeIdentifier(itemKey(element, index), index)
   }
 
-  if (typeof itemKey === 'string' && element != null) {
+  if (isString(itemKey) && element != null) {
     const value = (element as Record<string, unknown>)[itemKey]
-    if (value !== undefined && value !== null) {
+    if (!isNullish(value)) {
       return normalizeIdentifier(value, index)
     }
   }
@@ -89,7 +94,7 @@ function resolveItemId(element: T, index: number) {
 
 function resolveItemData(element: T, index: number) {
   const data = props.data as DraggableItemData<T> | undefined
-  return typeof data === 'function' ? data(element, index) : data
+  return isFunc(data) ? data(element, index) : data
 }
 
 const itemEntries = computed(() => {
