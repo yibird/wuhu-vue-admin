@@ -1,16 +1,16 @@
+import { isBool, isRecord, isString } from '@/utils/is'
 import type { NoteItem, NotebookStorage } from './types'
 
 const storageKey = 'wuhu-note-book-items'
 
 function isNoteItem(value: unknown): value is NoteItem {
-  if (!value || typeof value !== 'object') return false
-  const item = value as Record<string, unknown>
+  if (!isRecord(value)) return false
   return (
-    typeof item.id === 'string' &&
-    typeof item.title === 'string' &&
-    typeof item.content === 'string' &&
-    typeof item.pinned === 'boolean' &&
-    typeof item.updatedAt === 'string'
+    isString(value.id) &&
+    isString(value.title) &&
+    isString(value.content) &&
+    isBool(value.pinned) &&
+    isString(value.updatedAt)
   )
 }
 

@@ -29,6 +29,45 @@ function createDefaultNotes(): NoteItem[] {
   ]
 }
 
+function getLeadingPinnedCount(items: readonly NoteItem[]) {
+  const index = items.findIndex((item) => !item.pinned)
+  return index === -1 ? items.length : index
+}
+
+/**
+ * 将当前可见列表的新顺序合并回完整笔记列表
+ *
+ * 搜索态下拖拽只调整命中项之间的相对位置，未命中项保持原有槽位。
+ */
+export function mergeNoteOrder(
+  items: readonly NoteItem[],
+  visibleIds: readonly string[]
+): readonly NoteItem[] {
+  if (visibleIds.length < 2) return items
+
+  const visibleSet = new Set(visibleIds)
+  if (visibleSet.size !== visibleIds.length) return items
+
+  const itemMap = new Map(items.map((item) => [item.id, item]))
+  const orderedVisible: NoteItem[] = []
+  for (const id of visibleIds) {
+    const note = itemMap.get(id)
+    if (!note) return items
+    orderedVisible.push(note)
+  }
+
+  let cursor = 0
+  let changed = false
+  const nextItems = items.map((item) => {
+    if (!visibleSet.has(item.id)) return item
+    const nextItem = orderedVisible[cursor++]
+    if (nextItem.id !== item.id) changed = true
+    return nextItem
+  })
+
+  return changed ? nextItems : items
+}
+
 export function useNotebook(
   storage: NotebookStorage = createNotebookStorage()
 ) {
@@ -39,17 +78,10 @@ export function useNotebook(
   const activeId = shallowRef(notes.value[0]?.id ?? '')
   const keyword = shallowRef('')
 
-  const sortedNotes = computed(() => {
-    return notes.value.toSorted((left, right) => {
-      if (left.pinned !== right.pinned) return left.pinned ? -1 : 1
-      return dayjs(right.updatedAt).valueOf() - dayjs(left.updatedAt).valueOf()
-    })
-  })
-
   const filteredNotes = computed(() => {
     const value = keyword.value.trim().toLowerCase()
-    if (!value) return sortedNotes.value
-    return sortedNotes.value.filter((note) =>
+    if (!value) return notes.value
+    return notes.value.filter((note) =>
       `${note.title} ${note.content}`.toLowerCase().includes(value)
     )
   })
@@ -102,7 +134,15 @@ export function useNotebook(
       pinned: false,
       updatedAt: dayjs().format('YYYY-MM-DD HH:mm:ss'),
     }
-    persist([note, ...notes.value], true)
+    const insertIndex = getLeadingPinnedCount(notes.value)
+    persist(
+      [
+        ...notes.value.slice(0, insertIndex),
+        note,
+        ...notes.value.slice(insertIndex),
+      ],
+      true
+    )
     activeId.value = note.id
   }
 
@@ -110,14 +150,23 @@ export function useNotebook(
     activeId.value = id
   }
 
+  function reorderNotes(visibleIds: readonly string[]) {
+    const nextNotes = mergeNoteOrder(notes.value, visibleIds)
+    if (nextNotes === notes.value) return
+    persist([...nextNotes], true)
+  }
+
   function togglePin(note: NoteItem) {
+    const current = notes.value.find((item) => item.id === note.id)
+    if (!current) return
+
     const updatedAt = dayjs().format('YYYY-MM-DD HH:mm:ss')
+    const pinned = !current.pinned
+    const updated: NoteItem = { ...current, pinned, updatedAt }
+    const rest = notes.value.filter((item) => item.id !== note.id)
+    const insertIndex = pinned ? 0 : getLeadingPinnedCount(rest)
     persist(
-      notes.value.map((item) =>
-        item.id === note.id
-          ? { ...item, pinned: !note.pinned, updatedAt }
-          : item
-      ),
+      [...rest.slice(0, insertIndex), updated, ...rest.slice(insertIndex)],
       true
     )
   }
@@ -138,6 +187,7 @@ export function useNotebook(
     noteCountLabel,
     addNote,
     deleteNote,
+    reorderNotes,
     selectNote,
     togglePin,
     updateNote,

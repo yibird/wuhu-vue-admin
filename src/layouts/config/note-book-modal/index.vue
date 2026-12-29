@@ -38,53 +38,76 @@
             </a-input>
           </div>
 
-          <Scrollbar
+          <div
             v-if="filteredNotes.length"
-            class="min-h-0 flex-1"
-            :classes="{ view: 'p-8' }"
+            ref="listViewport"
+            class="min-h-0 flex-1 overflow-hidden"
           >
-            <button
-              v-for="note in filteredNotes"
-              :key="note.id"
-              type="button"
-              class="mb-8 w-full rounded-8 border-1 border-solid p-10 text-left transition-colors"
-              :class="
-                note.id === activeNote?.id
-                  ? 'border-primary bg-primary/10'
-                  : 'border-regular bg-container hover:(border-primary bg-hover)'
-              "
-              @click="selectNote(note.id)"
-            >
-              <div class="flex items-start gap-8">
-                <span
-                  class="mt-1 size-28 shrink-0 flex items-center justify-center rounded-7"
-                  :class="
-                    note.pinned
-                      ? 'bg-warning/10 text-warning'
-                      : 'bg-secondary text-secondary'
-                  "
-                >
-                  <Icon
-                    :name="
-                      note.pinned ? 'i-lucide:pin' : 'i-lucide:notebook-tabs'
-                    "
-                    :size="15"
-                  />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <div class="truncate text-sm text-main font-700">
-                    {{ note.title || '未命名笔记' }}
-                  </div>
-                  <div class="mt-4 line-clamp-2 text-xs text-secondary">
-                    {{ note.content || '空白笔记' }}
-                  </div>
-                  <div class="mt-6 text-11px text-placeholder">
-                    {{ note.updatedAt }}
-                  </div>
-                </div>
-              </div>
-            </button>
-          </Scrollbar>
+            <Scrollbar class="h-full" :classes="{ view: 'p-8' }">
+              <Draggable
+                :model-value="filteredNotes"
+                item-key="id"
+                :disabled="isDragDisabled"
+                :modifiers="dragModifiers"
+                class="flex flex-col gap-8"
+                type="notebook-note"
+                @update="handleNotesReorder"
+              >
+                <template #item="{ element: note, isDragging, isDropTarget }">
+                  <button
+                    type="button"
+                    class="note-card w-full select-none rounded-8 border-1 border-solid p-10 text-left transition-colors"
+                    :class="[
+                      isDragDisabled
+                        ? 'cursor-pointer'
+                        : isDragging
+                          ? 'cursor-grabbing'
+                          : 'cursor-grab active:cursor-grabbing',
+                      note.id === activeNote?.id
+                        ? 'note-card-active border-primary bg-primary/10'
+                        : 'border-regular bg-container hover:(border-primary bg-hover)',
+                      {
+                        'note-card-dragging': isDragging,
+                        'note-card-drop-target': isDropTarget && !isDragging,
+                      },
+                    ]"
+                    @click="selectNote(note.id)"
+                  >
+                    <div class="flex items-start gap-8">
+                      <span
+                        class="mt-1 size-28 shrink-0 flex items-center justify-center rounded-7"
+                        :class="
+                          note.pinned
+                            ? 'bg-warning/10 text-warning'
+                            : 'bg-secondary text-secondary'
+                        "
+                      >
+                        <Icon
+                          :name="
+                            note.pinned
+                              ? 'i-lucide:pin'
+                              : 'i-lucide:notebook-tabs'
+                          "
+                          :size="15"
+                        />
+                      </span>
+                      <div class="min-w-0 flex-1">
+                        <div class="truncate text-sm text-main font-700">
+                          {{ note.title || '未命名笔记' }}
+                        </div>
+                        <div class="mt-4 line-clamp-2 text-xs text-secondary">
+                          {{ note.content || '空白笔记' }}
+                        </div>
+                        <div class="mt-6 text-11px text-placeholder">
+                          {{ note.updatedAt }}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                </template>
+              </Draggable>
+            </Scrollbar>
+          </div>
 
           <div
             v-else
@@ -175,16 +198,31 @@
 </template>
 
 <script setup lang="ts">
+import { RestrictToElement } from '@dnd-kit/dom/modifiers'
 import { useMediaQuery } from '@vueuse/core'
 import { message } from 'antdv-next'
 import { Icon } from '@/components'
+import { Draggable } from '@/components/draggable'
 import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 import { useNotebook } from './hooks'
+import type { DraggableModifiers } from '@/components/draggable'
+import type { DragEndEvent } from '@dnd-kit/vue'
 import type { NoteItem } from './types'
+
+class RestrictToVerticalAxis extends RestrictToElement {
+  override apply(operation: Parameters<RestrictToElement['apply']>[0]) {
+    return { x: 0, y: operation.transform.y }
+  }
+}
 
 const show = defineModel('show', { default: false })
 const isNarrowScreen = useMediaQuery('(max-width: 768px)')
 const drawerSize = computed(() => (isNarrowScreen.value ? '100%' : 920))
+const listViewportRef = useTemplateRef<HTMLDivElement>('listViewport')
+const dragModifiers: DraggableModifiers = [
+  RestrictToElement.configure({ element: () => listViewportRef.value }),
+  RestrictToVerticalAxis,
+]
 const {
   activeNote,
   filteredNotes,
@@ -192,10 +230,16 @@ const {
   noteCountLabel,
   addNote,
   deleteNote,
+  reorderNotes,
   selectNote,
   togglePin,
   updateNote,
 } = useNotebook()
+const isDragDisabled = computed(() => filteredNotes.value.length < 2)
+
+function handleNotesReorder(_event: DragEndEvent, nextItems: NoteItem[]) {
+  reorderNotes(nextItems.map((note) => note.id))
+}
 
 async function copyNote(note: NoteItem) {
   if (!navigator.clipboard) {
@@ -212,6 +256,27 @@ async function copyNote(note: NoteItem) {
 </script>
 
 <style scoped lang="less">
+/* 拖拽中的便签浮起并保持不透明底色，隐藏的占位克隆不参与阴影绘制 */
+.note-card-dragging:not([data-dnd-placeholder]) {
+  position: relative;
+  z-index: 10;
+  background-color: rgb(var(--w-bg-container));
+  border-color: rgb(var(--w-color-primary));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+
+  &.note-card-active {
+    background-image: linear-gradient(
+      rgb(var(--w-color-primary) / 10%),
+      rgb(var(--w-color-primary) / 10%)
+    );
+  }
+}
+
+.note-card-drop-target {
+  background-color: rgb(var(--w-color-primary) / 6%);
+  border-color: rgb(var(--w-color-primary) / 60%);
+}
+
 .note-title-input :deep(input) {
   font-weight: 800;
 }
