@@ -1,4 +1,5 @@
 import { debounce as createDebounced } from 'es-toolkit/function/debounce'
+import { isFunc } from '@/utils/is'
 import type { Directive } from 'vue'
 
 type EventCallback = (event: Event) => unknown
@@ -50,7 +51,7 @@ function mountContext(el: HTMLElement, callback: EventCallback, arg?: string) {
 
 export const debounce: Directive<HTMLElement, EventCallback> = {
   mounted(el, binding) {
-    if (typeof binding.value !== 'function') {
+    if (!isFunc(binding.value)) {
       console.warn('[v-debounce]: value must be a function')
       return
     }
@@ -59,7 +60,7 @@ export const debounce: Directive<HTMLElement, EventCallback> = {
   },
 
   updated(el, binding) {
-    if (typeof binding.value !== 'function') {
+    if (!isFunc(binding.value)) {
       console.warn('[v-debounce]: value must be a function')
       removeContext(el)
       return

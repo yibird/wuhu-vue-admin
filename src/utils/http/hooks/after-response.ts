@@ -1,6 +1,7 @@
 import { HTTP_STATUS, CONTENT_TYPE, HTTP_HEADER, API_STATUS } from '@/constants'
 import { ApiError } from '@/errors'
 import { notifySessionExpired } from '../sse'
+import { isNumber, isRecord } from '../../is'
 import { isWhiteListed } from '../util'
 
 import type { AfterResponseHook } from 'ky'
@@ -11,12 +12,7 @@ interface ResultEnvelope {
 }
 
 function isResultEnvelope(value: unknown): value is ResultEnvelope {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    'code' in value &&
-    typeof (value as { code: unknown }).code === 'number'
-  )
+  return isRecord(value) && 'code' in value && isNumber(value.code)
 }
 
 /**

@@ -1,4 +1,5 @@
 import { shallowRef, triggerRef } from 'vue'
+import { isObject } from '@/utils/is'
 import type { ShallowRef } from 'vue'
 import type {
   ComponentSchema,
@@ -43,7 +44,7 @@ export interface HistoryRecord {
  * 深拷贝纯 JSON 数据
  */
 export function clonePlain<T>(value: T): T {
-  if (value === null || typeof value !== 'object') return value
+  if (!isObject(value)) return value
   if (Array.isArray(value)) {
     return value.map((item) => clonePlain(item)) as unknown as T
   }

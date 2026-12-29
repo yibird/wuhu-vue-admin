@@ -1,5 +1,6 @@
 import { createVNode, render } from 'vue'
 import { Tooltip } from 'antdv-next'
+import { isNumber, isRecord, isString } from '@/utils/is'
 import type { AppContext, Directive, DirectiveBinding } from 'vue'
 import type { TooltipPlacement, TooltipProps } from 'antdv-next'
 
@@ -48,16 +49,14 @@ function isOverflowing(el: HTMLElement) {
 }
 
 function getOptions(value: EllipsisTooltipValue) {
-  return value && typeof value === 'object' ? value : undefined
+  return isRecord(value) ? value : undefined
 }
 
 function getContent(el: HTMLElement, value: EllipsisTooltipValue) {
   const options = getOptions(value)
   const content =
     options?.content ??
-    (typeof value === 'number' || typeof value === 'string'
-      ? value
-      : el.textContent)
+    (isNumber(value) || isString(value) ? value : el.textContent)
 
   return String(content ?? '').trim()
 }

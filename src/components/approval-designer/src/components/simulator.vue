@@ -206,6 +206,7 @@
 
 <script setup lang="ts">
 import { Icon } from '@/components/icon'
+import { isNullish } from '@/utils/is'
 import { APPROVAL_WORKFLOW_SELECTORS } from '../constants'
 import { getSimulationInputValue } from '../utils/assignee'
 import type {
@@ -247,7 +248,7 @@ const dynamicFields = computed(() =>
 
 function readStringField(key: string): string {
   const val = getSimulationInputValue(input.value, key)
-  return val === undefined || val === null ? '' : String(val)
+  return isNullish(val) ? '' : String(val)
 }
 
 function readNumberField(key: string): number {

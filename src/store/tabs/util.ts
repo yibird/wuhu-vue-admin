@@ -1,5 +1,6 @@
 import { partition } from 'es-toolkit/array/partition'
 import { getComponentName } from '@/router/utils/route'
+import { isNullish, isRecord, isString } from '@/utils/is'
 import type { IMenu, TabOption } from '#/config'
 import type { LocationQueryRaw } from 'vue-router'
 import type { ITab, TabTarget } from './types'
@@ -29,9 +30,7 @@ export function menuToTab(menu: IMenu): ITab {
  */
 export function toRouteTabKey(path: string, query?: LocationQueryRaw) {
   const params = Object.entries(query ?? {})
-    .filter(
-      ([, value]) => value !== undefined && value !== null && value !== ''
-    )
+    .filter(([, value]) => !isNullish(value) && value !== '')
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, value]) =>
       Array.isArray(value) ? `${key}=${value.join(',')}` : `${key}=${value}`
@@ -103,12 +102,12 @@ export function sanitizePersistedTabs(
   const valid: ITab[] = []
 
   for (const item of raw) {
-    if (!item || typeof item !== 'object') continue
+    if (!isRecord(item)) continue
     const candidate = item as Partial<ITab>
     if (
-      typeof candidate.key !== 'string' ||
+      !isString(candidate.key) ||
       !candidate.key ||
-      typeof candidate.path !== 'string' ||
+      !isString(candidate.path) ||
       !candidate.path
     ) {
       continue

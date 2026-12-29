@@ -45,6 +45,7 @@ import {
   isEffectiveFilterCondition,
   sanitizeFilterConditions,
 } from './filter'
+import { isRecord } from '@/utils/is'
 import { useColumnPresets, useFilterPresets } from './hooks'
 import { resolveToolbarItems } from './toolbar'
 import type {
@@ -360,7 +361,7 @@ watch(
 function extractBottomPaginationPlacement(
   pagination: TableProps['pagination']
 ): TablePlusPaginationPlacement | undefined {
-  if (!pagination || typeof pagination !== 'object') return undefined
+  if (!isRecord(pagination)) return undefined
   const raw = pagination.placement ?? pagination.position
   const bottom = Array.isArray(raw)
     ? raw.find((item) => item.includes('bottom'))

@@ -18,6 +18,7 @@
 
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
+import { isNullish } from '@/utils/is'
 import { useExposeWidgetMethods } from '../../config/sdk'
 
 defineOptions({ inheritAttrs: false })
@@ -74,7 +75,7 @@ function handleChange(key: string | number) {
 
 useExposeWidgetMethods({
   setActiveKey: (key) => {
-    if (key !== undefined && key !== null) {
+    if (!isNullish(key)) {
       currentKey.value = String(key)
     }
   },

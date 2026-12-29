@@ -401,6 +401,7 @@
 
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
+import { isNullish } from '@/utils/is'
 import { useDesignerContext } from '../../hooks'
 
 import type { FlatNodeRecord, StyleSchema } from '../../core'
@@ -474,7 +475,7 @@ const positionOptions = [
 
 function textOf(key: keyof StyleSchema) {
   const value = baseStyle.value[key]
-  return value === undefined || value === null ? '' : String(value)
+  return isNullish(value) ? '' : String(value)
 }
 
 function numberOf(key: keyof StyleSchema) {

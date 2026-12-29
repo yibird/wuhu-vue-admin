@@ -1,3 +1,4 @@
+import { isNullish, isRecord } from '@/utils/is'
 import type { DataSourceSchema, QuerySchema } from '../schema/types'
 
 export interface QueryExecuteOptions {
@@ -31,7 +32,7 @@ function buildUrl(
   if (method === 'GET' && Object.keys(rest).length) {
     const search = new URLSearchParams()
     for (const [key, value] of Object.entries(rest)) {
-      if (value !== undefined && value !== null) {
+      if (!isNullish(value)) {
         search.append(key, String(value))
       }
     }
@@ -48,14 +49,10 @@ function getByPath(source: unknown, path: string): unknown {
     .split('.')
     .map((s) => s.trim())
     .filter(Boolean)) {
-    if (
-      current === null ||
-      current === undefined ||
-      typeof current !== 'object'
-    ) {
+    if (!isRecord(current)) {
       return undefined
     }
-    current = (current as Record<string, unknown>)[segment]
+    current = current[segment]
   }
   return current
 }
@@ -64,8 +61,8 @@ function unwrapPayload(
   payload: unknown,
   dataSource: DataSourceSchema
 ): unknown {
-  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
-    const record = payload as Record<string, unknown>
+  if (isRecord(payload)) {
+    const record = payload
     const resultMap = dataSource.config.resultMap
     if (resultMap?.codeField && resultMap.successCode !== undefined) {
       const code = record[resultMap.codeField]

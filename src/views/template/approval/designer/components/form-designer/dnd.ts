@@ -7,6 +7,7 @@ import {
   PreventSelection,
 } from '@dnd-kit/dom'
 import type { Droppable, DroppableInput } from '@dnd-kit/dom'
+import { isRecord } from '@/utils/is'
 import type { FormNodeSchema } from '@/components/approval-designer'
 import type { PaletteItem } from './registry'
 import type { FormDropTarget } from './useFormDesigner'
@@ -532,21 +533,17 @@ export function createNodeCollisionDetector(
  * 判断对象是否为表单设计器拖拽源数据
  */
 export function isFormDndDragData(value: unknown): value is FormDndDragData {
-  if (!value || typeof value !== 'object') return false
-  const record = value as Record<string, unknown>
-  return record.kind === 'palette' || record.kind === 'node'
+  if (!isRecord(value)) return false
+  return value.kind === 'palette' || value.kind === 'node'
 }
 
 /**
  * 判断对象是否为表单设计器投放目标数据
  */
 export function isFormDndDropData(value: unknown): value is FormDndDropData {
-  if (!value || typeof value !== 'object') return false
-  const record = value as Record<string, unknown>
+  if (!isRecord(value)) return false
   return (
-    record.kind === 'root' ||
-    record.kind === 'container' ||
-    record.kind === 'node'
+    value.kind === 'root' || value.kind === 'container' || value.kind === 'node'
   )
 }
 

@@ -45,6 +45,7 @@
 import dayjs from 'dayjs'
 import { Exception } from '@wuhu-vue-ui/exception'
 import { isNetworkDisconnectedError } from '@/errors'
+import { isNullish } from '@/utils/is'
 import { useTabs } from '@/hooks'
 import type { ComponentPublicInstance } from 'vue'
 
@@ -76,7 +77,7 @@ const networkDisconnected = computed(
 )
 
 const normalizedError = computed(() => {
-  if (props.error === null || props.error === undefined) return null
+  if (isNullish(props.error)) return null
   return props.error instanceof Error
     ? props.error
     : new Error(String(props.error))

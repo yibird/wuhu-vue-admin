@@ -1,5 +1,6 @@
 import { autoFixSpec, formatSpecIssues, validateSpec } from '@json-render/core'
 import { type } from 'arktype'
+import { isRecord } from '@/utils/is'
 import { catalog } from './catalog'
 
 import type { ActionBinding, Spec, UIElement } from '@json-render/core'
@@ -29,7 +30,7 @@ const DYNAMIC_EXPR_KEYS = new Set([
 ])
 
 function isDynamicExpression(value: unknown): boolean {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return false
   }
   return Object.keys(value).some((key) => DYNAMIC_EXPR_KEYS.has(key))
@@ -73,10 +74,7 @@ function validateElementActions(
     for (const binding of bindings) {
       if (!(binding.action in catalog.actions)) continue
       const actionDef = catalog.actions[binding.action as CatalogActionName]
-      const params =
-        binding.params && typeof binding.params === 'object'
-          ? (binding.params as Record<string, unknown>)
-          : {}
+      const params = isRecord(binding.params) ? binding.params : {}
       const checked = validateRecordWithDynamic(actionDef.params, params)
       if (checked.error) {
         return `元素 "${elementKey}" 事件 ${eventName}(${binding.action}): ${checked.error}`
@@ -97,10 +95,7 @@ function validateCatalogSpec(spec: Spec): RenderSpecResult {
 
     const componentDef =
       catalog.components[element.type as CatalogComponentName]
-    const rawProps =
-      element.props && typeof element.props === 'object'
-        ? (element.props as Record<string, unknown>)
-        : {}
+    const rawProps = isRecord(element.props) ? element.props : {}
 
     const checked = validateRecordWithDynamic(componentDef.props, rawProps)
     if (checked.error) {

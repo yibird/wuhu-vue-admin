@@ -1,4 +1,5 @@
 import { computed, inject, provide, watch } from 'vue'
+import { isNullish } from '@/utils/is'
 import type { ComputedRef, Ref } from 'vue'
 
 import {
@@ -111,7 +112,7 @@ export function useNodeBinding(
     const model = definition.value?.model
     if (form && model) {
       const name = props.name
-      if (name !== undefined && name !== null && name !== '') {
+      if (!isNullish(name) && name !== '') {
         const modelValue = form.model.value?.[String(name)]
         if (modelValue !== undefined) {
           props[model.prop] = modelValue
@@ -138,7 +139,7 @@ export function useNodeBinding(
       const existing = result[model.event]
       result[model.event] = (payload?: unknown) => {
         const name = resolvedProps.value.name
-        if (name !== undefined && name !== null && name !== '') {
+        if (!isNullish(name) && name !== '') {
           form.model.value[String(name)] = payload
         }
         existing?.(payload)

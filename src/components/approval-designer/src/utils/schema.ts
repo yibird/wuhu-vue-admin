@@ -1,13 +1,10 @@
+import { isRecord } from '@/utils/is'
 import { WORKFLOW_SCHEMA_URI } from '../data'
 import type { ApprovalWorkflowSchema } from '../types'
 
 interface ParsedApprovalWorkflowSchema {
   schema?: ApprovalWorkflowSchema
   error?: string
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }
 
 function isApprovalWorkflowSchema(

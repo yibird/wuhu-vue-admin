@@ -4,6 +4,7 @@ import { accountLoginApi, mobileLoginApi } from '@/apis'
 import { menus } from '@/config'
 import { HTTP_STATUS } from '@/constants'
 import { getToken, removeToken, setToken } from '@/utils'
+import { isRecord } from '@/utils/is'
 import { dictStore } from '../dict'
 import { permissionStore } from '../permission'
 import { deduplicatedStorage } from '../storage'
@@ -28,7 +29,7 @@ export const authStore = defineStore('wuhu-vue-admin:auth', {
     storage: deduplicatedStorage,
     afterHydrate: ({ store }) => {
       const info = store.userInfo as unknown
-      if (info !== null && (typeof info !== 'object' || Array.isArray(info))) {
+      if (info !== null && !isRecord(info)) {
         store.userInfo = null
       }
       store.isAuthenticated = Boolean(store.accessToken && store.userInfo)

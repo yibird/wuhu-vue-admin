@@ -1,3 +1,4 @@
+import { isFunc, isNullish } from '@/utils/is'
 import { ExpressionError } from './types'
 import type {
   ExpressionFunction,
@@ -94,7 +95,7 @@ function resolveRootIdentifier(name: string, scope: ExpressionScope) {
 }
 
 function accessMember(object: unknown, property: unknown): unknown {
-  if (object === null || object === undefined) return undefined
+  if (isNullish(object)) return undefined
   const key = String(property)
   if (FORBIDDEN_PROPERTIES.has(key)) {
     throw new ExpressionError(`禁止访问属性 "${key}"`)
@@ -117,7 +118,7 @@ function evaluateNode(node: ExpressionNode, state: EvaluateState): unknown {
 
     case 'Member': {
       const object = evaluateNode(node.object, state)
-      if (object === null || object === undefined) return undefined
+      if (isNullish(object)) return undefined
       const property = node.computed
         ? evaluateNode(node.property, state)
         : (node.property as { name: string }).name
@@ -145,9 +146,7 @@ function evaluateNode(node: ExpressionNode, state: EvaluateState): unknown {
       if (node.operator === '||') {
         return left ? left : evaluateNode(node.right, state)
       }
-      return left === null || left === undefined
-        ? evaluateNode(node.right, state)
-        : left
+      return isNullish(left) ? evaluateNode(node.right, state) : left
     }
 
     case 'Conditional':
@@ -233,7 +232,7 @@ function evaluateCall(
   // 白名单函数：fn(...) 只能调用注册过的函数
   if (node.callee.type === 'Identifier') {
     const fn = state.functions[node.callee.name]
-    if (typeof fn !== 'function') {
+    if (!isFunc(fn)) {
       throw new ExpressionError(`未授权的函数 "${node.callee.name}"`)
     }
     return fn(...args)
@@ -242,7 +241,7 @@ function evaluateCall(
   if (node.callee.type === 'Member') {
     const { object, property } = node.callee
     const target = evaluateNode(object, state)
-    if (node.callee.optional && (target === null || target === undefined)) {
+    if (node.callee.optional && isNullish(target)) {
       return undefined
     }
     const key = node.callee.computed
@@ -257,7 +256,7 @@ function evaluateCall(
       target === state.options.scope.functions
     ) {
       const fn = state.functions[key]
-      if (typeof fn !== 'function') {
+      if (!isFunc(fn)) {
         throw new ExpressionError(`未授权的函数 "${key}"`)
       }
       return fn(...args)
@@ -265,9 +264,9 @@ function evaluateCall(
     if (!ALLOWED_METHODS.has(key)) {
       throw new ExpressionError(`未授权的方法 "${key}"`)
     }
-    if (target === null || target === undefined) return undefined
+    if (isNullish(target)) return undefined
     const method = (target as Record<string, unknown>)[key]
-    if (typeof method !== 'function') {
+    if (!isFunc(method)) {
       throw new ExpressionError(`"${key}" 不是可调用的方法`)
     }
     return (method as (...params: unknown[]) => unknown).apply(target, args)

@@ -33,6 +33,7 @@
 import { computed, reactive } from 'vue'
 import type { Ref } from 'vue'
 import { Icon } from '@/components/icon'
+import { isRecord } from '@/utils/is'
 import {
   provideWidgetFormModel,
   useExposeWidgetMethods,
@@ -86,8 +87,8 @@ useExposeWidgetMethods({
   resetFields: () => handleReset(),
   getFieldsValue: () => ({ ...resolvedModel.value }),
   setFieldsValue: (values) => {
-    if (values && typeof values === 'object') {
-      Object.assign(resolvedModel.value, values as Record<string, unknown>)
+    if (isRecord(values)) {
+      Object.assign(resolvedModel.value, values)
     }
   },
 })

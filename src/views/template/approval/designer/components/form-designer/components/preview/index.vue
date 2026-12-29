@@ -248,6 +248,7 @@
 import { computed, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { message } from 'antdv-next'
 import { cloneDeep } from 'es-toolkit/object/cloneDeep'
+import { isEmpty } from '@/utils/is'
 import { Icon } from '@/components/icon'
 import { formatSerialNumberPreview } from '@/components/approval-designer'
 import type {
@@ -541,12 +542,6 @@ function setFieldValue(node: FormNodeSchema, value: unknown) {
   syncFormulaValues()
 }
 
-function isEmptyValue(val: unknown): boolean {
-  if (val === undefined || val === null || val === '') return true
-  if (Array.isArray(val)) return val.length === 0
-  return false
-}
-
 function handleSubmit() {
   syncFormulaValues()
   clearReactiveObj(fieldErrors)
@@ -579,7 +574,7 @@ function handleSubmit() {
           if (!col.name) continue
           const cellVal = row[col.name]
           const cellKey = `${node.id}:${rowIdx}:${col.name}`
-          if (col.validation?.required && isEmptyValue(cellVal)) {
+          if (col.validation?.required && isEmpty(cellVal)) {
             const msg = col.validation.requiredMessage || `请填写${col.label}`
             cellErrors[cellKey] = msg
             if (!firstCellMsg) {
@@ -616,14 +611,14 @@ function handleSubmit() {
     }
 
     const val = formData[node.name]
-    if (rt.required && isEmptyValue(val)) {
+    if (rt.required && isEmpty(val)) {
       fieldErrors[node.id] =
         node.validation?.requiredMessage || `请填写${node.label}`
       errorCount += 1
       continue
     }
 
-    if (isEmptyValue(val)) continue
+    if (isEmpty(val)) continue
 
     if (typeof val === 'string') {
       if (

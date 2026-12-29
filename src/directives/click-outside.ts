@@ -1,4 +1,5 @@
 import type { Directive } from 'vue'
+import { isFunc } from '@/utils/is'
 
 type ClickOutsideHandler = (event: MouseEvent) => void
 
@@ -11,7 +12,7 @@ const instances = new WeakMap<HTMLElement, ClickOutsideContext>()
 
 export const clickOutside: Directive<HTMLElement, ClickOutsideHandler> = {
   mounted(el, binding) {
-    if (typeof binding.value !== 'function') {
+    if (!isFunc(binding.value)) {
       console.warn('[v-click-outside]: value must be a function')
       return
     }
@@ -35,7 +36,7 @@ export const clickOutside: Directive<HTMLElement, ClickOutsideHandler> = {
   updated(el, binding) {
     const context = instances.get(el)
     if (!context) return
-    if (typeof binding.value !== 'function') {
+    if (!isFunc(binding.value)) {
       return
     }
     context.callback = binding.value

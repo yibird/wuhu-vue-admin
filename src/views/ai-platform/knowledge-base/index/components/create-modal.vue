@@ -109,6 +109,7 @@
 
 <script setup lang="ts">
 import type { FormInstance } from 'antdv-next'
+import { isValidationError } from '@/utils/is'
 import { computed, nextTick, reactive, shallowRef, watch } from 'vue'
 import { IconPreview, IconSelector } from '@/components/icon-picker'
 import { knowledgeBaseTagOptions } from '../../data'
@@ -182,9 +183,5 @@ async function handleSubmit() {
   })
   submitting.value = false
   open.value = false
-}
-
-function isValidationError(error: unknown) {
-  return typeof error === 'object' && error !== null && 'errorFields' in error
 }
 </script>

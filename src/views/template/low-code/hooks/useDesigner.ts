@@ -1,6 +1,7 @@
 import { computed, reactive, shallowRef } from 'vue'
 import type { ComputedRef, ShallowRef } from 'vue'
 import { resolveSafeExternalUrl } from '@/utils'
+import { isFunc } from '@/utils/is'
 
 import {
   cloneComponentTree,
@@ -605,10 +606,9 @@ export function useDesigner(): DesignerApi {
     }
 
     if (definition.defaultChildren) {
-      const children =
-        typeof definition.defaultChildren === 'function'
-          ? definition.defaultChildren()
-          : definition.defaultChildren
+      const children = isFunc(definition.defaultChildren)
+        ? definition.defaultChildren()
+        : definition.defaultChildren
       node.children = children.map((child) => cloneComponentTree(child))
     }
     return node

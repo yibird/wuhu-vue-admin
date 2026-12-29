@@ -1,5 +1,6 @@
 import { cloneDeep } from 'es-toolkit/object/cloneDeep'
 import { resolveLlmConfig, streamChatCompletion } from '@/apis/ai'
+import { isRecord } from '@/utils/is'
 import type {
   ApprovalFormFieldType,
   ApprovalFormSchema,
@@ -227,10 +228,7 @@ function extractJsonBlock(raw: string): string {
  * 对 LLM 或本地生成的 Schema 进行归一化与强健性修复
  */
 function sanitizeGeneratedSchema(raw: unknown): ApprovalFormSchema {
-  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<
-    string,
-    unknown
-  >
+  const obj = isRecord(raw) ? raw : {}
   const rawFields = Array.isArray(obj.fields) ? obj.fields : []
   const usedIds = new Set<string>()
   const usedTopNames = new Set<string>()
@@ -279,8 +277,7 @@ function sanitizeGeneratedSchema(raw: unknown): ApprovalFormSchema {
   const rules: FormLinkageRule[] = rawRules
     .filter(
       (rule) =>
-        rule &&
-        typeof rule === 'object' &&
+        isRecord(rule) &&
         Array.isArray(rule.when?.conditions) &&
         Array.isArray(rule.actions)
     )

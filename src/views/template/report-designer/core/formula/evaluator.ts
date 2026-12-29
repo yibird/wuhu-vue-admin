@@ -1,3 +1,4 @@
+import { isRecord } from '@/utils/is'
 import type { ComputedValue, ComputeError } from '../../types'
 import type { FormulaNode } from './ast'
 
@@ -46,7 +47,7 @@ export function createError(code: ComputeError['__error']): ComputeError {
 }
 
 export function isErrorValue(value: ComputedValue): value is ComputeError {
-  return typeof value === 'object' && value !== null && '__error' in value
+  return isRecord(value) && '__error' in value
 }
 
 function toScalar(value: EvaluatedValue): ComputedValue {

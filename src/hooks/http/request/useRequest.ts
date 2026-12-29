@@ -6,6 +6,7 @@ import {
   watch,
   type Ref,
 } from 'vue'
+import { isFunc } from '@/utils/is'
 import {
   getCacheEntry,
   isCacheFresh,
@@ -429,10 +430,9 @@ export function useRequest<R, P extends unknown[]>(
   }
 
   function mutate(updater: R | ((oldData: R | undefined) => R)): R {
-    const next =
-      typeof updater === 'function'
-        ? (updater as (oldData: R | undefined) => R)(data.value)
-        : updater
+    const next = isFunc(updater)
+      ? (updater as (oldData: R | undefined) => R)(data.value)
+      : updater
     data.value = next
     const key = resolveKey(lastParams)
     if (key !== undefined) {

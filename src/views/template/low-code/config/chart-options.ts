@@ -1,3 +1,5 @@
+import { isRecord } from '@/utils/is'
+
 export const DEFAULT_CHART_PALETTE = [
   '#1677ff',
   '#13c2c2',
@@ -9,10 +11,7 @@ export const DEFAULT_CHART_PALETTE = [
 
 export function normalizeChartRows(data: unknown): Record<string, unknown>[] {
   return Array.isArray(data)
-    ? data.filter(
-        (item): item is Record<string, unknown> =>
-          Boolean(item) && typeof item === 'object'
-      )
+    ? data.filter((item): item is Record<string, unknown> => isRecord(item))
     : []
 }
 

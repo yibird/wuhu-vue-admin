@@ -101,6 +101,7 @@
 
 <script setup lang="ts">
 import dayjs from 'dayjs'
+import { isBool, isNullish, isObject } from '@/utils/is'
 import { collectNodes, getAssigneeLabel } from '@/components/approval-designer'
 import type {
   ApprovalFormSchema,
@@ -129,12 +130,12 @@ const displaySerialNumber = computed(
 )
 
 function formatValue(val: unknown): string {
-  if (val === undefined || val === null || val === '') return '—'
-  if (typeof val === 'boolean') return val ? '是' : '否'
+  if (isNullish(val) || val === '') return '—'
+  if (isBool(val)) return val ? '是' : '否'
   if (Array.isArray(val)) {
     return val.length ? val.map((item) => formatValue(item)).join('、') : '—'
   }
-  if (typeof val === 'object') {
+  if (isObject(val)) {
     return JSON.stringify(val)
   }
   return String(val)

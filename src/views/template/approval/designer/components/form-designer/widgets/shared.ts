@@ -1,6 +1,7 @@
 import dayjs from 'dayjs'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
 import { cloneDeep } from 'es-toolkit/object/cloneDeep'
+import { isRecord } from '@/utils/is'
 import type { Dayjs } from 'dayjs'
 import type {
   FormOptionItem,
@@ -110,12 +111,9 @@ export function normalizeOptions(raw: unknown): FormOptionItem[] {
   if (!Array.isArray(raw)) return []
   return raw
     .map((item, index): FormOptionItem | null => {
-      if (!item || typeof item !== 'object') return null
-      const record = item as Record<string, unknown>
-      const label = String(record.label ?? record.value ?? `选项${index + 1}`)
-      const value = String(
-        record.value ?? record.label ?? `option_${index + 1}`
-      )
+      if (!isRecord(item)) return null
+      const label = String(item.label ?? item.value ?? `选项${index + 1}`)
+      const value = String(item.value ?? item.label ?? `option_${index + 1}`)
       return { label, value }
     })
     .filter((item): item is FormOptionItem => item !== null)

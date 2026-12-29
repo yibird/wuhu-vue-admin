@@ -1,3 +1,4 @@
+import { isRecord } from '@/utils/is'
 import { getExecutionDescendants } from './compiler'
 import type {
   JsonValue,
@@ -296,11 +297,7 @@ export async function executeWorkflow(
                 Date.parse(execution.startedAt ?? execution.finishedAt)
               outputs[`${step.nodeId}.output`] = execution.output
               outputs[`${step.nodeId}.result`] = execution.output
-              if (
-                execution.output &&
-                typeof execution.output === 'object' &&
-                !Array.isArray(execution.output)
-              ) {
+              if (isRecord(execution.output)) {
                 Object.entries(execution.output).forEach(([port, value]) => {
                   outputs[`${step.nodeId}.${port}`] = value
                 })

@@ -1,5 +1,6 @@
 import { Modal, message, notification } from 'antdv-next'
 import { resolveSafeExternalUrl } from '@/utils'
+import { isNullish, isObject, isRecord } from '@/utils/is'
 import { createNodeId } from '../schema'
 import type { EventFlowNode, EventFlowNodeType } from '../schema/types'
 import type { RuntimeApi } from './runtime'
@@ -284,8 +285,8 @@ function interpolateText(
   if (!template.includes('{{')) return template
   return template.replace(/\{\{([^}]+)\}\}/g, (_, expr: string) => {
     const val = runtime.evaluate(expr.trim(), { fallback: '', scope })
-    if (val === undefined || val === null) return ''
-    return typeof val === 'object' ? JSON.stringify(val) : String(val)
+    if (isNullish(val)) return ''
+    return isObject(val) ? JSON.stringify(val) : String(val)
   })
 }
 
@@ -318,30 +319,24 @@ function parseJsonOrExpr(
   scope: Record<string, unknown>
 ): Record<string, unknown> | undefined {
   if (!raw) return undefined
-  if (typeof raw === 'object' && !Array.isArray(raw)) {
-    return raw as Record<string, unknown>
+  if (isRecord(raw)) {
+    return raw
   }
   const text = String(raw).trim()
   if (!text) return undefined
   try {
     const parsed = JSON.parse(text) as unknown
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    if (isRecord(parsed)) {
       const resolved: Record<string, unknown> = {}
-      for (const [key, value] of Object.entries(
-        parsed as Record<string, unknown>
-      )) {
+      for (const [key, value] of Object.entries(parsed)) {
         resolved[key] = resolveField(value, false, runtime, scope)
       }
       return resolved
     }
   } catch {
     const evaluated = runtime.evaluate(text, { fallback: undefined, scope })
-    if (
-      evaluated &&
-      typeof evaluated === 'object' &&
-      !Array.isArray(evaluated)
-    ) {
-      return evaluated as Record<string, unknown>
+    if (isRecord(evaluated)) {
+      return evaluated
     }
   }
   return undefined
@@ -504,7 +499,7 @@ export async function executeEventFlow(
               title,
               status: 'success',
               duration: Date.now() - stepStart,
-              detail: `${varName} = ${typeof resolved === 'object' ? JSON.stringify(resolved) : String(resolved)}`,
+              detail: `${varName} = ${isObject(resolved) ? JSON.stringify(resolved) : String(resolved)}`,
               output: resolved,
               timestamp: stepStart,
             })

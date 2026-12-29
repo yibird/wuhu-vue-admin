@@ -1,3 +1,4 @@
+import { isEmpty, isNullish, isNumber, isRecord, isString } from '@/utils/is'
 import type {
   TablePlusFilterCondition,
   TablePlusFilterFieldMeta,
@@ -234,20 +235,16 @@ export function getRecordFieldValue(
   record: Record<string, unknown>,
   dataIndex: TablePlusFilterFieldMeta['dataIndex']
 ): unknown {
-  if (dataIndex === undefined || dataIndex === null) return undefined
+  if (isNullish(dataIndex)) return undefined
   if (!Array.isArray(dataIndex)) {
     return record[String(dataIndex)]
   }
   let current: unknown = record
   for (const segment of dataIndex) {
-    if (
-      current === null ||
-      current === undefined ||
-      typeof current !== 'object'
-    ) {
+    if (!isRecord(current)) {
       return undefined
     }
-    current = (current as Record<string, unknown>)[String(segment)]
+    current = current[String(segment)]
   }
   return current
 }
@@ -263,9 +260,9 @@ export function inferFilterFieldType(
   if (hasOptions) return 'select'
   for (const row of rows) {
     const val = getRecordFieldValue(row, dataIndex)
-    if (val === undefined || val === null || val === '') continue
-    if (typeof val === 'number') return 'number'
-    if (typeof val === 'string' && ISO_DATE_PREFIX.test(val.trim())) {
+    if (isNullish(val) || val === '') continue
+    if (isNumber(val)) return 'number'
+    if (isString(val) && ISO_DATE_PREFIX.test(val.trim())) {
       return 'date'
     }
     return 'text'
@@ -284,7 +281,7 @@ export function collectDistinctFilterOptions(
   const options: TablePlusFilterOption[] = []
   for (const row of rows) {
     const raw = getRecordFieldValue(row, dataIndex)
-    if (typeof raw !== 'string' && typeof raw !== 'number') continue
+    if (!isString(raw) && !isNumber(raw)) continue
     if (raw === '' || seen.has(raw)) continue
     seen.add(raw)
     options.push({ label: String(raw), value: raw })
@@ -292,14 +289,8 @@ export function collectDistinctFilterOptions(
   return options
 }
 
-function isEmptyCell(value: unknown): boolean {
-  if (value === undefined || value === null || value === '') return true
-  if (Array.isArray(value)) return value.length === 0
-  return false
-}
-
 function normalizeDateKey(value: unknown): string {
-  if (value === undefined || value === null) return ''
+  if (isNullish(value)) return ''
   const raw = String(value).trim()
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(raw)
   return match ? match[1] : raw
@@ -318,9 +309,9 @@ export function matchesFilterCondition(
   const cell = getRecordFieldValue(record, fieldMeta.dataIndex)
   const { operator, value } = condition
 
-  if (operator === 'empty') return isEmptyCell(cell)
-  if (operator === 'notEmpty') return !isEmptyCell(cell)
-  if (isEmptyCell(cell)) return false
+  if (operator === 'empty') return isEmpty(cell)
+  if (operator === 'notEmpty') return !isEmpty(cell)
+  if (isEmpty(cell)) return false
 
   if (fieldMeta.type === 'number') {
     const left = Number(cell)

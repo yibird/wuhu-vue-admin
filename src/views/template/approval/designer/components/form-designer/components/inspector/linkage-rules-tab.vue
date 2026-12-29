@@ -179,7 +179,7 @@
                 @update:value="
                   (v: number | null) =>
                     updateRuleCondition(rule, cIdx, {
-                      value: v === null || v === undefined ? '' : String(v),
+                      value: isNullish(v) ? '' : String(v),
                     })
                 "
               />
@@ -256,6 +256,7 @@ import type {
   FormLinkageRule,
   FormNodeSchema,
 } from '@/components/approval-designer'
+import { isNullish } from '@/utils/is'
 import { normalizeOptions } from '../../schema'
 
 const props = defineProps<{

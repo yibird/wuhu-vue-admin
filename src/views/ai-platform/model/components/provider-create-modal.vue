@@ -38,6 +38,7 @@
 
 <script setup lang="ts">
 import type { FormInstance } from 'antdv-next'
+import { isValidationError } from '@/utils/is'
 import { reactive, shallowRef, watch } from 'vue'
 import { protocolOptions } from '../data'
 import type {
@@ -105,10 +106,6 @@ async function handleSubmit() {
     endpoint: form.endpoint.trim().replace(/\/$/, ''),
   })
   open.value = false
-}
-
-function isValidationError(error: unknown) {
-  return typeof error === 'object' && error !== null && 'errorFields' in error
 }
 
 function createUniqueValue(label: string, existingValues: string[]) {

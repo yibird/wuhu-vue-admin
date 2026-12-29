@@ -18,6 +18,8 @@ import {
   TreeSelect,
 } from 'antdv-next'
 import type { Component } from 'vue'
+import { isRecord } from '@/utils/is'
+export { isValidationError } from '@/utils/is'
 import type { FormPlusOption } from './types'
 
 /**
@@ -213,18 +215,6 @@ export function toFormOptions(options?: readonly unknown[]): FormPlusOption[] {
   if (!options?.length) return []
 
   return options.filter(
-    (item): item is FormPlusOption =>
-      typeof item === 'object' && item !== null && 'value' in item
+    (item): item is FormPlusOption => isRecord(item) && 'value' in item
   )
-}
-
-/**
- * 判断是否为 antdv 校验错误(替代仓库里多处重复实现)
- *
- * @param error 捕获到的异常
- */
-export function isValidationError(
-  error: unknown
-): error is { errorFields: unknown[] } {
-  return typeof error === 'object' && error !== null && 'errorFields' in error
 }

@@ -70,6 +70,7 @@
 
 <script setup lang="ts">
 import { message, Modal } from 'antdv-next'
+import { isValidationError } from '@/utils/is'
 import { useLoading } from '@/hooks'
 import CalendarAside from './components/aside.vue'
 import CalendarBoard from './components/board.vue'
@@ -133,10 +134,6 @@ const eventModalTitle = computed(() =>
   editingEventId.value ? '编辑日程' : '新建日程'
 )
 
-function isFormValidationError(error: unknown) {
-  return typeof error === 'object' && error !== null && 'errorFields' in error
-}
-
 watch(eventModalOpen, async (open) => {
   if (!open) return
   await nextTick()
@@ -151,7 +148,7 @@ async function handleSubmitEvent() {
   try {
     await eventFormRef.value?.validate()
   } catch (error: unknown) {
-    if (!isFormValidationError(error)) throw error
+    if (!isValidationError(error)) throw error
     return
   }
 

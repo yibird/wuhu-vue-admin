@@ -1,3 +1,4 @@
+import { isRecord } from '@/utils/is'
 import {
   LocaleType,
   getSheetsEmptySnapshot,
@@ -290,10 +291,6 @@ function createLegacySheet(sheet: LegacySheet): IWorksheetData {
       ])
     ),
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }
 
 function isPrintSettings(value: unknown): value is PrintSettings {

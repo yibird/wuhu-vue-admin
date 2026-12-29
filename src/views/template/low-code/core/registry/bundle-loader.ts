@@ -1,4 +1,5 @@
 import { markRaw } from 'vue'
+import { isFunc, isObject, isRecord, isString } from '@/utils/is'
 import type { Component } from 'vue'
 import type { BundleSchema } from '../schema/types'
 
@@ -106,15 +107,14 @@ async function verifyIntegrity(content: string, integrity: string) {
 
 function isValidVueComponent(candidate: unknown): candidate is Component {
   if (!candidate) return false
-  if (typeof candidate === 'function') return true
-  if (typeof candidate === 'object') {
-    const record = candidate as Record<string, unknown>
+  if (isFunc(candidate)) return true
+  if (isRecord(candidate)) {
     return (
-      typeof record.render === 'function' ||
-      typeof record.setup === 'function' ||
-      typeof record.template === 'string' ||
-      typeof record.__vccOpts === 'object' ||
-      typeof record.name === 'string'
+      isFunc(candidate.render) ||
+      isFunc(candidate.setup) ||
+      isString(candidate.template) ||
+      isObject(candidate.__vccOpts) ||
+      isString(candidate.name)
     )
   }
   return false
@@ -438,9 +438,8 @@ export class BundleLoader {
     const raw = (window as unknown as Record<string, unknown>)[globalName]
     if (!raw) return undefined
     if (isValidVueComponent(raw)) return markRaw(raw)
-    if (typeof raw === 'object') {
-      const record = raw as Record<string, unknown>
-      const candidate = record.default ?? record[type]
+    if (isRecord(raw)) {
+      const candidate = raw.default ?? raw[type]
       if (isValidVueComponent(candidate)) return markRaw(candidate)
     }
     return undefined

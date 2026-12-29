@@ -1,4 +1,5 @@
 import dayjs from 'dayjs'
+import { isEmpty } from '@/utils/is'
 import type {
   ApprovalBranch,
   ApprovalConditionRule,
@@ -8,12 +9,6 @@ import type {
   ApprovalSimulationStep,
 } from '../types'
 import { getSimulationInputValue, resolveNodeAssignees } from './assignee'
-
-function isEmptyValue(value: unknown): boolean {
-  if (value === undefined || value === null || value === '') return true
-  if (Array.isArray(value)) return value.length === 0
-  return false
-}
 
 export function ruleMatches(
   rule: ApprovalConditionRule,
@@ -27,9 +22,9 @@ export function ruleMatches(
 
   switch (rule.operator) {
     case 'empty':
-      return isEmptyValue(rawValue)
+      return isEmpty(rawValue)
     case 'notEmpty':
-      return !isEmptyValue(rawValue)
+      return !isEmpty(rawValue)
     case 'eq':
       return strValue === String(rule.value)
     case 'neq':

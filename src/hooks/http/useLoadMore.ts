@@ -1,4 +1,5 @@
 import { computed, shallowRef, watch } from 'vue'
+import { isFunc } from '@/utils/is'
 import { useRequest } from './request/index.ts'
 import { noop, toArray, toError } from './request/utils.ts'
 import {
@@ -282,8 +283,7 @@ export function useLoadMore<T, Q extends PageQuery = PageQuery>(
   }
 
   function mutate(nextList: T[] | ((oldList: T[]) => T[])): T[] {
-    const next =
-      typeof nextList === 'function' ? nextList(list.value) : nextList
+    const next = isFunc(nextList) ? nextList(list.value) : nextList
     list.value = [...next]
     return list.value
   }

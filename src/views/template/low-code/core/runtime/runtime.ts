@@ -1,4 +1,5 @@
 import { computed, reactive, ref, toValue, watch } from 'vue'
+import { isObject } from '@/utils/is'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import { evaluateExpression, expressionFunctions } from '../expression'
 import { componentRegistry } from '../registry'
@@ -126,9 +127,7 @@ export function createRuntime(options: RuntimeOptions): RuntimeApi {
     () => toValue(options.page) ?? schemaRef.value.pages[0]
   )
   const device = (
-    options.device && typeof options.device === 'object'
-      ? options.device
-      : ref(options.device ?? 'pc')
+    isObject(options.device) ? options.device : ref(options.device ?? 'pc')
   ) as Ref<DeviceKind>
   const routeParams = options.routeParams ?? {}
   const user = reactive<Record<string, unknown>>(

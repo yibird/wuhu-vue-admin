@@ -69,6 +69,7 @@
 <script setup lang="ts">
 import { useMediaQuery } from '@vueuse/core'
 import { Icon } from '@/components/icon'
+import { isNullish } from '@/utils/is'
 import { JsonView } from '@/components/json-view'
 import type { LogDetailField, LogDetailGroup } from './types'
 
@@ -112,6 +113,6 @@ const isNarrowScreen = useMediaQuery('(max-width: 768px)')
 const drawerSize = computed(() => (isNarrowScreen.value ? '100%' : 760))
 
 function formatValue(value: LogDetailField['value']) {
-  return value === undefined || value === null || value === '' ? '-' : value
+  return isNullish(value) || value === '' ? '-' : value
 }
 </script>

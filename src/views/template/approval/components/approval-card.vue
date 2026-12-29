@@ -104,7 +104,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Icon } from '@/components/icon'
-import { getIconPaletteColor, renderIcon } from '@/utils'
+import { renderIcon } from '@/utils'
 import { definitionStateMeta, formatDateTime } from '../shared'
 import type { ApprovalDefinitionResp } from '@/apis'
 import type { MenuProps } from 'antdv-next'
@@ -134,10 +134,15 @@ const emits = defineEmits<{
 const stateMeta = computed(() => definitionStateMeta[props.definition.state])
 
 const iconStyle = computed(() => {
-  const color = getIconPaletteColor(props.definition.id)
+  const seed = props.definition.id
+  let hash = 0
+  for (let index = 0; index < seed.length; index++) {
+    hash = (hash * 31 + seed.charCodeAt(index)) | 0
+  }
+  const hue = Math.abs(hash) % 360
   return {
-    backgroundColor: color.background,
-    color: color.foreground,
+    backgroundColor: `hsl(${hue} 85% 93%)`,
+    color: `hsl(${hue} 70% 42%)`,
   }
 })
 

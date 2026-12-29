@@ -134,7 +134,7 @@
 </template>
 
 <script setup lang="ts">
-import { getIconPaletteForeground, renderIcon } from '@/utils'
+import { renderIcon } from '@/utils'
 import type { ArticleAction, ArticleItem } from '../../types'
 
 const props = defineProps<{
@@ -145,9 +145,20 @@ const emits = defineEmits<{
   action: [key: ArticleAction, item: ArticleItem]
 }>()
 
+function resolveIconForeground(background: string) {
+  const match = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(background)
+  if (!match) return '#334155'
+  const luminance =
+    (0.2126 * Number.parseInt(match[1], 16) +
+      0.7152 * Number.parseInt(match[2], 16) +
+      0.0722 * Number.parseInt(match[3], 16)) /
+    255
+  return luminance > 0.58 ? '#334155' : '#FFFFFF'
+}
+
 const iconStyle = computed(() => ({
   backgroundColor: props.item.iconBackground,
-  color: getIconPaletteForeground(props.item.iconBackground),
+  color: resolveIconForeground(props.item.iconBackground),
 }))
 
 const visibleTags = computed(() => props.item.tags.slice(0, 2))

@@ -151,6 +151,7 @@
 import { message } from 'antdv-next'
 import { computed, reactive, shallowRef } from 'vue'
 import { Icon } from '@/components'
+import { isObject } from '@/utils/is'
 import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 
 import { createNodeId } from '../../core'
@@ -195,7 +196,7 @@ function openEdit(item: VariableSchema) {
   form.initialText =
     val === undefined
       ? ''
-      : typeof val === 'object'
+      : isObject(val)
         ? JSON.stringify(val, null, 2)
         : String(val)
   form.description = item.description ?? ''
@@ -280,7 +281,7 @@ function removeVariable(id: string) {
 function formatRuntimeVal(val: unknown): string {
   if (val === undefined) return 'undefined'
   if (val === null) return 'null'
-  if (typeof val === 'object') return JSON.stringify(val)
+  if (isObject(val)) return JSON.stringify(val)
   return String(val)
 }
 

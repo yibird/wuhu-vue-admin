@@ -1,4 +1,5 @@
 import type { IWorkbookData } from '@univerjs/core'
+import { isRecord } from '@/utils/is'
 
 /**
  * 单元格错误值
@@ -227,5 +228,5 @@ export const DEFAULT_ROW_HEIGHT = 24
 export const DEFAULT_COL_WIDTH = 96
 
 export function isComputeError(value: ComputedValue): value is ComputeError {
-  return typeof value === 'object' && value !== null && '__error' in value
+  return isRecord(value) && '__error' in value
 }

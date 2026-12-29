@@ -169,6 +169,7 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { Icon } from '@/components/icon'
+import { isNullish, isNumber, isRecord } from '@/utils/is'
 
 import { validateExpression } from '../../core'
 import type { FlatNodeRecord, PropField } from '../../core'
@@ -186,15 +187,13 @@ const bindingError = shallowRef('')
 
 const bindable = computed(() => props.field.bindable !== false)
 const binding = computed(() => props.node.bindings?.[props.field.key])
-const isBound = computed(
-  () => binding.value !== undefined && binding.value !== null
-)
+const isBound = computed(() => !isNullish(binding.value))
 const value = computed(() => props.node.props?.[props.field.key])
 const stringValue = computed(() =>
-  value.value === undefined || value.value === null ? '' : String(value.value)
+  isNullish(value.value) ? '' : String(value.value)
 )
 const numberValue = computed(() =>
-  typeof value.value === 'number' ? value.value : undefined
+  isNumber(value.value) ? value.value : undefined
 )
 const colorValue = computed(() => {
   const text = stringValue.value
@@ -231,7 +230,7 @@ function onBooleanChange(next: unknown) {
 
 function onRadioChange(event: unknown) {
   const extracted =
-    event && typeof event === 'object' && 'target' in event
+    isRecord(event) && 'target' in event
       ? (event as { target: { value: unknown } }).target.value
       : event
   commit(extracted)

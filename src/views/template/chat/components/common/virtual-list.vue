@@ -34,6 +34,7 @@
 
 <script setup lang="ts" generic="T">
 import { useVirtualizer } from '@tanstack/vue-virtual'
+import { isFunc } from '@/utils/is'
 import {
   ResizeContainer,
   type ResizeContainerResizeEvent,
@@ -85,7 +86,7 @@ const virtualizerOptions = computed(() => ({
   count: props.items.length,
   getScrollElement,
   estimateSize: (index: number) =>
-    typeof props.estimateSize === 'function'
+    isFunc(props.estimateSize)
       ? props.estimateSize(props.items[index] as T, index)
       : props.estimateSize,
   getItemKey: (index: number) =>

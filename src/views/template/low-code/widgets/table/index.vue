@@ -73,6 +73,7 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { Icon } from '@/components/icon'
+import { isNullish } from '@/utils/is'
 import { useExposeWidgetMethods, useWidgetContext } from '../../config/sdk'
 
 defineOptions({ inheritAttrs: false })
@@ -220,7 +221,7 @@ const rowSelectionConfig = computed(() =>
 )
 
 function formatCellText(val: unknown): string {
-  return val === undefined || val === null ? '-' : String(val)
+  return isNullish(val) ? '-' : String(val)
 }
 
 function isTagCell(col: MarsTableColumn, text: unknown): boolean {

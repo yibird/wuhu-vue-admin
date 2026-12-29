@@ -27,6 +27,7 @@
 
 <script lang="ts" setup>
 import type { TablePaginationConfig, TableProps } from 'antdv-next'
+import { isRecord } from '@/utils/is'
 import { useContext } from '../../context'
 
 type TablePaginationPlacement = NonNullable<
@@ -67,10 +68,7 @@ const resolvedRowSelection = computed(() => {
 const resolvedPagination = computed<TableProps['pagination']>(() => {
   if (!showPagination.value) return false
 
-  const base =
-    pagination.value && typeof pagination.value === 'object'
-      ? pagination.value
-      : {}
+  const base = isRecord(pagination.value) ? pagination.value : {}
   const { position, placement, ...rest } = base
   const existing = Array.isArray(placement)
     ? placement

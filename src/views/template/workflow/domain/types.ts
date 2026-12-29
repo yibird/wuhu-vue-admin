@@ -1,3 +1,5 @@
+import { isBool, isNumber, isRecord, isString } from '@/utils/is'
+
 export const WORKFLOW_DSL_VERSION = '0.0.1' as const
 export const WORKFLOW_SCHEMA_URL =
   'https://wuhu.dev/schemas/workflow/0.0.1/schema.json'
@@ -11,15 +13,10 @@ export type JsonValue =
 
 export function isJsonValue(value: unknown): value is JsonValue {
   if (value === null) return true
-  if (
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  )
-    return true
+  if (isString(value) || isNumber(value) || isBool(value)) return true
   if (Array.isArray(value)) return value.every(isJsonValue)
-  if (typeof value !== 'object') return false
-  return Object.values(value as Record<string, unknown>).every(isJsonValue)
+  if (!isRecord(value)) return false
+  return Object.values(value).every(isJsonValue)
 }
 
 export type WorkflowNodeKind =

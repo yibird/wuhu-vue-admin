@@ -1,4 +1,5 @@
 import dayjs from 'dayjs'
+import { isEmpty, isNullish, isObject, isString } from '@/utils/is'
 import type { ExpressionFunction } from './types'
 
 type UnknownRecord = Record<string, unknown>
@@ -10,7 +11,7 @@ function toNumber(value: unknown, fallback = 0) {
 
 function toArray(value: unknown): unknown[] {
   if (Array.isArray(value)) return value
-  if (value === null || value === undefined) return []
+  if (isNullish(value)) return []
   return [value]
 }
 
@@ -37,9 +38,9 @@ export const expressionFunctions: Record<string, ExpressionFunction> = {
     return dayjs().format('YYYY-MM-DD')
   },
   len(value) {
-    if (typeof value === 'string' || Array.isArray(value)) return value.length
+    if (isString(value) || Array.isArray(value)) return value.length
     if (value instanceof Map || value instanceof Set) return value.size
-    if (value && typeof value === 'object') return Object.keys(value).length
+    if (isObject(value)) return Object.keys(value).length
     return 0
   },
   upper(value) {
@@ -76,7 +77,7 @@ export const expressionFunctions: Record<string, ExpressionFunction> = {
     return toNumber(value)
   },
   str(value) {
-    return value === null || value === undefined ? '' : String(value)
+    return isNullish(value) ? '' : String(value)
   },
   bool(value) {
     return Boolean(value)
@@ -120,7 +121,7 @@ export const expressionFunctions: Record<string, ExpressionFunction> = {
     const seen = new Set<unknown>()
     const result: unknown[] = []
     for (const item of toArray(value)) {
-      const key = typeof item === 'object' ? JSON.stringify(item) : item
+      const key = isObject(item) ? JSON.stringify(item) : item
       if (seen.has(key)) continue
       seen.add(key)
       result.push(item)
@@ -154,16 +155,10 @@ export const expressionFunctions: Record<string, ExpressionFunction> = {
     return toArray(value).includes(keyword)
   },
   isEmpty(value) {
-    if (value === null || value === undefined || value === '') return true
-    if (Array.isArray(value)) return value.length === 0
-    if (value instanceof Map || value instanceof Set) return value.size === 0
-    if (typeof value === 'object') return Object.keys(value).length === 0
-    return false
+    return isEmpty(value)
   },
   defaultTo(value, fallback) {
-    return value === null || value === undefined || value === ''
-      ? fallback
-      : value
+    return isNullish(value) || value === '' ? fallback : value
   },
   concat(...args) {
     if (args.some((item) => Array.isArray(item))) {

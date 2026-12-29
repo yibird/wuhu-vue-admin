@@ -1,5 +1,6 @@
 import { message } from 'antdv-next'
 import { resolveSafeExternalUrl } from '@/utils'
+import { isFunc, isRecord } from '@/utils/is'
 import type { ValueSchema } from '../schema/types'
 import type { RuntimeApi } from './runtime'
 
@@ -69,10 +70,9 @@ class ActionRegistry {
 export const actionRegistry = new ActionRegistry()
 
 export function parseValueSchema(value: unknown): ValueSchema | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const candidate = value as { type?: string; value?: unknown }
-  if (candidate.type === 'value' || candidate.type === 'expression') {
-    return candidate as ValueSchema
+  if (!isRecord(value)) return undefined
+  if (value.type === 'value' || value.type === 'expression') {
+    return value as unknown as ValueSchema
   }
   return undefined
 }
@@ -124,9 +124,8 @@ export function setupBuiltinActions() {
       },
     ],
     handler: ({ params, runtime }) => {
-      const values = params.values
-      if (values && typeof values === 'object') {
-        runtime.setVariables(values as Record<string, unknown>)
+      if (isRecord(params.values)) {
+        runtime.setVariables(params.values)
       }
     },
   })
@@ -199,7 +198,7 @@ export function setupBuiltinActions() {
       const content = String(params.content ?? '')
       const duration = Number(params.duration ?? 2)
       const handler = message[type as 'success' | 'info' | 'warning' | 'error']
-      if (typeof handler === 'function') handler({ content, duration })
+      if (isFunc(handler)) handler({ content, duration })
     },
   })
 

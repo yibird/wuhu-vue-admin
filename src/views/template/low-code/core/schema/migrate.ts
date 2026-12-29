@@ -1,3 +1,4 @@
+import { isRecord } from '@/utils/is'
 import { SCHEMA_VERSION } from './types'
 import type {
   ApplicationSchema,
@@ -18,10 +19,6 @@ export interface SchemaValidationResult {
   valid: boolean
   errors: string[]
   schema?: ApplicationSchema
-}
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
 function normalizeMaterialKind(raw: unknown): MaterialKind {

@@ -1,4 +1,5 @@
 import { computed, shallowReactive } from 'vue'
+import { isFunc } from '@/utils/is'
 import { toFormOptions } from '../options'
 import type {
   FormPlusContext,
@@ -98,7 +99,7 @@ export function useFormOptions(options: UseFormOptionsOptions) {
 
   function resolveCacheKey(schema: FormPlusSchema) {
     if (!schema.cacheKey) return undefined
-    return typeof schema.cacheKey === 'function'
+    return isFunc(schema.cacheKey)
       ? schema.cacheKey(options.getContext())
       : schema.cacheKey
   }

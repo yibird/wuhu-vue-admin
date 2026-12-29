@@ -1,3 +1,4 @@
+import { isFunc } from '@/utils/is'
 import { noop } from './utils.ts'
 
 /**
@@ -46,7 +47,7 @@ export function resolveCacheKey<P extends unknown[]>(
   params: P
 ): string | undefined {
   if (typeof cacheKey === 'string') return cacheKey
-  if (typeof cacheKey === 'function') return cacheKey(params)
+  if (isFunc(cacheKey)) return cacheKey(params)
   return undefined
 }
 

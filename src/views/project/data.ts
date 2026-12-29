@@ -1,4 +1,5 @@
 import dayjs from 'dayjs'
+import { isFunc, isNullish, isString } from '@/utils/is'
 
 import type {
   MilestoneStatus,
@@ -102,7 +103,7 @@ export function formatDateTime(value?: string) {
  * @returns 千分位人民币文本
  */
 export function formatMoney(value?: number) {
-  if (value === undefined || value === null) return '-'
+  if (isNullish(value)) return '-'
   return `¥${value.toLocaleString('zh-CN')}`
 }
 
@@ -113,11 +114,9 @@ export function formatMoney(value?: number) {
  */
 export function toDateValue(value: unknown): string | undefined {
   if (!value) return undefined
-  if (typeof value === 'string') return dayjs(value).format('YYYY-MM-DD')
+  if (isString(value)) return dayjs(value).format('YYYY-MM-DD')
   const candidate = value as { format?: (template: string) => string }
-  return typeof candidate.format === 'function'
-    ? candidate.format('YYYY-MM-DD')
-    : undefined
+  return isFunc(candidate.format) ? candidate.format('YYYY-MM-DD') : undefined
 }
 
 /**

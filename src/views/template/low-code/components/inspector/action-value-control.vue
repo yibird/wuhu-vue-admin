@@ -73,6 +73,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { isNullish, isObject } from '@/utils/is'
 
 import { parseValueSchema } from '../../core'
 import type { ActionParamField, ValueSchema } from '../../core'
@@ -100,8 +101,8 @@ const mode = computed(() =>
 )
 const current = computed(() => schemaValue.value.value)
 const text = computed(() => {
-  if (current.value === undefined || current.value === null) return ''
-  if (typeof current.value === 'object') {
+  if (isNullish(current.value)) return ''
+  if (isObject(current.value)) {
     try {
       return JSON.stringify(current.value)
     } catch {
@@ -142,7 +143,7 @@ function commit(value: unknown) {
   if (mode.value === 'expression') {
     emits('update:value', {
       type: 'expression',
-      value: value === undefined || value === null ? '' : String(value),
+      value: isNullish(value) ? '' : String(value),
     })
   } else {
     emits('update:value', { type: 'value', value })

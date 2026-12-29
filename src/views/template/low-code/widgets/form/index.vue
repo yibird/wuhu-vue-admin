@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import { computed, reactive, shallowRef } from 'vue'
 import type { Ref } from 'vue'
+import { isRecord } from '@/utils/is'
 import {
   provideWidgetFormModel,
   useExposeWidgetMethods,
@@ -75,8 +76,8 @@ useExposeWidgetMethods({
     }
   },
   setFieldsValue: (values) => {
-    if (values && typeof values === 'object') {
-      Object.assign(resolvedModel.value, values as Record<string, unknown>)
+    if (isRecord(values)) {
+      Object.assign(resolvedModel.value, values)
     }
   },
   getFieldsValue: () => ({ ...resolvedModel.value }),

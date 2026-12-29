@@ -69,6 +69,7 @@
 
 <script setup lang="ts">
 import { message, type FormInstance } from 'antdv-next'
+import { isValidationError } from '@/utils/is'
 import {
   createDictApi,
   getDictRecordApi,
@@ -139,10 +140,6 @@ async function loadDict(id: string) {
   } finally {
     detailLoading.value = false
   }
-}
-
-function isValidationError(error: unknown) {
-  return typeof error === 'object' && error !== null && 'errorFields' in error
 }
 
 async function handleSubmit() {

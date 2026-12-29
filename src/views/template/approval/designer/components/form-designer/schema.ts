@@ -1,3 +1,4 @@
+import { isBool, isNullish, isNumber, isRecord, isString } from '@/utils/is'
 import { cloneDeep } from 'es-toolkit/object/cloneDeep'
 import type {
   ApprovalFormField,
@@ -161,10 +162,7 @@ export function normalizeFormNode(
   raw: unknown,
   fallbackIndex = 0
 ): FormNodeSchema {
-  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<
-    string,
-    unknown
-  >
+  const obj = isRecord(raw) ? raw : {}
   const rawType = String(obj.type ?? 'text') as ApprovalFormFieldType
   const type: ApprovalFormFieldType =
     rawType in WIDGET_REGISTRY ? rawType : 'text'
@@ -172,8 +170,8 @@ export function normalizeFormNode(
 
   const mergedProps = {
     ...cloneComponentProps(def.defaultProps),
-    ...(obj.componentProps && typeof obj.componentProps === 'object'
-      ? cloneComponentProps(obj.componentProps as Record<string, unknown>)
+    ...(isRecord(obj.componentProps)
+      ? cloneComponentProps(obj.componentProps)
       : {}),
   }
   if (def.capabilities.options) {
@@ -183,27 +181,16 @@ export function normalizeFormNode(
       : normalizeOptions(def.defaultProps.options)
   }
 
-  const layoutObj =
-    obj.layout && typeof obj.layout === 'object'
-      ? (obj.layout as Record<string, unknown>)
-      : {}
-  const validationObj =
-    obj.validation && typeof obj.validation === 'object'
-      ? (obj.validation as Record<string, unknown>)
-      : {}
-  const stateObj =
-    obj.state && typeof obj.state === 'object'
-      ? (obj.state as Record<string, unknown>)
-      : {}
+  const layoutObj = isRecord(obj.layout) ? obj.layout : {}
+  const validationObj = isRecord(obj.validation) ? obj.validation : {}
+  const stateObj = isRecord(obj.state) ? obj.state : {}
 
   const id =
-    typeof obj.id === 'string' && obj.id.trim()
-      ? obj.id.trim()
-      : createFormNodeId(type)
+    isString(obj.id) && obj.id.trim() ? obj.id.trim() : createFormNodeId(type)
 
   const name = def.capabilities.hasDataBinding
     ? sanitizeFieldName(
-        typeof obj.name === 'string' && obj.name.trim()
+        isString(obj.name) && obj.name.trim()
           ? obj.name.trim()
           : `${type}_${fallbackIndex + 1}`
       )
@@ -317,29 +304,26 @@ export function toFormLabelAlign(align: FormLayoutConfig['labelAlign']) {
 
 export function normalizeFormConfig(raw: unknown): FormLayoutConfig {
   const defaults = createDefaultFormConfig()
-  if (!raw || typeof raw !== 'object') return defaults
-  const obj = raw as Record<string, unknown>
+  if (!isRecord(raw)) return defaults
+  const obj = raw
   return {
     layout: obj.layout === 'vertical' ? 'vertical' : 'horizontal',
     labelWidth:
-      typeof obj.labelWidth === 'number' &&
-      obj.labelWidth >= 60 &&
-      obj.labelWidth <= 240
+      isNumber(obj.labelWidth) && obj.labelWidth >= 60 && obj.labelWidth <= 240
         ? Math.round(obj.labelWidth)
         : defaults.labelWidth,
     labelAlign: obj.labelAlign === 'left' ? 'left' : 'right',
     size: obj.size === 'small' || obj.size === 'large' ? obj.size : 'middle',
     gutter:
-      typeof obj.gutter === 'number' && obj.gutter >= 0 && obj.gutter <= 40
+      isNumber(obj.gutter) && obj.gutter >= 0 && obj.gutter <= 40
         ? Math.round(obj.gutter)
         : defaults.gutter,
-    colon: typeof obj.colon === 'boolean' ? obj.colon : defaults.colon,
-    showSubmitButton:
-      typeof obj.showSubmitButton === 'boolean'
-        ? obj.showSubmitButton
-        : defaults.showSubmitButton,
+    colon: isBool(obj.colon) ? obj.colon : defaults.colon,
+    showSubmitButton: isBool(obj.showSubmitButton)
+      ? obj.showSubmitButton
+      : defaults.showSubmitButton,
     submitText:
-      typeof obj.submitText === 'string' && obj.submitText.trim()
+      isString(obj.submitText) && obj.submitText.trim()
         ? obj.submitText.trim()
         : defaults.submitText,
     submitAlign:
@@ -349,20 +333,16 @@ export function normalizeFormConfig(raw: unknown): FormLayoutConfig {
       obj.submitAlign === 'block'
         ? obj.submitAlign
         : defaults.submitAlign,
-    showResetButton:
-      typeof obj.showResetButton === 'boolean'
-        ? obj.showResetButton
-        : defaults.showResetButton,
+    showResetButton: isBool(obj.showResetButton)
+      ? obj.showResetButton
+      : defaults.showResetButton,
     resetText:
-      typeof obj.resetText === 'string' && obj.resetText.trim()
+      isString(obj.resetText) && obj.resetText.trim()
         ? obj.resetText.trim()
         : defaults.resetText,
-    serialNumber:
-      obj.serialNumber && typeof obj.serialNumber === 'object'
-        ? normalizeSerialNumberConfig(
-            obj.serialNumber as Record<string, unknown>
-          )
-        : defaults.serialNumber,
+    serialNumber: isRecord(obj.serialNumber)
+      ? normalizeSerialNumberConfig(obj.serialNumber)
+      : defaults.serialNumber,
   }
 }
 
@@ -455,10 +435,9 @@ export function extractApprovalFormFields(
           typeof node.componentProps.placeholder === 'string'
             ? node.componentProps.placeholder
             : undefined,
-        defaultValue:
-          node.defaultValue !== undefined && node.defaultValue !== null
-            ? String(node.defaultValue)
-            : undefined,
+        defaultValue: !isNullish(node.defaultValue)
+          ? String(node.defaultValue)
+          : undefined,
         options,
         multiple: Boolean(node.componentProps.multiple),
         clearable: node.componentProps.allowClear !== false,
@@ -1024,10 +1003,10 @@ export function parseFormSchemaJson(text: string): {
 } {
   try {
     const raw: unknown = JSON.parse(text)
-    if (!raw || typeof raw !== 'object') {
+    if (!isRecord(raw)) {
       return { error: 'JSON 根节点必须为对象' }
     }
-    const obj = raw as Record<string, unknown>
+    const obj = raw
 
     if (obj.version !== FORM_SCHEMA_VERSION) {
       return {

@@ -10,6 +10,7 @@
 
 <script lang="ts" setup>
 import { ref, useAttrs } from 'vue'
+import { isFunc } from '@/utils/is'
 
 defineOptions({
   name: 'ActionButton',
@@ -27,8 +28,8 @@ const onClick = async (event: MouseEvent) => {
   const handlers = Array.isArray(attrs.onClick)
     ? attrs.onClick
     : [attrs.onClick]
-  const validHandlers = handlers.filter(
-    (handler): handler is ClickHandler => typeof handler === 'function'
+  const validHandlers = handlers.filter((handler): handler is ClickHandler =>
+    isFunc(handler)
   )
   if (!validHandlers.length) return
   loading.value = true

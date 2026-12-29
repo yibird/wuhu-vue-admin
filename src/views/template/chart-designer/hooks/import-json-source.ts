@@ -1,3 +1,4 @@
+import { isRecord } from '@/utils/is'
 import type { ChartDataRecord, ChartDataSource } from '../types'
 import { createDesignerId } from './ids'
 import { inferFields } from './schema'
@@ -42,8 +43,7 @@ function normalizeRecords(parsed: unknown): ChartDataRecord[] | undefined {
 
 function isChartDataRecord(value: unknown): value is ChartDataRecord {
   return (
-    typeof value === 'object' &&
-    value !== null &&
+    isRecord(value) &&
     Object.keys(value).length > 0 &&
     Object.values(value).every(isChartDataValue)
   )

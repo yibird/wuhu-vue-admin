@@ -1,3 +1,4 @@
+import { isRecord } from '@/utils/is'
 import {
   areWorkflowDataSchemasCompatible,
   getWorkflowNodeDefinition,
@@ -22,10 +23,6 @@ function issue(
 
 function hasOwn(value: object, key: string) {
   return Object.prototype.hasOwnProperty.call(value, key)
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function matchesDataType(value: unknown, type: string, nullable = false) {

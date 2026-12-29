@@ -6,6 +6,7 @@ import {
   type BeforeErrorHook,
 } from 'ky'
 import { isApiError } from '@/errors'
+import { isRecord, isString } from '../../is'
 import { getResponseDedupKey, dedupeResponse } from '../dedupe'
 
 interface ResponseErrorInfo {
@@ -77,11 +78,10 @@ function resolveResponseErrorInfo(error: Error): ResponseErrorInfo | undefined {
 }
 
 function getPayloadMessage(payload: unknown): string {
-  if (typeof payload === 'string') return payload.trim()
-  if (!payload || typeof payload !== 'object') return ''
+  if (isString(payload)) return payload.trim()
+  if (!isRecord(payload)) return ''
 
-  const data = payload as Record<string, unknown>
-  const message = data.message ?? data.msg ?? data.error
+  const message = payload.message ?? payload.msg ?? payload.error
 
-  return typeof message === 'string' ? message.trim() : ''
+  return isString(message) ? message.trim() : ''
 }

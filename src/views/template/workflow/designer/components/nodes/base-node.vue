@@ -112,6 +112,7 @@
 
 <script setup lang="ts">
 import { Handle, Position, type NodeProps } from '@xyflow/vue'
+import { isRecord } from '@/utils/is'
 import type { CSSProperties } from 'vue'
 import { getWorkflowNodeDefinition } from '../../../domain'
 import type { WorkflowNode, WorkflowNodeStatus } from '../../types'
@@ -190,7 +191,7 @@ function handleStyle(index: number, count: number): CSSProperties {
 
 function formatConfigValue(value: unknown) {
   if (Array.isArray(value)) return `Array(${value.length})`
-  if (typeof value === 'object' && value !== null) return 'Object'
+  if (isRecord(value)) return 'Object'
   return String(value)
 }
 </script>

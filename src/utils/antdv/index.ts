@@ -1,5 +1,6 @@
 import { h } from 'vue'
 import { Icon, type IconProps } from '@/components/icon'
+import { isFunc } from '../is'
 import type { IMenu } from '#/config'
 
 /**
@@ -51,10 +52,7 @@ export function renderMenus<T extends object>(
         ? renderMenus(node.children, mapper, predicate)
         : undefined
     const hasMatchingChildren = filteredChildren && filteredChildren.length > 0
-    if (
-      (typeof predicate === 'function' && predicate(node)) ||
-      hasMatchingChildren
-    ) {
+    if ((isFunc(predicate) && predicate(node)) || hasMatchingChildren) {
       result.push({
         ...mapper(node),
         children: hasMatchingChildren ? filteredChildren : undefined,

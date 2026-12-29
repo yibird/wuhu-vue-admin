@@ -1,3 +1,4 @@
+import { isRecord } from '@/utils/is'
 import {
   WORKFLOW_DSL_VERSION,
   WORKFLOW_SCHEMA_URL,
@@ -21,10 +22,6 @@ import {
   type WorkflowTriggerType,
   type WorkflowValueBinding,
 } from './types'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function asString(value: unknown, fallback: string) {
   return typeof value === 'string' && value.trim() ? value : fallback

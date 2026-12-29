@@ -34,6 +34,7 @@
 </template>
 <script lang="ts" setup>
 import { AppSkeleton } from '@/components'
+import { isNumber, isRecord } from '@/utils/is'
 import { DragDropProvider } from '@dnd-kit/vue'
 import { AnimatedGroup } from '@/components/animated'
 import Group from './group.vue'
@@ -112,13 +113,13 @@ interface SortablePlacement {
  * @returns 拖拽源的分组与下标信息,不是 sortable 时返回 null
  */
 function toSortablePlacement(source: unknown): SortablePlacement | null {
-  if (typeof source !== 'object' || source === null) return null
+  if (!isRecord(source)) return null
   if (!('group' in source) || !('initialGroup' in source)) return null
 
-  const { index, initialIndex } = source as Partial<SortablePlacement>
-  if (typeof index !== 'number' || typeof initialIndex !== 'number') return null
+  const { index, initialIndex } = source
+  if (!isNumber(index) || !isNumber(initialIndex)) return null
 
-  return source as SortablePlacement
+  return source as unknown as SortablePlacement
 }
 
 /**

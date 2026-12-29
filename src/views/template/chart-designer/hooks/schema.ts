@@ -1,3 +1,4 @@
+import { isNullish } from '@/utils/is'
 import type {
   ChartDataRecord,
   ChartDataSource,
@@ -40,9 +41,7 @@ export function inferFields(records: readonly ChartDataRecord[]) {
   )
 
   return keys.map<ChartField>((key) => {
-    const sample = records.find(
-      (record) => record[key] !== null && record[key] !== undefined
-    )
+    const sample = records.find((record) => !isNullish(record[key]))
 
     return {
       key,

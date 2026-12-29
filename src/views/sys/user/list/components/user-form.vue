@@ -187,6 +187,7 @@
 
 <script setup lang="ts">
 import { message, type FormInstance } from 'antdv-next'
+import { isValidationError } from '@/utils/is'
 import {
   createUserApi,
   getDeptPageListApi,
@@ -381,10 +382,6 @@ async function loadUser(id: string) {
   } finally {
     detailLoading.value = false
   }
-}
-
-function isValidationError(error: unknown) {
-  return typeof error === 'object' && error !== null && 'errorFields' in error
 }
 
 function onDeptChange(value?: string) {

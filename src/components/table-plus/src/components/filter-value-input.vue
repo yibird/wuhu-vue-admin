@@ -54,6 +54,7 @@ import {
   isMultiValueFilterOperator,
   isUnaryFilterOperator,
 } from '@/components/table-plus/src/filter'
+import { isNullish } from '@/utils/is'
 import type {
   TablePlusFilterCondition,
   TablePlusFilterFieldMeta,
@@ -158,7 +159,7 @@ const textValue = computed(() => {
 })
 
 function handleSelectChange(next: unknown) {
-  if (next === null || next === undefined || next === '') {
+  if (isNullish(next) || next === '') {
     emit('update:value', undefined)
     return
   }

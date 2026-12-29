@@ -111,6 +111,7 @@
 import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
 import { message, type FormInstance } from 'antdv-next'
+import { isValidationError } from '@/utils/is'
 import {
   createNoticeApi,
   type SysNoticeCreateReq,
@@ -209,10 +210,6 @@ function validateScheduledAt() {
 
 function disabledScheduleDate(value: Dayjs) {
   return value.endOf('day').isBefore(dayjs())
-}
-
-function isValidationError(error: unknown) {
-  return typeof error === 'object' && error !== null && 'errorFields' in error
 }
 
 async function handleSubmit() {

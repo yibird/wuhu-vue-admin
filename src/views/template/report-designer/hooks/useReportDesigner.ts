@@ -3,6 +3,7 @@ import { message } from 'antdv-next'
 import type { IWorkbookData } from '@univerjs/core'
 import { THEME_MODE } from '@/constants'
 import { useTheme } from '@/theme'
+import { isNullish, isNumber, isRecord } from '@/utils/is'
 import {
   MAX_COLS,
   MAX_ROWS,
@@ -128,14 +129,11 @@ export function useReportDesigner() {
     values.forEach((row, rowIndex) => {
       row.forEach((value, colIndex) => {
         const display = displays[rowIndex]?.[colIndex]
-        if (
-          (display === undefined || display === '') &&
-          (value === null || value === undefined)
-        ) {
+        if ((display === undefined || display === '') && isNullish(value)) {
           return
         }
         count += 1
-        if (typeof value === 'number') {
+        if (isNumber(value)) {
           numericCount += 1
           sum += value
         }
@@ -547,10 +545,7 @@ export function useReportDesigner() {
       const parsed = JSON.parse(json) as unknown
       if (!Array.isArray(parsed)) throw new Error('JSON 必须是对象数组')
       const rows = parsed
-        .filter(
-          (item): item is Record<string, Scalar> =>
-            typeof item === 'object' && item !== null
-        )
+        .filter((item): item is Record<string, Scalar> => isRecord(item))
         .map((item) => ({ ...item }))
       if (!rows.length) throw new Error('JSON 数组不能为空')
       addDataset(name, rows, {
@@ -572,10 +567,7 @@ export function useReportDesigner() {
       const parsed = (await response.json()) as unknown
       if (!Array.isArray(parsed)) throw new Error('REST 返回必须是对象数组')
       const rows = parsed
-        .filter(
-          (item): item is Record<string, Scalar> =>
-            typeof item === 'object' && item !== null
-        )
+        .filter((item): item is Record<string, Scalar> => isRecord(item))
         .map((item) => ({ ...item }))
       addDataset(name, rows, { kind: 'rest', url })
       message.success('REST 数据集已加载')
@@ -1120,10 +1112,6 @@ export function useReportDesigner() {
     validate,
     workbookName,
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }
 
 function asRange(value: unknown): CellRange | undefined {

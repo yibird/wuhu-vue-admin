@@ -1,4 +1,5 @@
 import { computed, ref, toValue, watch } from 'vue'
+import { isRecord, isString } from '@/utils/is'
 import { sanitizeFilterConditions } from '../filter'
 import type { MaybeRefOrGetter } from 'vue'
 import type { TablePlusFilterPreset } from '../types'
@@ -44,10 +45,9 @@ export function useFilterPresets(options: UseFilterPresetsOptions) {
     return parsed
       .filter(
         (item): item is TablePlusFilterPreset =>
-          Boolean(item) &&
-          typeof item === 'object' &&
-          typeof (item as TablePlusFilterPreset).name === 'string' &&
-          Array.isArray((item as TablePlusFilterPreset).conditions)
+          isRecord(item) &&
+          isString(item.name) &&
+          Array.isArray(item.conditions)
       )
       .map((preset) => ({
         name: preset.name,

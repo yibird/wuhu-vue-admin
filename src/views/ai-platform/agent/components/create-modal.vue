@@ -164,6 +164,7 @@ import {
   getAgentIconForeground,
 } from '../icon-palette'
 import type { FormInstance } from 'antdv-next'
+import { isValidationError } from '@/utils/is'
 import type { AgentCreateInput } from '../types'
 
 const open = defineModel<boolean>('open', { required: true })
@@ -241,9 +242,5 @@ async function handleSubmit() {
   })
   submitting.value = false
   open.value = false
-}
-
-function isValidationError(error: unknown) {
-  return typeof error === 'object' && error !== null && 'errorFields' in error
 }
 </script>

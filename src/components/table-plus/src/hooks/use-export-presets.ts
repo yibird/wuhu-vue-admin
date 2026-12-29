@@ -1,4 +1,5 @@
 import { computed, ref, toValue, watch } from 'vue'
+import { isRecord, isString } from '@/utils/is'
 import type { MaybeRefOrGetter } from 'vue'
 import type {
   TablePlusExportFormat,
@@ -82,9 +83,7 @@ export function useExportPresets(options: UseExportPresetsOptions) {
     return parsed
       .filter(
         (item): item is TablePlusExportPreset =>
-          Boolean(item) &&
-          typeof item === 'object' &&
-          typeof (item as TablePlusExportPreset).name === 'string'
+          isRecord(item) && isString(item.name)
       )
       .map((item) => normalizePreset(item))
   }
