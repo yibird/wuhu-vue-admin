@@ -25,6 +25,14 @@
             </template>
             <RiskAlerts :loading="loading" />
           </LazyContainer>
+          <LazyContainer once root-margin="240px 0px">
+            <template #placeholder>
+              <Card title="渠道转化效果">
+                <a-skeleton active :paragraph="{ rows: 6 }" />
+              </Card>
+            </template>
+            <ChannelPerformance :loading="loading" />
+          </LazyContainer>
         </main>
         <aside class="min-w-0 flex flex-col gap-12">
           <HotSearch :loading="loading" />
@@ -62,6 +70,7 @@ import {
   VisitStatistics,
   ConversionFunnel,
   RiskAlerts,
+  ChannelPerformance,
   HotSearch,
   HotItems,
   TrafficSource,
