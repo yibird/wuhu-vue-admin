@@ -4,43 +4,15 @@
     <ConfigItem title="启用版权">
       <a-switch v-model:checked="copyright.show" :disabled="!footer.show" />
     </ConfigItem>
-    <ConfigItem title="公司名称">
+    <ConfigItem
+      v-for="field in copyrightFields"
+      :key="field.key"
+      :title="field.title"
+    >
       <a-input
-        v-model:value="copyright.companyName"
-        :disabled="!copyright.show"
-        placeholder="请输入公司名称"
-        class="max-w-200"
-      />
-    </ConfigItem>
-    <ConfigItem title="公司主页">
-      <a-input
-        v-model:value="copyright.companyUrl"
-        :disabled="!copyright.show"
-        placeholder="请输入公司主页"
-        class="max-w-200"
-      />
-    </ConfigItem>
-    <ConfigItem title="日期">
-      <a-input
-        v-model:value="copyright.date"
-        :disabled="!copyright.show"
-        placeholder="请输入日期"
-        class="max-w-200"
-      />
-    </ConfigItem>
-    <ConfigItem title="ICP 备案号">
-      <a-input
-        v-model:value="copyright.icpNo"
-        :disabled="!copyright.show"
-        placeholder="请输入ICP备案号"
-        class="max-w-200"
-      />
-    </ConfigItem>
-    <ConfigItem title="ICP 网站链接">
-      <a-input
-        v-model:value="copyright.icpUrl"
-        :disabled="!copyright.show"
-        placeholder="请输入ICP网站链接"
+        v-model:value="copyright[field.key]"
+        :disabled="isFieldsDisabled"
+        :placeholder="field.placeholder"
         class="max-w-200"
       />
     </ConfigItem>
@@ -50,5 +22,16 @@
 import { useAppStore } from '@/store'
 import { ConfigItem } from '../components'
 
+const copyrightFields = [
+  { key: 'companyName', title: '公司名称', placeholder: '请输入公司名称' },
+  { key: 'companyUrl', title: '公司主页', placeholder: '请输入公司主页' },
+  { key: 'date', title: '日期', placeholder: '请输入日期' },
+  { key: 'icpNo', title: 'ICP 备案号', placeholder: '请输入ICP备案号' },
+  { key: 'icpUrl', title: 'ICP 网站链接', placeholder: '请输入ICP网站链接' },
+] as const
+
 const { footer, copyright } = useAppStore()
+const isFieldsDisabled = computed(
+  () => !footer.value.show || !copyright.value.show
+)
 </script>

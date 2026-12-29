@@ -1,7 +1,8 @@
 <template>
   <aside
     v-show="!preferencesOpen"
-    class="preferences-floating-bar fixed z-900 flex rounded-8 b-1-secondary bg-container p-3 shadow-lg sm:hidden"
+    class="preferences-floating-bar fixed z-900 flex rounded-8 b-1-secondary bg-container p-3 shadow-lg"
+    :class="{ 'sm:hidden': header.show }"
     aria-label="快捷工具"
   >
     <button
@@ -19,8 +20,10 @@
 </template>
 
 <script setup lang="ts">
+import { useAppStore } from '@/store'
 import { usePreferences } from './hooks'
 
+const { header } = useAppStore()
 const { preferencesOpen, openPreferences } = usePreferences()
 </script>
 

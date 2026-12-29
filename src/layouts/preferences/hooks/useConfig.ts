@@ -1,4 +1,5 @@
 import { message, Modal } from 'antdv-next'
+import { getFontFamilyOption } from '@/config'
 import { appStore } from '@/store'
 import { createAppConfigFile, parseAppConfig } from './config-schema'
 
@@ -20,6 +21,8 @@ export function useConfig() {
     try {
       const rawConfig: unknown = JSON.parse(await file.text())
       const config = parseAppConfig(rawConfig, store.$state)
+      // 仅导入 font.family 时也要同步完整的 stack / weight / letterSpacing
+      config.app.font = { ...getFontFamilyOption(config.app.font.family) }
       store.$patch(config)
       message.success('配置导入成功')
     } catch (error) {

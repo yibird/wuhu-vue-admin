@@ -1,5 +1,6 @@
 <template>
   <button
+    v-if="showCollapse"
     class="reset-button size-32 group flex items-center justify-center p-8 cursor-pointer rounded-4 hover:bg-hover"
     data-testid="sider-collapse-trigger"
     @click="toggleCollapsed"
@@ -15,5 +16,6 @@
 <script lang="ts" setup>
 import { useAppStore } from '@/store'
 
-const { toggleCollapsed } = useAppStore()
+const { sider, toggleCollapsed } = useAppStore()
+const showCollapse = computed(() => sider.value.showCollapse !== false)
 </script>

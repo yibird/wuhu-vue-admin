@@ -124,6 +124,6 @@ const isCustomColor = computed(() => !selectedPreset.value)
 
 function onComplete(value: Color) {
   const { r, g, b } = value.toRgb()
-  changeThemeColor(`${r} ${g} ${b}`)
+  changeThemeColor(`${Math.round(r)} ${Math.round(g)} ${Math.round(b)}`)
 }
 </script>

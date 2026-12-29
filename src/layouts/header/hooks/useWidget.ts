@@ -32,7 +32,9 @@ export function useWidget() {
   const showAI = computed(() => widgetSet.value.has(HEADER_WIDGET.AI))
   const onChange = (checked: boolean, value: HeaderWidgetValue) => {
     if (checked) {
-      header.value.widgets.push(value)
+      if (!header.value.widgets.includes(value)) {
+        header.value.widgets = [...header.value.widgets, value]
+      }
     } else {
       header.value.widgets = header.value.widgets.filter(
         (item) => item !== value

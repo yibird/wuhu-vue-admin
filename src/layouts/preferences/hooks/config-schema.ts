@@ -1,3 +1,12 @@
+import {
+  APP_CONFIG_ENUMS,
+  APP_CONFIG_NUMBER_RANGES,
+  isNumberInRange,
+  isValidRgbTriplet,
+  sanitizeHeaderWidgets,
+  VALID_HEADER_WIDGETS,
+} from '@/store/app/config-validation'
+import { isRecord } from '@/utils/is'
 import type { AppStoreState } from '@/store/app/types'
 
 export const APP_CONFIG_VERSION = 1
@@ -9,19 +18,19 @@ export interface AppConfigFile {
 
 const protectedPaths = new Set(['app.logo'])
 const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype'])
-const RGB_TRIPLET_RE = /^\d{1,3}\s+\d{1,3}\s+\d{1,3}$/
 
-function isValidRgbTriplet(value: string): boolean {
-  const trimmed = value.trim()
-  if (!RGB_TRIPLET_RE.test(trimmed)) return false
-  return trimmed.split(/\s+/).every((part) => {
-    const n = Number(part)
-    return Number.isInteger(n) && n >= 0 && n <= 255
-  })
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+function validateLeafValue(path: string, input: unknown) {
+  if (path === 'app.themeColor' && !isValidRgbTriplet(input)) {
+    throw new Error(`${path} 必须是合法的 "R G B" 通道值`)
+  }
+  const enumSet = APP_CONFIG_ENUMS[path]
+  if (enumSet && !enumSet.has(String(input))) {
+    throw new Error(`${path} 取值不在允许范围内`)
+  }
+  const range = APP_CONFIG_NUMBER_RANGES[path]
+  if (range && !isNumberInRange(input, range)) {
+    throw new Error(`${path} 必须在 ${range[0]} 至 ${range[1]} 之间`)
+  }
 }
 
 function mergeConfigNode(
@@ -33,6 +42,15 @@ function mergeConfigNode(
 
   if (Array.isArray(current)) {
     if (!Array.isArray(input)) throw new Error(`${path} 必须是数组`)
+    if (path === 'header.widgets') {
+      const invalidItem = input.find(
+        (item) => typeof item !== 'string' || !VALID_HEADER_WIDGETS.has(item)
+      )
+      if (invalidItem !== undefined) {
+        throw new Error(`${path} 包含不支持的小部件：${String(invalidItem)}`)
+      }
+      return sanitizeHeaderWidgets(input)
+    }
     if (current.length === 0) {
       // 没有样本元素可比对,至少拦截对象元素,避免未校验结构写入 store
       if (input.some((item) => isRecord(item) || Array.isArray(item))) {
@@ -54,8 +72,9 @@ function mergeConfigNode(
     for (const [key, value] of Object.entries(input)) {
       const childPath = path ? `${path}.${key}` : key
       if (unsafeKeys.has(key)) throw new Error(`${childPath} 是非法字段`)
-      if (!Object.hasOwn(current, key))
+      if (!Object.hasOwn(current, key)) {
         throw new Error(`${childPath} 是未知字段`)
+      }
       result[key] = mergeConfigNode(value, current[key], childPath)
     }
     return result
@@ -69,9 +88,10 @@ function mergeConfigNode(
   if (typeof input !== typeof current) {
     throw new Error(`${path} 类型不正确`)
   }
-  if (path === 'app.themeColor' && !isValidRgbTriplet(input as string)) {
-    throw new Error(`${path} 必须是合法的 "R G B" 通道值`)
+  if (typeof input === 'number' && !Number.isFinite(input)) {
+    throw new Error(`${path} 必须是有限数字`)
   }
+  validateLeafValue(path, input)
   return input
 }
 

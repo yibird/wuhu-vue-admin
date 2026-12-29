@@ -237,6 +237,11 @@ export interface SiderConfig {
   collapsedWidth: number
 
   /**
+   * @desc 是否显示头部侧边栏折叠按钮
+   * @default true
+   */
+  showCollapse?: boolean
+  /**
    * @desc 是否显示logo
    * @default true
    */

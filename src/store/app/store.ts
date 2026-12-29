@@ -12,29 +12,18 @@ import {
   PAGE_ANIMATION_MODE,
 } from '@/constants'
 import logo from '@/assets/svg/logo.svg'
+import { isPlainObject } from '@/utils/is'
 import { appEnv } from '@/utils'
 import { getFontFamilyOption } from '@/config'
 import { deduplicatedStorage } from '../storage'
+import {
+  APP_CONFIG_ENUMS,
+  APP_CONFIG_NUMBER_RANGES,
+  isNumberInRange,
+  isValidRgbTriplet,
+  sanitizeHeaderWidgets,
+} from './config-validation'
 import type { AppStoreState } from './types'
-
-const RGB_TRIPLET_RE = /^\d{1,3}\s+\d{1,3}\s+\d{1,3}$/
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isValidRgbTriplet(value: unknown): value is string {
-  if (typeof value !== 'string' || !RGB_TRIPLET_RE.test(value.trim())) {
-    return false
-  }
-  return value
-    .trim()
-    .split(/\s+/)
-    .every((part) => {
-      const n = Number(part)
-      return Number.isInteger(n) && n >= 0 && n <= 255
-    })
-}
 
 /**
  * 清洗从 localStorage 恢复的 AppStoreState，防止 null / 错误类型导致首屏启动崩溃
@@ -67,9 +56,56 @@ export function sanitizeAppStoreState(
   if (!isValidRgbTriplet(next.app.themeColor)) {
     next.app.themeColor = defaults.app.themeColor
   }
-  if (!Array.isArray(next.header.widgets)) {
-    next.header.widgets = defaults.header.widgets
+  if (!APP_CONFIG_ENUMS['app.themeMode']!.has(next.app.themeMode)) {
+    next.app.themeMode = defaults.app.themeMode
   }
+  if (!APP_CONFIG_ENUMS['app.menuMode']!.has(next.app.menuMode)) {
+    next.app.menuMode = defaults.app.menuMode
+  }
+  if (!APP_CONFIG_ENUMS['app.locale']!.has(next.app.locale)) {
+    next.app.locale = defaults.app.locale
+  }
+  if (!APP_CONFIG_ENUMS['sider.theme']!.has(next.sider.theme)) {
+    next.sider.theme = defaults.sider.theme
+  }
+  if (!APP_CONFIG_ENUMS['tabs.theme']!.has(next.tabs.theme)) {
+    next.tabs.theme = defaults.tabs.theme
+  }
+  if (
+    !isNumberInRange(next.sider.width, APP_CONFIG_NUMBER_RANGES['sider.width']!)
+  ) {
+    next.sider.width = defaults.sider.width
+  }
+  if (
+    !isNumberInRange(
+      next.sider.collapsedWidth,
+      APP_CONFIG_NUMBER_RANGES['sider.collapsedWidth']!
+    )
+  ) {
+    next.sider.collapsedWidth = defaults.sider.collapsedWidth
+  }
+  if (
+    !isNumberInRange(
+      next.app.borderRadius,
+      APP_CONFIG_NUMBER_RANGES['app.borderRadius']!
+    )
+  ) {
+    next.app.borderRadius = defaults.app.borderRadius
+  }
+  if (
+    !isNumberInRange(
+      next.app.pageCacheMax,
+      APP_CONFIG_NUMBER_RANGES['app.pageCacheMax']!
+    )
+  ) {
+    next.app.pageCacheMax = defaults.app.pageCacheMax
+  }
+  if (typeof next.sider.showCollapse !== 'boolean') {
+    next.sider.showCollapse = defaults.sider.showCollapse
+  }
+  next.header.widgets = Array.isArray(next.header.widgets)
+    ? sanitizeHeaderWidgets(next.header.widgets)
+    : defaults.header.widgets
   next.app.font = {
     ...getFontFamilyOption(next.app.font?.family ?? FONT_FAMILY.Outfit),
   }
@@ -85,6 +121,7 @@ const createInitialState = (): AppStoreState => {
       width: 240,
       collapsed: false,
       collapsedWidth: 60,
+      showCollapse: true,
       showLogo: true,
       showSearch: true,
       showAdvancedNav: true,

@@ -1,5 +1,6 @@
 <template>
   <a-layout-header
+    v-if="header.show"
     class="w-layout-header transition-[background-color,border-color,color] duration-300 ease-[var(--w-motion-ease-enter)]"
   >
     <HeaderNav />
@@ -7,8 +8,11 @@
   </a-layout-header>
 </template>
 <script lang="ts" setup>
+import { useAppStore } from '@/store'
 import HeaderNav from './nav/index.vue'
 import HeaderToolbar from './toolbar/index.vue'
+
+const { header } = useAppStore()
 </script>
 
 <style scoped>

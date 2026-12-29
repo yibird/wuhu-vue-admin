@@ -5,7 +5,7 @@
       <a-switch v-model:checked="header.show" />
     </ConfigItem>
     <ConfigItem title="固定头部">
-      <a-switch v-model:checked="header.fixed" />
+      <a-switch v-model:checked="header.fixed" :disabled="!header.show" />
     </ConfigItem>
   </div>
 </template>

@@ -7,10 +7,12 @@ export function useLayout() {
   const { header, tabs } = useAppStore()
 
   const fixedHeader = computed(() => header.value.fixed)
+  const showHeader = computed(() => header.value.show)
   const showTabs = computed(() => tabs.value.show)
-  const headerOffset = computed(() =>
-    !fixedHeader.value ? 0 : showTabs.value ? 90 : 50
-  )
+  const headerOffset = computed(() => {
+    if (!fixedHeader.value) return 0
+    return (showHeader.value ? 50 : 0) + (showTabs.value ? 40 : 0)
+  })
 
   const contentStyle = computed(() => ({
     'min-height':
